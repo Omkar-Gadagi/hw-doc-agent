@@ -1,0 +1,54 @@
+name: hw-doc-agent
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: hwdoc
+      POSTGRES_PASSWORD: hwdoc
+      POSTGRES_DB: hwdoc
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hwdoc -d hwdoc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Optional: run the API and worker in containers too
+  #   docker compose --profile app up --build
+  api:
+    profiles: ["app"]
+    build: ./backend
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://hwdoc:hwdoc@db:5432/hwdoc
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    profiles: ["app"]
+    build: ./backend
+    command: python -m app.worker
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://hwdoc:hwdoc@db:5432/hwdoc
+      STORAGE_DIR: /data/storage
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  storage:
