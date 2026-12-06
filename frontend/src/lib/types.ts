@@ -341,3 +341,51 @@ export interface Precedence {
   kinds: { kind: string; label: string }[];
   categories: CategoryOrder[];
 }
+
+export interface DocumentKind {
+  kind: string;
+  title: string;
+  audience: string;
+  sections: { id: string; title: string; kind: "prose" | "table" }[];
+}
+
+export interface DocumentSummary {
+  id: string;
+  kind: string;
+  version: number;
+  title: string;
+  status: "ready" | "needs_attention";
+  profile_version: number;
+  model: string | null;
+  errors: number;
+  warnings: number;
+  seconds: number;
+  created_at: string;
+}
+
+export interface SectionIssue {
+  level: "error" | "warning";
+  code: string;
+  message: string;
+}
+
+export interface DocSection {
+  id: string;
+  title: string;
+  kind: "prose" | "table";
+  status: "ok" | "warning" | "error";
+  markdown: string;
+  draft: string | null;
+  used_keys: string[];
+  issues: SectionIssue[];
+  attempts: number;
+  sources: string[];
+  prompt_tokens: number;
+  completion_tokens: number;
+}
+
+export interface DocumentOut extends DocumentSummary {
+  markdown: string;
+  sections: DocSection[];
+  prompt_version: string;
+}

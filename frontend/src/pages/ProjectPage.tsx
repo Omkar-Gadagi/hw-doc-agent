@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
+import DocumentsCard from "../components/DocumentsCard";
 import FilesTable from "../components/FilesTable";
 import JobsPanel from "../components/JobsPanel";
 import ProfileCard from "../components/ProfileCard";
@@ -70,6 +71,7 @@ export default function ProjectPage() {
 
         <div className="space-y-6">
           <ProfileCard projectId={projectId} hasFiles={(files.data?.length ?? 0) > 0} />
+          <DocumentsCard projectId={projectId} />
           <Card title="Jobs">
             <JobsPanel projectId={projectId} />
           </Card>

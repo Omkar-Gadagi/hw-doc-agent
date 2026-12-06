@@ -4,6 +4,7 @@ import { useAuth } from "./auth";
 import Layout from "./components/Layout";
 import ChangeLogPage from "./pages/ChangeLogPage";
 import ComparePage from "./pages/ComparePage";
+import DocumentPage from "./pages/DocumentPage";
 import LoginPage from "./pages/LoginPage";
 import PrecedencePage from "./pages/PrecedencePage";
 import ProfilePage from "./pages/ProfilePage";
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="projects/:projectId/compare" element={<ComparePage />} />
         <Route path="projects/:projectId/changelog" element={<ChangeLogPage />} />
         <Route path="projects/:projectId/precedence" element={<PrecedencePage />} />
+        <Route path="projects/:projectId/documents/:documentId" element={<DocumentPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

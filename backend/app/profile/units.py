@@ -191,7 +191,7 @@ _PREFIXED = {"V", "A", "W", "Hz", "bps", "ohm"}
 _PREFIXES = ((1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ"))
 
 
-def _display_scale(m: Measure) -> tuple[float, str]:
+def display_scale(m: Measure) -> tuple[float, str]:
     """Pick a readable SI prefix for display: 0.0022 A -> mA, 15000 V -> kV."""
     unit = m.unit or ""
     if unit not in _PREFIXED:
@@ -214,7 +214,7 @@ def format_measure(m: Measure) -> str:
     """Human-readable rendering: '9 – 36 V', 'max 2 W', '±15 kV', '1.1 (max 2.2) mA'."""
     if m.is_empty():
         return ""
-    factor, unit = _display_scale(m)
+    factor, unit = display_scale(m)
 
     def f(x: float) -> str:
         return f"{round(x / factor, 9):.12g}"

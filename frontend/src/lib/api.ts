@@ -2,6 +2,9 @@ import type {
   ChangeLog,
   DecisionIn,
   DiffOut,
+  DocumentKind,
+  DocumentOut,
+  DocumentSummary,
   FileKind,
   Job,
   JobType,
@@ -131,6 +134,12 @@ export const api = {
   precedence: (projectId: string) => request<Precedence>(`/projects/${projectId}/precedence`),
   setPrecedence: (projectId: string, overrides: Record<string, string[] | null>) =>
     request<Precedence>(`/projects/${projectId}/precedence`, { method: "PUT", body: json({ overrides }) }),
+
+  documentKinds: () => request<DocumentKind[]>("/document-kinds"),
+  documents: (projectId: string) => request<DocumentSummary[]>(`/projects/${projectId}/documents`),
+  document: (documentId: string) => request<DocumentOut>(`/documents/${documentId}`),
+  generateDocument: (projectId: string, kind: string) =>
+    request<Job>(`/projects/${projectId}/documents`, { method: "POST", body: json({ kind }) }),
 };
 
 /** Fetch an authenticated download and save it under the server's filename. */
@@ -150,6 +159,9 @@ export const downloadProfile = (projectId: string, version: number, extracted = 
     `/projects/${projectId}/profile/versions/${version}/download${extracted ? "?extracted=true" : ""}`,
     `Hardware_Profile_v${version}.json`,
   );
+
+export const downloadDocument = (documentId: string) =>
+  download(`/documents/${documentId}/download`, "document.md");
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

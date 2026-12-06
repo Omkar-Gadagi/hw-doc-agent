@@ -5,6 +5,9 @@ import { timeAgo } from "../lib/format";
 import { ACTIVE_JOB_STATUSES, type Job, type JobStatus } from "../lib/types";
 import { Button, ErrorText, Spinner } from "./ui";
 
+// Started from their own UI (they need a payload), not from the generic buttons.
+const PAYLOAD_JOBS = ["generate_document"];
+
 const STATUS_STYLE: Record<JobStatus, string> = {
   queued: "bg-slate-100 text-slate-700",
   waiting_for_llm: "bg-amber-50 text-amber-800",
@@ -81,6 +84,14 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jobs", projectId] }),
   });
 
+  // When a document is generated, refresh the document list.
+  const lastDoc = jobs.data?.find((j) => j.type === "generate_document" && j.status === "succeeded")?.id;
+  const seenDoc = useRef(lastDoc);
+  useEffect(() => {
+    if (lastDoc && lastDoc !== seenDoc.current) queryClient.invalidateQueries({ queryKey: ["documents", projectId] });
+    seenDoc.current = lastDoc;
+  }, [lastDoc, projectId, queryClient]);
+
   // When an extraction finishes, refresh the profile views.
   const lastExtract = jobs.data?.find((j) => j.type === "extract_profile" && j.status === "succeeded")?.id;
   const seenExtract = useRef(lastExtract);
@@ -95,7 +106,7 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {jobTypes.data?.map((t) => (
+        {jobTypes.data?.filter((t) => !PAYLOAD_JOBS.includes(t.type)).map((t) => (
           <Button
             key={t.type}
             variant="secondary"

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     routes_auth,
+    routes_documents,
     routes_files,
     routes_jobs,
     routes_precedence,
@@ -15,7 +16,7 @@ from app.core.config import get_settings
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="hw-doc-agent API", version="0.3.0")
+    app = FastAPI(title="hw-doc-agent API", version="0.4.0")
 
     app.add_middleware(
         CORSMiddleware,
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
         routes_jobs,
         routes_profile,
         routes_precedence,
+        routes_documents,
     ):
         api.include_router(module.router)
     app.include_router(api)

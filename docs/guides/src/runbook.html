@@ -29,6 +29,7 @@
     <li>Gate 1: review and approve</li>
     <li>Compare versions and the Change Log</li>
     <li>Source precedence</li>
+    <li>Generate documents</li>
     <li>Tests, lint and build</li>
     <li>Evaluation harness</li>
     <li>Regenerating the samples</li>
@@ -172,7 +173,31 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 <h2>8. Source precedence</h2>
 <p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click Re-extract afterwards.</p>
 
-<h2 class="newpage">9. Tests, lint and build</h2>
+<h2 class="newpage">9. Generate documents</h2>
+<p>Needs an approved profile (section 6) and a reachable LLM (section 13). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
+<ol>
+  <li>Click <b>Generate</b> next to a document. The button shows <i>Writing…</i> with the current section, or <i>Waiting for LLM</i> if the model is offline (it starts by itself when it's back).</li>
+  <li>When it finishes, the card shows <b>v1 →</b> with a status: <i>ready</i> (with a count of notes) or <i>needs attention</i> (a section was left out).</li>
+  <li>Open it. The left side is the document. The right side, <b>Section checks</b>, lists each section: green ok, amber notes, red left out. AI sections show the values they used, the source snippets they were given, and <b>Show draft with placeholders</b>.</li>
+  <li><b>Markdown</b> shows the raw file; <b>Download .md</b> saves <code>&lt;project&gt;_&lt;kind&gt;_v&lt;n&gt;.md</code>.</li>
+  <li><b>Regenerate</b> makes a new version; older versions stay available from the version picker. If the approved profile changed since, the card says <i>profile changed since</i>.</li>
+</ol>
+<table>
+  <tr><th style="width:30%">Note in Section checks</th><th>Meaning and what to do</th></tr>
+  <tr><td>Typed values matched to the profile</td><td>The model typed a value that equals an approved one; it was turned into a placeholder. Nothing to do.</td></tr>
+  <tr><td>Numbers not taken from the profile</td><td>A plain number (not a value with a unit) appeared. Read the sentence; usually harmless (e.g. "both ends 2").</td></tr>
+  <tr><td>Expected but not mentioned</td><td>The section left out a key fact. Regenerate if it matters.</td></tr>
+  <tr><td>'12 V' is typed as text (error)</td><td>A value that is not in the approved profile. The section was left out. Regenerate, or if the value is real, add it to the source files, re-extract and approve.</td></tr>
+  <tr><td>{{key}} is not a key (error)</td><td>The model invented a field name. Regenerate.</td></tr>
+</table>
+<p><b>Timing</b> with qwen3:8b on Ollama (RTX-class laptop GPU), sample project: Datasheet ≈ 40 s, Pin &amp; Wiring ≈ 70 s, Quick Start ≈ 45 s. Tables never wait for the model.</p>
+<p><b>From the API:</b></p>
+<pre><code>POST /api/projects/{id}/documents   {"kind": "datasheet"}   → a generate_document job
+GET  /api/projects/{id}/documents                            → versions, newest first
+GET  /api/documents/{doc_id}                                 → Markdown + sections
+GET  /api/documents/{doc_id}/download                        → .md file</code></pre>
+
+<h2 class="newpage">10. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
 uv run pytest                  # or: .\py.ps1 -m pytest      → 107 passed
@@ -183,7 +208,7 @@ npm run build                  # type check + production build</code></pre>
 <p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end).</p>
 <p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
 
-<h2>10. Evaluation harness</h2>
+<h2>11. Evaluation harness</h2>
 <pre><code>cd backend
 uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json `
     --out ../eval/results/rs485-gateway.json
@@ -191,13 +216,13 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <p>It prints P/R/F1 for fields, pins, BOM and interfaces, numeric fidelity, conflict detection and DNP accuracy, and writes the full JSON report. Current baseline: all 1.00, numeric fidelity 16/16, conflicts 1/1.</p>
 <p><b>Adding a golden set:</b> put the files in <code>samples/&lt;name&gt;/</code>, write <code>eval/golden/&lt;name&gt;.json</code> in the same shape as the existing one (fields with min/typ/max/unit or text, pins, bom, dnp, interfaces, conflicts), and run the scorer.</p>
 
-<h2>11. Regenerating the samples</h2>
+<h2>12. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
 <p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
-<h2 class="newpage">12. Connecting the LLM (Kaggle or Ollama)</h2>
-<p>Only the <code>llm_ping</code> job uses the LLM so far; generation arrives in Phase 4. Everything else works without it.</p>
+<h2 class="newpage">13. Connecting the LLM (Kaggle or Ollama)</h2>
+<p>The LLM is used by <code>generate_document</code> and <code>llm_ping</code>. Extraction, Gate 1 and the Change Log work without it.</p>
 <h3>Kaggle (main option, larger model)</h3>
 <ol>
   <li>In a Kaggle notebook with a GPU, start vLLM's OpenAI-compatible server (e.g. a 14B-class instruct model) and a tunnel (cloudflared or ngrok) to its port.</li>
@@ -211,8 +236,19 @@ uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samp
 # .env
 LLM_BASE_URL=http://localhost:11434/v1
 LLM_MODEL=qwen3:8b</code></pre>
+<p>Restart the API and worker after changing <code>.env</code>. If <code>ollama serve</code> isn't already running (tray app), start it in its own terminal.</p>
+<h3>Thinking mode (important for speed)</h3>
+<p>Qwen3 models "think" before answering, which made each section take 1–2 minutes. The client turns it off on every request: it sends <code>"reasoning_effort": "none"</code> (Ollama) and <code>"chat_template_kwargs": {"enable_thinking": false}</code> (vLLM), and retries without them if a server answers 400. To check by hand:</p>
+<pre><code>curl http://localhost:11434/v1/chat/completions -H "Content-Type: application/json" -d '{"model":"qwen3:8b","messages":[{"role":"user","content":"Say hi"}],"reasoning_effort":"none"}'</code></pre>
+<p>The <code>usage.completion_tokens</code> should be a handful, not hundreds.</p>
+<h3>Embeddings (optional)</h3>
+<pre><code>ollama pull nomic-embed-text
+# .env
+EMBED_BASE_URL=http://localhost:11434/v1
+EMBED_MODEL=nomic-embed-text</code></pre>
+<p>With embeddings set, source search adds pgvector similarity to full-text search. Without them, full-text search alone is used. Changing <code>EMBED_MODEL</code> re-embeds chunks on the next generation.</p>
 
-<h2>13. Database and migrations</h2>
+<h2>14. Database and migrations</h2>
 <pre><code>cd backend
 uv run alembic upgrade head                         # apply all migrations
 uv run alembic current                              # show current revision
@@ -221,14 +257,16 @@ uv run alembic downgrade -1                         # undo the last one</code></
 <p><b>Open a SQL shell:</b> <code>docker compose exec db psql -U hwdoc hwdoc</code></p>
 <pre><code>SELECT type, status, attempts, message FROM jobs ORDER BY created_at DESC LIMIT 10;
 SELECT project_id, version, status, approved_by, approved_at FROM profile_versions ORDER BY created_at DESC;
-SELECT field_key, action, input, decided_by, carried_from FROM field_decisions ORDER BY decided_at DESC LIMIT 20;</code></pre>
+SELECT field_key, action, input, decided_by, carried_from FROM field_decisions ORDER BY decided_at DESC LIMIT 20;
+SELECT kind, version, status, profile_version, errors, warnings, seconds FROM documents ORDER BY created_at DESC;
+SELECT file_name, locator, left(text, 60), embedding_model FROM source_chunks LIMIT 10;</code></pre>
 <p><b>Reset everything (deletes all data):</b></p>
 <pre><code>docker compose down -v                 # drops the Postgres volume
 Remove-Item -Recurse -Force data\storage
 docker compose up -d db
 cd backend; uv run alembic upgrade head</code></pre>
 
-<h2 class="newpage">14. API reference</h2>
+<h2 class="newpage">15. API reference</h2>
 <p>All routes are under <code>/api</code> and need <code>Authorization: Bearer &lt;token&gt;</code> except login and health. Interactive docs: <b>http://localhost:8000/docs</b>.</p>
 <table>
   <tr><th style="width:9%">Method</th><th style="width:44%">Path</th><th>Purpose</th></tr>
@@ -257,18 +295,23 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>GET</td><td>/projects/{id}/changelog?unreleased=bool</td><td>Change Log entries and Markdown</td></tr>
   <tr><td>GET</td><td>/projects/{id}/changelog/download</td><td>Change Log as a .md file</td></tr>
   <tr><td>GET / PUT</td><td>/projects/{id}/precedence</td><td>Read / change source precedence (<code>{"overrides": {"power": [...] or null}}</code>)</td></tr>
+  <tr><td>GET</td><td>/document-kinds</td><td>Document types and their sections</td></tr>
+  <tr><td>GET / POST</td><td>/projects/{id}/documents</td><td>List generated documents / start generation (<code>{"kind", "profile_version"?}</code>; 409 without an approved profile)</td></tr>
+  <tr><td>GET</td><td>/documents/{id}</td><td>A document: Markdown and per-section checks</td></tr>
+  <tr><td>GET</td><td>/documents/{id}/download</td><td>Document as a .md file</td></tr>
 </table>
 
-<h2>15. Job types</h2>
+<h2>16. Job types</h2>
 <table>
   <tr><th style="width:20%">Type</th><th style="width:10%">LLM</th><th>What it does</th></tr>
   <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project (using the project's source precedence) and saves a new draft HardwareProfile version, carrying over unchanged Gate 1 decisions. Result: <code>{"version": n, "stats": {...}, "decisions_carried": k}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
   <tr><td>file_inventory</td><td>no</td><td>Checks every stored file against its SHA-256 and counts files by kind</td></tr>
+  <tr><td>generate_document</td><td>yes</td><td>Payload <code>{"kind", "profile_version"?}</code>. Indexes source text, writes each section, validates, saves the next document version. Result: <code>{"document_id", "kind", "version", "status", "errors", "warnings", "profile_version", "chunks"}</code>. Start it from the Documents card or <code>POST /projects/{id}/documents</code>.</td></tr>
   <tr><td>llm_ping</td><td>yes</td><td>Sends a test prompt to the LLM; checks the Kaggle tunnel end to end</td></tr>
 </table>
 <p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>. Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
 
-<h2 class="newpage">16. Configuration (.env)</h2>
+<h2 class="newpage">17. Configuration (.env)</h2>
 <table>
   <tr><th style="width:32%">Variable</th><th>Meaning</th></tr>
   <tr><td>ENVIRONMENT</td><td>development / production</td></tr>
@@ -279,13 +322,15 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>JWT_SECRET, JWT_EXPIRY_MINUTES</td><td>Token signing secret (long and random) and lifetime</td></tr>
   <tr><td>CORS_ORIGINS</td><td>JSON list of allowed browser origins</td></tr>
   <tr><td>LLM_BASE_URL, LLM_API_KEY, LLM_MODEL</td><td>OpenAI-compatible text model (Kaggle tunnel or Ollama); empty = offline</td></tr>
+  <tr><td>LLM_TIMEOUT_SECONDS, LLM_MAX_TOKENS, LLM_TEMPERATURE</td><td>Per-request timeout (180), reply length cap (1200) and temperature (0.3) for generation</td></tr>
+  <tr><td>EMBED_BASE_URL, EMBED_API_KEY, EMBED_MODEL</td><td>Optional OpenAI-compatible embeddings endpoint for vector search (default model <code>nomic-embed-text</code>); empty = full-text only</td></tr>
   <tr><td>VLM_BASE_URL, VLM_MODEL</td><td>Vision model endpoint (used from Phase 5)</td></tr>
   <tr><td>WORKER_POLL_SECONDS</td><td>How often the worker looks for jobs</td></tr>
   <tr><td>JOB_HEARTBEAT_TIMEOUT_SECONDS</td><td>When a running job counts as stale</td></tr>
   <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
 </table>
 
-<h2>17. Troubleshooting</h2>
+<h2>18. Troubleshooting</h2>
 <table>
   <tr><th style="width:34%">Symptom</th><th>Fix</th></tr>
   <tr><td><code>os error 4551</code> / "Application Control policy has blocked this file"</td><td>Use <code>backend\py.ps1</code> (section 2.3, option B). Delete any half-made <code>backend\.venv</code>.</td></tr>
@@ -302,48 +347,54 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>"Version N is approved; re-extract to start a new draft"</td><td>Approved versions are frozen. Click Re-extract on the project page and review the new draft.</td></tr>
   <tr><td>An edit is rejected ("is not a voltage")</td><td>Include a number and a unit of the right kind, e.g. <code>9-36 V</code>, <code>500 mA</code>, <code>-40 to 85 °C</code>.</td></tr>
   <tr><td>A precedence change has no effect</td><td>It applies to the next extraction. Re-extract.</td></tr>
+  <tr><td>Generation is very slow, hundreds of completion tokens per section</td><td>Thinking is on. Check the curl in section 13; use a recent Ollama or vLLM.</td></tr>
+  <tr><td>Generate button disabled / "Approve a hardware profile"</td><td>Documents need an approved profile. Finish Gate 1 first.</td></tr>
+  <tr><td>A section says "Left out"</td><td>It failed the value check twice. See its issues in Section checks; regenerate, or fix the profile.</td></tr>
+  <tr><td>Generation fails with a timeout</td><td>Raise <code>LLM_TIMEOUT_SECONDS</code>, or use a smaller model. The job retries once.</td></tr>
   <tr><td>pytest can't import <code>app</code></td><td>Run pytest from <code>backend/</code>; <code>pythonpath = ["."]</code> is set in <code>pyproject.toml</code>.</td></tr>
 </table>
 
-<h2 class="newpage">18. Project layout</h2>
+<h2 class="newpage">19. Project layout</h2>
 <pre><code>hw-doc-agent/
 ├─ backend/
 │  ├─ app/
 │  │  ├─ api/          routes: auth, projects, files, jobs, profile (Gate 1, diff,
-│  │  │                change log), precedence, system
+│  │  │                change log), precedence, documents, system
 │  │  ├─ core/         config, db, security (JWT), storage
-│  │  ├─ models/       project, file, job, profile (SQLAlchemy)
+│  │  ├─ models/       project, file, job, profile, document (SQLAlchemy)
 │  │  ├─ schemas/      API Pydantic models
 │  │  ├─ services/     file kind detection, profile loading (decisions applied)
 │  │  ├─ jobs/         registry, context, queue, handlers
-│  │  ├─ llm/          health check, OpenAI-compatible client
+│  │  ├─ llm/          health check, OpenAI-compatible client (chat, embeddings)
+│  │  ├─ docs/         facts, slots (validator), tables, templates, prompts, generator
+│  │  ├─ retrieval/    chunking, store (index + hybrid search)
 │  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
 │  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder,
 │  │  │                review (Gate 1), diff, changelog
 │  │  ├─ eval/         score.py (golden-set scorer + CLI)
 │  │  ├─ main.py       FastAPI app      worker.py   worker loop
-│  ├─ alembic/         0001_initial, 0002_profile_versions, 0003_gate1_review
-│  ├─ tests/           107 tests
+│  ├─ alembic/         0001_initial … 0003_gate1_review, 0004_documents
+│  ├─ tests/           132 tests
 │  ├─ py.ps1           Windows helper (no venv)
 │  └─ pyproject.toml, uv.lock
 ├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
-│                      Precedence), components, lib (api, types, format)
+│                      Precedence, Document), components (DocumentsCard,
+│                      Markdown, ...), lib (api, types, format)
 ├─ samples/            make_samples.py, rs485-gateway/
 ├─ eval/               golden/, results/
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
 
-<h2>19. Regenerating these PDFs</h2>
+<h2>20. Regenerating these PDFs</h2>
 <p>The sources are HTML in <code>docs/guides/src/</code> with a shared stylesheet. Edit them, then run:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File docs\guides\build.ps1</code></pre>
 <p>It prints each page with headless Microsoft Edge into <code>docs/guides/*.pdf</code>.</p>
 
-<h2>20. What's next (Phase 4)</h2>
+<h2>21. What's next (Phase 5)</h2>
 <ul>
-  <li>Slot-based generation of the Datasheet / Tech Spec, Pin &amp; Wiring Guide and Quick Start from an approved profile, with the Kaggle LLM writing prose only.</li>
-  <li>A validator that rejects any number in LLM output that isn't in the approved profile.</li>
-  <li>pgvector retrieval over the source files for context.</li>
-  <li>Generation jobs that wait in "waiting for LLM" while Kaggle is offline.</li>
+  <li>Vision: send product and PCB photos to the VLM for suggestions (connector labels, LEDs, dimensions), shown at Gate 1 as <i>AI suggested</i> with the lowest precedence.</li>
+  <li>Use the VLM on scanned or image-only PDFs marked <i>pending_ai</i>.</li>
+  <li>Then Phase 6: Gate 2 document review, regenerate one section, DOCX/PDF export.</li>
 </ul>
 
 </body>

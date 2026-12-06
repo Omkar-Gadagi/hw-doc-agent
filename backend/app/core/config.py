@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     llm_model: str = "qwen3-14b"
     vlm_base_url: str | None = None
     vlm_model: str = "qwen2.5-vl-7b"
+    llm_timeout_seconds: float = 180.0
+    llm_max_tokens: int = 1200
+    llm_temperature: float = 0.3
+
+    # Optional embeddings endpoint (OpenAI-compatible /embeddings), e.g. Ollama with
+    # nomic-embed-text. Without it, retrieval uses Postgres full-text search only.
+    embed_base_url: str | None = None
+    embed_api_key: str | None = None
+    embed_model: str = "nomic-embed-text"
 
     worker_poll_seconds: float = 2.0
     job_heartbeat_timeout_seconds: int = 300

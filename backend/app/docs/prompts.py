@@ -1,0 +1,79 @@
+"""Prompt text for the section writer. Kept in one place so it can be reviewed and versioned."""
+
+from app.docs.facts import Fact
+from app.docs.templates import DocTemplate, SectionSpec
+from app.profile.schema import HardwareProfile
+
+PROMPT_VERSION = "1"
+
+SYSTEM = """You are a technical writer for hardware product documentation.
+You write ONE section of a document, in Markdown, following these rules exactly:
+
+1. Every number, rating, range, version, count or setting MUST be written as a placeholder
+   {{key}} copied from the FACTS list. Never type digits or units for them yourself.
+   Right: "It runs from {{power.input_voltage}}."   Wrong: "It runs from 9-36 V."
+2. Use only keys that appear in FACTS, spelled exactly. If a value you would like is not in
+   FACTS, leave it out. Never guess or invent specifications.
+3. Do not write headings or tables. The document builder adds them.
+4. Plain, precise language for engineers. No marketing superlatives, no filler.
+5. Reply with the section text only: no preamble, no notes, no code fences.
+/no_think"""
+
+
+def facts_block(facts: dict[str, Fact]) -> str:
+    if not facts:
+        return "(none)"
+    return "\n".join(f"{{{{{f.key}}}}} = {f.display}   ({f.label})" for f in facts.values())
+
+
+def pin_block(profile: HardwareProfile) -> str:
+    lines = []
+    for p in profile.pins:
+        extra = f", {p.function}" if p.function else ""
+        lines.append(f"{p.connector} pin {p.pin}: {p.signal} ({p.direction}{extra})")
+    return "\n".join(lines)
+
+
+def section_prompt(
+    template: DocTemplate,
+    section: SectionSpec,
+    product: str,
+    facts: dict[str, Fact],
+    profile: HardwareProfile,
+    context: list[str],
+) -> str:
+    parts = [
+        f"Document: {template.title} for {product}, written for {template.audience}.",
+        f"Section: {section.title}",
+        f"Task: {section.instructions}",
+        f"Length: {section.length}.",
+        "",
+        "FACTS (write the placeholder on the left; the value is shown so you understand it):",
+        facts_block(facts),
+    ]
+    if any(p.startswith("connector") for p in section.facts) and profile.pins:
+        parts += ["", "PIN LIST (names you may use as written):", pin_block(profile)]
+    if section.must_mention:
+        keys = ", ".join(f"{{{{{k}}}}}" for k in section.must_mention if k in facts)
+        if keys:
+            parts += ["", f"Mention these: {keys}"]
+    if context:
+        parts += [
+            "",
+            "CONTEXT from the product's own files, for understanding only. Do not copy numbers "
+            "from it; use FACTS placeholders instead:",
+            *[f"---\n{c}" for c in context],
+        ]
+    parts += ["", "Write the section now."]
+    return "\n".join(parts)
+
+
+def retry_prompt(problems: list[str]) -> str:
+    bullet = "\n".join(f"- {p}" for p in problems)
+    return (
+        "Your text breaks the rules:\n"
+        f"{bullet}\n"
+        "Rewrite the whole section. Replace every typed value with its {{key}} placeholder "
+        "from FACTS, or remove the sentence if there is no matching key. Reply with the "
+        "section text only."
+    )

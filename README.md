@@ -37,7 +37,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and 12-week road
   from approved versions (page + Markdown download)
 - Per-project source precedence, edited in the UI
 
-Next: Phase 4, slot-based generation of the Datasheet, Pin & Wiring Guide and Quick Start.
+**Phase 4 (document generation) — done**
+- Datasheet / Technical Specification, Pin & Wiring Guide and Quick Start generated from an approved
+  profile: tables rendered by code, prose written by the LLM using `{{placeholders}}` only
+- Validator: unknown keys and typed values are errors (one retry, then the section is left out and the
+  document marked *needs attention*); typed values equal to an approved value are auto-linked
+- Hybrid retrieval over source files: Postgres full-text + optional pgvector embeddings, merged with RRF
+- Versioned documents with per-section checks (values used, sources, draft), Markdown download;
+  generation waits in `waiting_for_llm` while the model is offline
+- Qwen3 "thinking" disabled per request (Ollama `reasoning_effort`, vLLM `chat_template_kwargs`)
+
+Next: Phase 5, vision suggestions from product and PCB images.
 
 Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Complete%20Project%20%26%20Interview%20Guide.pdf) ·
 [Hands-on Run Book](docs/guides/hw-doc-agent%20Hands-on%20Run%20Book.pdf)
