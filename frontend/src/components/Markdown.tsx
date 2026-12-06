@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 
 function inline(text: string, key = 0): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /(\*\*[^*]+\*\*|`[^`]+`|_[^_]+_|\*[^*\s][^*]*\*)/g;
+  // _italic_ only at word edges, so signal names like RS485_A, RS485_B stay intact.
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|(?<![A-Za-z0-9])_[^_\n]+_(?![A-Za-z0-9])|\*[^*\s][^*]*\*)/g;
   let last = 0;
   let i = key;
   for (const m of text.matchAll(re)) {
