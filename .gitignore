@@ -24,3 +24,6 @@ backend/data/
 .DS_Store
 Thumbs.db
 .pydeps/
+
+# Local editor/agent settings
+.claude/
