@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/format";
 import { ACTIVE_JOB_STATUSES, type Job, type JobStatus } from "../lib/types";
@@ -80,6 +80,16 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
     mutationFn: (type: string) => api.createJob(projectId, type),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jobs", projectId] }),
   });
+
+  // When an extraction finishes, refresh the profile views.
+  const lastExtract = jobs.data?.find((j) => j.type === "extract_profile" && j.status === "succeeded")?.id;
+  const seenExtract = useRef(lastExtract);
+  useEffect(() => {
+    if (lastExtract && lastExtract !== seenExtract.current) {
+      queryClient.invalidateQueries({ queryKey: ["profile-versions", projectId] });
+    }
+    seenExtract.current = lastExtract;
+  }, [lastExtract, projectId, queryClient]);
 
   return (
     <div className="space-y-3">

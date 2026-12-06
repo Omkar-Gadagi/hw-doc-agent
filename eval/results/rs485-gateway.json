@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 26,
+    "predicted": 26,
+    "gold": 26
+  },
+  "numeric_fidelity": 1.0,
+  "numeric": {
+    "correct": 16,
+    "total": 16
+  },
+  "status_detection": {
+    "correct": 1,
+    "total": 1
+  },
+  "pins": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 11,
+    "predicted": 11,
+    "gold": 11
+  },
+  "bom": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 13,
+    "predicted": 13,
+    "gold": 13
+  },
+  "dnp": {
+    "correct": true,
+    "expected": [
+      "R7"
+    ],
+    "got": [
+      "R7"
+    ]
+  },
+  "interfaces": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 4,
+    "predicted": 4,
+    "gold": 4
+  },
+  "errors": []
+}

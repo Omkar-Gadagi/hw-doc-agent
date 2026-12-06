@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hw-doc-agent — Hands-on Run Book</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">hw-doc-agent · Run book</div>
+  <h1>Hands-on Run Book</h1>
+  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an extracted Hardware Profile.</p>
+  <div class="meta">
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span>
+    <p>Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
+    Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
+  </div>
+</section>
+
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li>Prerequisites</li>
+    <li>First-time setup</li>
+    <li>Daily start and stop</li>
+    <li>Walkthrough: sample project to profile</li>
+    <li>Reading the profile page</li>
+    <li>Tests, lint and build</li>
+    <li>Evaluation harness</li>
+    <li>Regenerating the samples</li>
+    <li>Connecting the LLM (Kaggle or Ollama)</li>
+    <li>Database and migrations</li>
+    <li>API reference</li>
+    <li>Job types</li>
+    <li>Configuration (.env)</li>
+    <li>Troubleshooting</li>
+    <li>Project layout</li>
+    <li>Regenerating these PDFs</li>
+    <li>What's next</li>
+  </ol>
+</section>
+
+<h2>1. Prerequisites</h2>
+<table>
+  <tr><th>Tool</th><th>Version</th><th>Check</th></tr>
+  <tr><td>Docker Desktop</td><td>any recent</td><td><code>docker compose version</code></td></tr>
+  <tr><td>uv</td><td>0.9+</td><td><code>uv --version</code></td></tr>
+  <tr><td>Python (managed by uv)</td><td>3.12</td><td><code>uv python install 3.12</code></td></tr>
+  <tr><td>Node.js</td><td>24</td><td><code>node --version</code></td></tr>
+  <tr><td>Git</td><td>any</td><td><code>git --version</code></td></tr>
+</table>
+
+<h2>2. First-time setup</h2>
+<h3>2.1 Clone and configure</h3>
+<pre><code>git clone https://github.com/Omkar-Gadagi/hw-doc-agent.git
+cd hw-doc-agent
+Copy-Item .env.example .env</code></pre>
+<p>Open <code>.env</code> and set your own <code>AUTH_USERNAME</code>, <code>AUTH_PASSWORD</code> and a long random <code>JWT_SECRET</code>. Never commit <code>.env</code>; it is in <code>.gitignore</code>.</p>
+
+<h3>2.2 Start Postgres</h3>
+<pre><code>docker compose up -d db
+docker compose ps          # db should be "healthy"; host port 5433</code></pre>
+
+<h3>2.3 Backend dependencies and migrations</h3>
+<p><b>Option A: most machines (and CI)</b></p>
+<pre><code>cd backend
+uv sync
+uv run alembic upgrade head</code></pre>
+<p><b>Option B: Windows with Application Control (os error 4551)</b>. If <code>uv sync</code> fails with <i>"An Application Control policy has blocked this file" (os error 4551)</i>, use the helper script. It runs uv's managed Python 3.12 with dependencies installed into <code>backend\.pydeps</code>, with no virtualenv:</p>
+<pre><code>cd backend
+.\py.ps1 sync
+.\py.ps1 -m alembic upgrade head</code></pre>
+<p class="small">In the rest of this book, <code>uv run X</code> and <code>.\py.ps1 -m X</code> are interchangeable. From Git Bash use <code>powershell -NoProfile -ExecutionPolicy Bypass -File ./py.ps1 ...</code>.</p>
+
+<h3>2.4 Frontend</h3>
+<pre><code>cd ..\frontend
+npm install</code></pre>
+
+<h2 class="newpage">3. Daily start and stop</h2>
+<p>Open three terminals from the repository root.</p>
+<table>
+  <tr><th style="width:18%">Process</th><th>Option A (uv)</th><th>Option B (py.ps1)</th></tr>
+  <tr><td>API :8000</td><td><code>cd backend; uv run uvicorn app.main:app --reload</code></td><td><code>cd backend; .\py.ps1 -m uvicorn app.main:app --reload</code></td></tr>
+  <tr><td>Worker</td><td><code>cd backend; uv run python -m app.worker</code></td><td><code>cd backend; .\py.ps1 -m app.worker</code></td></tr>
+  <tr><td>Web :5173</td><td colspan="2"><code>npm --prefix frontend run dev</code> (proxies <code>/api</code> to :8000)</td></tr>
+</table>
+<p>Open <b>http://localhost:5173</b> and sign in with the username and password from <code>.env</code>.</p>
+<p><b>Check it's alive:</b></p>
+<pre><code>curl http://localhost:8000/api/health        # {"status":"ok",...}
+curl http://localhost:8000/api/llm/status    # reachable:false is fine without an LLM</code></pre>
+<p><b>Stop:</b> Ctrl+C in each terminal, then <code>docker compose stop db</code>. Data stays in the Docker volume and in <code>data/storage</code>.</p>
+<p><b>Everything in Docker (optional):</b> <code>docker compose --profile app up --build</code> runs db, api and worker; run the frontend with npm.</p>
+<div class="box"><h4>Claude Code desktop users</h4><code>.claude/launch.json</code> defines <code>api</code>, <code>worker</code> and <code>web</code>, so the preview pane can start all three.</div>
+
+<h2>4. Walkthrough: sample project to profile</h2>
+<p>The repository ships a sample product, an "IGW-485C" RS485 industrial gateway, in <code>samples/rs485-gateway/</code>:</p>
+<table>
+  <tr><th>File</th><th>What it tests</th></tr>
+  <tr><td>Gateway_BOM_revB.csv</td><td>BOM with ref ranges, DNP part (R7), quantity check</td></tr>
+  <tr><td>connector_pinout.xlsx</td><td>11 pins over J1/J2/J3, connector carry-forward</td></tr>
+  <tr><td>electrical_specs.xlsx</td><td>Electrical and General sheets with min/typ/max columns, MTBF</td></tr>
+  <tr><td>config.yaml, board_config.h</td><td>Firmware version, baud rates, CAN bitrate</td></tr>
+  <tr><td>README.md</td><td>A deliberate conflict: operating temperature −20 to 70 °C</td></tr>
+  <tr><td>IGW-485C_Datasheet.pdf</td><td>Product datasheet: PDF tables and text</td></tr>
+  <tr><td>MAX3485.pdf</td><td>Component datasheet; its pin table must be excluded</td></tr>
+  <tr><td>PCB_top.png</td><td>Image, marked pending_ai</td></tr>
+</table>
+<ol>
+  <li>On the Projects page click <b>New project</b>, e.g. "RS485 Gateway".</li>
+  <li>Drag all files from <code>samples/rs485-gateway/</code> onto the upload zone. Check each detected <b>kind</b> in the files table; change it from the drop-down if it's wrong.</li>
+  <li>In the <b>Hardware profile</b> card click <b>Extract profile</b>. A job appears in the Jobs panel with a progress bar.</li>
+  <li>When it's done the card shows fields, conflicts (1), missing, pins (11), BOM parts and interfaces (4).</li>
+  <li>Click <b>Open profile →</b>.</li>
+</ol>
+<p><b>Same thing from the command line</b> (PowerShell; values come from your <code>.env</code>):</p>
+<pre><code>$env_ = Get-Content .env | ConvertFrom-StringData
+$tok = (Invoke-RestMethod -Method Post http://localhost:8000/api/auth/login `
+        -ContentType application/json `
+        -Body (@{username=$env_.AUTH_USERNAME; password=$env_.AUTH_PASSWORD} | ConvertTo-Json)).access_token
+$h = @{Authorization = "Bearer $tok"}
+$p = Invoke-RestMethod -Method Post http://localhost:8000/api/projects -Headers $h `
+        -ContentType application/json -Body '{"name":"RS485 Gateway (cli)"}'
+Get-ChildItem samples\rs485-gateway -File | ForEach-Object {
+  curl.exe -s -H "Authorization: Bearer $tok" -F "files=@$($_.FullName)" `
+    "http://localhost:8000/api/projects/$($p.id)/files" | Out-Null }
+Invoke-RestMethod -Method Post "http://localhost:8000/api/projects/$($p.id)/jobs" -Headers $h `
+        -ContentType application/json -Body '{"type":"extract_profile"}'
+# a few seconds later:
+Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers $h</code></pre>
+
+<h2 class="newpage">5. Reading the profile page</h2>
+<ul>
+  <li><b>Stat tiles</b> at the top: fields, conflicts, missing, pins, BOM parts, interfaces.</li>
+  <li><b>Version select</b>: every extraction makes a new version; pick older ones with <code>?v=N</code>. <b>Download JSON</b> saves <code>&lt;name&gt;_Hardware_Profile_vN.json</code>.</li>
+  <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
+  <li><b>Pins</b>: connector, pin, signal, direction, description and source.</li>
+  <li><b>BOM</b>: references, value, MPN, manufacturer, footprint, quantity, with DNP lines marked.</li>
+  <li><b>Interfaces</b>: derived from pin names, e.g. "J2 · RS485 (A, B, GND)".</li>
+  <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, quantity mismatches.</li>
+</ul>
+<div class="box"><h4>Expected result on the sample</h4>Operating temperature shows <b>conflict</b> with three sources: the spec sheet (−40 to 85 °C, used), the product PDF (agrees), and the README (−20 to 70 °C). MAX3485 values appear under <code>component.MAX3485.*</code>, and its pins are not in the Pins tab.</div>
+
+<h2>6. Tests, lint and build</h2>
+<p>Postgres must be running (tests use a real database on port 5433).</p>
+<pre><code>cd backend
+uv run pytest                  # or: .\py.ps1 -m pytest      → 87 passed
+uv run ruff check .            # or: .\py.ps1 -m ruff check .
+uv run ruff format --check .   # use "ruff format ." to fix
+cd ..\frontend
+npm run build                  # type check + production build</code></pre>
+<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>.</p>
+<p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
+
+<h2>7. Evaluation harness</h2>
+<pre><code>cd backend
+uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json `
+    --out ../eval/results/rs485-gateway.json
+# py.ps1:  .\py.ps1 -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json --out ../eval/results/rs485-gateway.json</code></pre>
+<p>It prints P/R/F1 for fields, pins, BOM and interfaces, numeric fidelity, conflict detection and DNP accuracy, and writes the full JSON report. Current baseline: all 1.00, numeric fidelity 16/16, conflicts 1/1.</p>
+<p><b>Adding a golden set:</b> put the files in <code>samples/&lt;name&gt;/</code>, write <code>eval/golden/&lt;name&gt;.json</code> in the same shape as the existing one (fields with min/typ/max/unit or text, pins, bom, dnp, interfaces, conflicts), and run the scorer.</p>
+
+<h2>8. Regenerating the samples</h2>
+<pre><code>cd backend
+uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
+<p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
+
+<h2 class="newpage">9. Connecting the LLM (Kaggle or Ollama)</h2>
+<p>Only the <code>llm_ping</code> job uses the LLM so far; generation arrives in Phase 4. Everything else works without it.</p>
+<h3>Kaggle (main option, larger model)</h3>
+<ol>
+  <li>In a Kaggle notebook with a GPU, start vLLM's OpenAI-compatible server (e.g. a 14B-class instruct model) and a tunnel (cloudflared or ngrok) to its port.</li>
+  <li>Copy the tunnel URL into <code>.env</code>: <code>LLM_BASE_URL=https://&lt;tunnel&gt;/v1</code>, set <code>LLM_API_KEY</code> if you started vLLM with <code>--api-key</code>, and <code>LLM_MODEL</code> to the served model name.</li>
+  <li>Restart the API and worker.</li>
+  <li><code>GET /api/llm/status</code> should show <code>reachable: true</code>. Run the <b>llm_ping</b> job from the Jobs panel; the result should contain "OK".</li>
+</ol>
+<p>The Kaggle session ends after about 12 hours. LLM jobs then wait in <b>waiting for LLM</b> and start again by themselves when you bring the tunnel back (update the URL in <code>.env</code> and restart if it changed).</p>
+<h3>Ollama (local fallback)</h3>
+<pre><code>ollama pull qwen3:8b
+# .env
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=qwen3:8b</code></pre>
+
+<h2>10. Database and migrations</h2>
+<pre><code>cd backend
+uv run alembic upgrade head                         # apply all migrations
+uv run alembic current                              # show current revision
+uv run alembic revision --autogenerate -m "add x"   # after changing models; review the file!
+uv run alembic downgrade -1                         # undo the last one</code></pre>
+<p><b>Open a SQL shell:</b> <code>docker compose exec db psql -U hwdoc hwdoc</code></p>
+<pre><code>SELECT type, status, attempts, message FROM jobs ORDER BY created_at DESC LIMIT 10;
+SELECT project_id, version, status, stats FROM profile_versions ORDER BY created_at DESC;</code></pre>
+<p><b>Reset everything (deletes all data):</b></p>
+<pre><code>docker compose down -v                 # drops the Postgres volume
+Remove-Item -Recurse -Force data\storage
+docker compose up -d db
+cd backend; uv run alembic upgrade head</code></pre>
+
+<h2 class="newpage">11. API reference</h2>
+<p>All routes are under <code>/api</code> and need <code>Authorization: Bearer &lt;token&gt;</code> except login and health. Interactive docs: <b>http://localhost:8000/docs</b>.</p>
+<table>
+  <tr><th style="width:9%">Method</th><th style="width:44%">Path</th><th>Purpose</th></tr>
+  <tr><td>POST</td><td>/auth/login</td><td>Get a JWT (username, password)</td></tr>
+  <tr><td>GET</td><td>/auth/me</td><td>Current user</td></tr>
+  <tr><td>GET</td><td>/health</td><td>Liveness and DB check</td></tr>
+  <tr><td>GET</td><td>/llm/status</td><td>LLM/VLM reachability (cached)</td></tr>
+  <tr><td>GET / POST</td><td>/projects</td><td>List / create projects</td></tr>
+  <tr><td>GET / PATCH / DELETE</td><td>/projects/{id}</td><td>Read / rename / delete (with files)</td></tr>
+  <tr><td>GET / POST</td><td>/projects/{id}/files</td><td>List / upload (multipart <code>files</code>; dedupes by SHA-256)</td></tr>
+  <tr><td>PATCH</td><td>/files/{id}</td><td>Change the file kind</td></tr>
+  <tr><td>GET</td><td>/files/{id}/content</td><td>Download the original file</td></tr>
+  <tr><td>DELETE</td><td>/files/{id}</td><td>Delete a file</td></tr>
+  <tr><td>GET</td><td>/job-types</td><td>Registered job types</td></tr>
+  <tr><td>GET / POST</td><td>/projects/{id}/jobs</td><td>List / start a job (<code>{"type": "..."}</code>)</td></tr>
+  <tr><td>GET</td><td>/jobs/{id}</td><td>Job status, progress, result</td></tr>
+  <tr><td>POST</td><td>/jobs/{id}/cancel</td><td>Cancel a queued or running job</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile/versions</td><td>List profile versions (newest first) with stats</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile</td><td>Latest profile version</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}</td><td>A specific version</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}/download</td><td>JSON file download</td></tr>
+</table>
+
+<h2>12. Job types</h2>
+<table>
+  <tr><th style="width:20%">Type</th><th style="width:10%">LLM</th><th>What it does</th></tr>
+  <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project and saves a new HardwareProfile version. Result: <code>{"version": n, "stats": {...}}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
+  <tr><td>file_inventory</td><td>no</td><td>Checks every stored file against its SHA-256 and counts files by kind</td></tr>
+  <tr><td>llm_ping</td><td>yes</td><td>Sends a test prompt to the LLM; checks the Kaggle tunnel end to end</td></tr>
+</table>
+<p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>. Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
+
+<h2 class="newpage">13. Configuration (.env)</h2>
+<table>
+  <tr><th style="width:32%">Variable</th><th>Meaning</th></tr>
+  <tr><td>ENVIRONMENT</td><td>development / production</td></tr>
+  <tr><td>DATABASE_URL</td><td>SQLAlchemy URL; default Postgres on localhost:5433</td></tr>
+  <tr><td>STORAGE_DIR</td><td>Where uploads are stored (default <code>./data/storage</code>)</td></tr>
+  <tr><td>MAX_UPLOAD_MB</td><td>Per-file size limit</td></tr>
+  <tr><td>AUTH_USERNAME, AUTH_PASSWORD</td><td>Single-user login (set your own)</td></tr>
+  <tr><td>JWT_SECRET, JWT_EXPIRY_MINUTES</td><td>Token signing secret (long and random) and lifetime</td></tr>
+  <tr><td>CORS_ORIGINS</td><td>JSON list of allowed browser origins</td></tr>
+  <tr><td>LLM_BASE_URL, LLM_API_KEY, LLM_MODEL</td><td>OpenAI-compatible text model (Kaggle tunnel or Ollama); empty = offline</td></tr>
+  <tr><td>VLM_BASE_URL, VLM_MODEL</td><td>Vision model endpoint (used from Phase 5)</td></tr>
+  <tr><td>WORKER_POLL_SECONDS</td><td>How often the worker looks for jobs</td></tr>
+  <tr><td>JOB_HEARTBEAT_TIMEOUT_SECONDS</td><td>When a running job counts as stale</td></tr>
+  <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
+</table>
+
+<h2>14. Troubleshooting</h2>
+<table>
+  <tr><th style="width:34%">Symptom</th><th>Fix</th></tr>
+  <tr><td><code>os error 4551</code> / "Application Control policy has blocked this file"</td><td>Use <code>backend\py.ps1</code> (section 2.3, option B). Delete any half-made <code>backend\.venv</code>.</td></tr>
+  <tr><td>"No uv-managed Python 3.12 found"</td><td><code>uv python install 3.12</code></td></tr>
+  <tr><td><code>connection refused</code> on port 5433</td><td><code>docker compose up -d db</code>; wait until healthy. Make sure Docker Desktop is running.</td></tr>
+  <tr><td>Jobs stay <i>queued</i></td><td>The worker isn't running. Start it (section 3).</td></tr>
+  <tr><td>Jobs stay <i>waiting for LLM</i></td><td>Expected while the LLM is offline. Check <code>/api/llm/status</code>, the tunnel URL in <code>.env</code>, then restart the API and worker.</td></tr>
+  <tr><td>Profile page empty after extraction</td><td>Open job Details for the error. Check the files' kinds; a wrongly typed file may be skipped.</td></tr>
+  <tr><td>A value is wrong or in the wrong field</td><td>Click the row to see the source and raw text. Fix the alias in <code>app/profile/catalog.py</code>, add a test, re-run the eval.</td></tr>
+  <tr><td>401 in the UI</td><td>The token expired; sign in again.</td></tr>
+  <tr><td>Alembic "Can't locate revision"</td><td>The DB is ahead of your code (e.g. after switching branches). Check out the newer code or reset the DB.</td></tr>
+  <tr><td>Port 8000 or 5173 in use</td><td><code>Get-NetTCPConnection -LocalPort 8000</code> to find the process; stop it or change the port.</td></tr>
+  <tr><td>pytest can't import <code>app</code></td><td>Run pytest from <code>backend/</code>; <code>pythonpath = ["."]</code> is set in <code>pyproject.toml</code>.</td></tr>
+</table>
+
+<h2 class="newpage">15. Project layout</h2>
+<pre><code>hw-doc-agent/
+├─ backend/
+│  ├─ app/
+│  │  ├─ api/          routes: auth, projects, files, jobs, profile, system
+│  │  ├─ core/         config, db, security (JWT), storage
+│  │  ├─ models/       project, file, job, profile (SQLAlchemy)
+│  │  ├─ schemas/      API Pydantic models
+│  │  ├─ services/     file kind detection
+│  │  ├─ jobs/         registry, context, queue, handlers
+│  │  ├─ llm/          health check, OpenAI-compatible client
+│  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
+│  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder
+│  │  ├─ eval/         score.py (golden-set scorer + CLI)
+│  │  ├─ main.py       FastAPI app      worker.py   worker loop
+│  ├─ alembic/         0001_initial, 0002_profile_versions
+│  ├─ tests/           87 tests
+│  ├─ py.ps1           Windows helper (no venv)
+│  └─ pyproject.toml, uv.lock
+├─ frontend/src/       pages (Login, Projects, Project, Profile), components, lib (api, types, format)
+├─ samples/            make_samples.py, rs485-gateway/
+├─ eval/               golden/, results/
+├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
+├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
+
+<h2>16. Regenerating these PDFs</h2>
+<p>The sources are HTML in <code>docs/guides/src/</code> with a shared stylesheet. Edit them, then run:</p>
+<pre><code>powershell -ExecutionPolicy Bypass -File docs\guides\build.ps1</code></pre>
+<p>It prints each page with headless Microsoft Edge into <code>docs/guides/*.pdf</code>.</p>
+
+<h2>17. What's next (Phase 3)</h2>
+<ul>
+  <li>Gate 1 review UI: resolve conflicts by picking a source or typing a value, edit fields, approve the profile.</li>
+  <li>Precedence settings per project.</li>
+  <li>Diff between two profile versions.</li>
+  <li>Deterministic Change Log generated from the diff (the first of the four V1 documents).</li>
+</ul>
+
+</body>
+</html>

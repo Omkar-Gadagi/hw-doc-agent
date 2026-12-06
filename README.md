@@ -17,7 +17,32 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and 12-week road
 - React + Vite + Tailwind UI: login, projects, drag-and-drop upload, file type editing, job progress
 - CI: ruff + pytest (against real Postgres) + frontend type check/build
 
-Next: Phase 2, deterministic extraction → `HardwareProfile`.
+**Phase 2 (deterministic extraction) — done**
+- Extractors for CSV/TSV/XLSX (BOM, pin maps, spec tables), PDF text and tables (PyMuPDF),
+  firmware configs (JSON/YAML/TOML/INI/C headers), Markdown and text
+- One `HardwareProfile` per extraction with provenance on every value (file, location, raw text,
+  method, confidence), unit normalization (pint), per-category source precedence and conflict detection
+- Component datasheets namespaced under `component.<MPN>.*`; interfaces derived from pin names
+- Immutable profile versions, profile API, and a profile viewer in the UI (specs, pins, BOM,
+  interfaces, sources and warnings, JSON download)
+- Golden-set evaluator (`app.eval.score`) and a sample project in `samples/rs485-gateway/`
+
+Next: Phase 3, Gate 1 review (resolve conflicts, approve the profile), version diff and Change Log.
+
+Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Complete%20Project%20%26%20Interview%20Guide.pdf) ·
+[Hands-on Run Book](docs/guides/hw-doc-agent%20Hands-on%20Run%20Book.pdf)
+
+## Try it with the sample project
+
+Create a project, upload everything in `samples/rs485-gateway/`, and click **Extract profile**.
+The README in that folder deliberately disagrees on operating temperature, so you should see one conflict.
+
+Score extraction against the golden set:
+
+```powershell
+cd backend
+uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json --out ../eval/results/rs485-gateway.json
+```
 
 ## Run locally
 
@@ -82,5 +107,7 @@ For local testing without Kaggle, Ollama works too: `LLM_BASE_URL=http://localho
 ```
 backend/   FastAPI app, worker, Alembic migrations, tests
 frontend/  React + Vite + Tailwind
-docs/      Architecture and plan
+samples/   Sample hardware project (and the script that generates it)
+eval/      Golden sets and eval results
+docs/      Architecture, plan, and the PDF guides (docs/guides)
 ```

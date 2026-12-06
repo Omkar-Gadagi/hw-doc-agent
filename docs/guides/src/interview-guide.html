@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hw-doc-agent — Complete Project &amp; Interview Guide</title>
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">hw-doc-agent · Project guide</div>
+  <h1>Complete Project &amp; Interview Guide</h1>
+  <p class="sub">An AI-assisted hardware documentation generator. It reads engineering files, builds a verified hardware profile with a source for every value, and (in later phases) has an LLM write the prose while every number comes from the approved profile.</p>
+  <div class="meta">
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge" style="background:#fef3c7;color:#92400e">Phase 3 next</span>
+    <p>Covers everything built up to the end of Phase 2 (deterministic extraction).<br>
+    Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
+  </div>
+</section>
+
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li>The problem and the pitch</li>
+    <li>What exists today</li>
+    <li>Architecture</li>
+    <li>Tech stack and why</li>
+    <li>Key design decisions</li>
+    <li>Phase 1 deep dive: skeleton and job queue</li>
+    <li>Phase 2 deep dive: extraction pipeline</li>
+    <li>The HardwareProfile schema</li>
+    <li>Units, catalog, precedence, conflicts</li>
+    <li>Evaluation</li>
+    <li>Testing and CI</li>
+    <li>Hard problems solved</li>
+    <li>Interview questions and answers</li>
+    <li>Limitations and roadmap</li>
+    <li>Resume bullets and talking points</li>
+    <li>Glossary</li>
+  </ol>
+</section>
+
+<h2>1. The problem and the pitch</h2>
+<p>Hardware teams keep a product's facts in many places: a BOM spreadsheet, a connector pin-out, a PDF datasheet, a firmware config, a README, and photos of the board. Customer documents (datasheet, wiring guide, quick start, change log) are written by hand from these files. That work is slow, and the documents drift away from the real design: a voltage limit changes in the spec sheet but not in the quick start.</p>
+<p>A plain "ask an LLM to write a datasheet" approach is dangerous here. LLMs make up numbers, mix units, and can't say where a value came from. In hardware docs a wrong voltage or pin number can damage equipment.</p>
+<div class="box">
+  <h4>30-second pitch</h4>
+  hw-doc-agent turns a folder of engineering files into customer documentation you can trust. It first extracts the facts <b>deterministically</b> into one Hardware Profile. Every value carries its source file, location, raw text, method and confidence. It normalizes units and flags conflicts between sources. An engineer reviews and approves that profile. Only then does an LLM write the prose, and it is only allowed to fill text around numbers that come from the approved profile. So every number in the final document can be traced back to a source file.
+</div>
+<p><b>Who it's for:</b> small hardware companies and product teams that ship boards and modules (gateways, sensors, controllers) and must keep datasheets and wiring guides in sync with their design files.</p>
+
+<h2>2. What exists today</h2>
+<table>
+  <tr><th style="width:22%">Area</th><th>Built</th><th style="width:12%">Status</th></tr>
+  <tr><td>Backend API</td><td>FastAPI with single-user JWT login, projects, file upload (type detection, SHA-256 dedupe, size limits), jobs, and profile versions</td><td class="ok">Done</td></tr>
+  <tr><td>Database</td><td>Postgres 16 + pgvector, SQLAlchemy 2, Alembic migrations 0001 (core) and 0002 (profile versions)</td><td class="ok">Done</td></tr>
+  <tr><td>Job system</td><td>Postgres queue with <code>FOR UPDATE SKIP LOCKED</code>; worker with retry and backoff, heartbeats, stale-job recovery, cancellation, and LLM-gated jobs that wait while the GPU is offline</td><td class="ok">Done</td></tr>
+  <tr><td>LLM client</td><td>OpenAI-compatible client with a cached health check (Kaggle vLLM through a tunnel, or local Ollama); used only by <code>llm_ping</code> so far</td><td class="ok">Done</td></tr>
+  <tr><td>Extraction</td><td>CSV/TSV/XLSX, PDF text and tables (PyMuPDF), JSON/YAML/TOML/INI/C header configs, Markdown/text, unit normalization, conflict detection, interface derivation</td><td class="ok">Done</td></tr>
+  <tr><td>Profile versions</td><td>Immutable JSONB snapshots per project, plus API to list, view and download</td><td class="ok">Done</td></tr>
+  <tr><td>Frontend</td><td>React 19 + Vite + Tailwind: login, projects, upload, jobs, profile card, full profile viewer (specs, pins, BOM, interfaces, sources)</td><td class="ok">Done</td></tr>
+  <tr><td>Evaluation</td><td>Golden-set scorer (P/R/F1 per section, numeric fidelity, conflict detection), plus a regression test</td><td class="ok">Done</td></tr>
+  <tr><td>CI</td><td>GitHub Actions: ruff, ruff format, pytest against real Postgres, frontend type check and build</td><td class="ok">Done</td></tr>
+  <tr><td>Review gate, docs generation, images</td><td>Gate 1 approval UI, slot-based LLM writing, vision suggestions, DOCX/PDF export</td><td class="pending">Phases 3–6</td></tr>
+</table>
+<p class="small">Size at the end of Phase 2: about 4,200 lines of backend Python, 870 lines of tests (87 tests), and 1,650 lines of TypeScript/React.</p>
+
+<h2 class="newpage">3. Architecture</h2>
+<div class="diagram">┌──────────────────────────── Browser (React + TanStack Query) ────────────────────────────┐
+│  Login · Projects · Upload · Jobs panel (polls 3 s) · Profile viewer · Download JSON     │
+└───────────────────────────────────────────┬──────────────────────────────────────────────┘
+                                            │ /api (Vite proxy in dev), JWT bearer
+┌───────────────────────────────────────────▼──────────────────────────────────────────────┐
+│ FastAPI  ── auth · projects · files · jobs · profile · system(/health, /llm/status)       │
+│   writes files to STORAGE_DIR/&lt;project&gt;/&lt;sha256&gt;   ·   inserts rows into jobs table       │
+└──────────────┬────────────────────────────────────────────────────────┬──────────────────┘
+               │ SQLAlchemy (psycopg3)                                  │
+┌──────────────▼───────────────────────────┐          ┌─────────────────▼─────────────────┐
+│ Postgres 16 + pgvector                   │          │ Worker process (python -m app.worker)
+│ projects · files · jobs · profile_versions│◀────────▶│  claim: FOR UPDATE SKIP LOCKED     │
+│ (job queue lives in the jobs table)      │          │  heartbeat · retry · backoff       │
+└──────────────────────────────────────────┘          │  LLM gate: waiting_for_llm         │
+                                                      └───────┬───────────────────┬───────┘
+                                     deterministic            │                   │ OpenAI-compatible HTTP
+                                ┌─────────────────────────────▼──┐      ┌─────────▼───────────────┐
+                                │ Extraction pipeline (Phase 2)  │      │ Kaggle vLLM via tunnel  │
+                                │ extractors → RawField(prov)    │      │  (or local Ollama)      │
+                                │ → units → catalog → precedence │      │  GET /models health     │
+                                │ → conflicts → HardwareProfile  │      └─────────────────────────┘
+                                └────────────────────────────────┘</div>
+
+<h3>Request flow: "Extract profile"</h3>
+<ol>
+  <li>The UI posts <code>POST /api/projects/{id}/jobs</code> with type <code>extract_profile</code>. The API inserts a <code>queued</code> job row.</li>
+  <li>The worker claims it in one transaction with <code>SELECT … FOR UPDATE SKIP LOCKED</code>, sets it to <code>running</code>, and starts heartbeats.</li>
+  <li>The handler loads every file of the project, runs the right extractor for each, reports progress per file, and calls <code>build_profile()</code>.</li>
+  <li>It locks the project row, picks the next version number, and saves an immutable <code>profile_versions</code> row (profile JSONB + stats).</li>
+  <li>The UI sees the job turn <code>succeeded</code>, invalidates the profile query, and the card shows the new stats.</li>
+</ol>
+
+<h2>4. Tech stack and why</h2>
+<table>
+  <tr><th style="width:22%">Choice</th><th>Why</th><th style="width:28%">Rejected alternative</th></tr>
+  <tr><td>FastAPI + Pydantic v2</td><td>Typed request/response models; the same Pydantic models describe the HardwareProfile and its JSON schema</td><td>Django (heavier, ORM coupling)</td></tr>
+  <tr><td>SQLAlchemy 2 (sync) + psycopg3</td><td>Simple, and the worker is a plain process; async adds little for a single-user tool</td><td>Async SQLAlchemy</td></tr>
+  <tr><td>Postgres job queue</td><td>One fewer service; transactional enqueue; <code>SKIP LOCKED</code> gives safe concurrent claiming</td><td>Redis + Celery/RQ</td></tr>
+  <tr><td>pgvector</td><td>Retrieval (Phase 4) stays in the same DB, with joins to project data and one backup</td><td>Qdrant (separate service)</td></tr>
+  <tr><td>OpenAI-compatible client</td><td>Same code talks to vLLM on Kaggle, Ollama locally, or a hosted API</td><td>Vendor SDKs</td></tr>
+  <tr><td>Kaggle GPU (vLLM) via tunnel</td><td>Free larger model (14B-class) for better accuracy than an 8B model on a 6 GB laptop GPU; jobs wait while it's offline</td><td>Local-only 8B</td></tr>
+  <tr><td>PyMuPDF</td><td>Fast, has a text layer and <code>find_tables()</code>; good enough for born-digital PDFs</td><td>Docling (heavier; planned for hard PDFs)</td></tr>
+  <tr><td>pint</td><td>Real unit algebra: mA ↔ A, °F ↔ °C, kbps ↔ bps</td><td>Hand-written regex conversions</td></tr>
+  <tr><td>React 19, Vite, Tailwind v4, TanStack Query</td><td>Fast dev loop; server state with caching, polling and invalidation</td><td>Redux</td></tr>
+</table>
+
+<h2 class="newpage">5. Key design decisions</h2>
+<h3>5.1 Deterministic first, LLM last</h3>
+<p>Numbers and pins come from parsers, not from the model. The LLM is used where it is strong (prose, summaries, reading images to <i>suggest</i> values) and kept away from where it is weak (exact numbers). This is the most important decision. It is what makes the output trustworthy and testable.</p>
+<h3>5.2 Provenance on every value</h3>
+<p>Each <code>Observation</code> records <code>file_id, file_name, locator</code> (e.g. "sheet Electrical, row 4" or "page 2, table 1"), <code>raw_text</code>, <code>method</code> (table, kv_line, config_key, text_pattern, …) and <code>confidence</code>. A reviewer can click any value and see exactly where it came from.</p>
+<h3>5.3 Per-category source precedence</h3>
+<p>When two files disagree, which one wins? A single global order doesn't work. The spec sheet should win for electrical values, but the firmware config should win for firmware version and baud rate. Default order: manual &gt; spec_sheet &gt; bom &gt; pin_mapping &gt; firmware_config &gt; datasheet &gt; schematic &gt; existing_doc &gt; readme &gt; images, with overrides per category.</p>
+<h3>5.4 Conflicts are shown, never hidden</h3>
+<p>The highest-precedence value is used, but if another source disagrees the field is marked <code>conflict</code> and every observation is kept. Missing required fields are added as <code>missing</code>. Gate 1 (Phase 3) will not let a profile be approved while conflicts are open.</p>
+<h3>5.5 Immutable versions</h3>
+<p>Every extraction saves a new <code>profile_versions</code> row. Nothing is updated in place. That gives history, diffs, and a deterministic Change Log (one of the four V1 documents) almost for free.</p>
+<h3>5.6 Component datasheets are namespaced</h3>
+<p>A transceiver datasheet (e.g. MAX3485) has its own supply voltage and pin table. If its values were merged as product values, the product would get the wrong voltage and 8 extra pins. Each datasheet gets a role: if its file name matches a part number in the BOM (MAX3485.pdf ~ MAX3485ESA+), it is a component datasheet. Component values go to <code>component.&lt;MPN&gt;.*</code>, and component pin tables are excluded from the product pin list.</p>
+<h3>5.7 Slot-based generation (planned)</h3>
+<p>Documents will be templates with typed slots. Numeric slots are filled from the approved profile by code. The LLM writes only the prose slots, and a validator checks that every number in its output exists in the profile.</p>
+<h3>5.8 Waiting for the GPU instead of failing</h3>
+<p>The Kaggle GPU is started by hand and lives about 12 hours. Jobs that need the LLM go to <code>waiting_for_llm</code> while it's unreachable and start automatically when the health check passes, so the user never has to resubmit.</p>
+
+<h2 class="newpage">6. Phase 1 deep dive: skeleton and job queue</h2>
+<h3>Data model</h3>
+<table>
+  <tr><th>Table</th><th>Key columns</th></tr>
+  <tr><td>projects</td><td>id (UUID), name, description, timestamps</td></tr>
+  <tr><td>files</td><td>id, project_id, original_name, kind (FileKind enum), sha256, size_bytes, storage path; unique (project_id, sha256) for dedupe</td></tr>
+  <tr><td>jobs</td><td>id, project_id, type, status, payload/result JSONB, progress, message, error, attempts, max_attempts, run_after, heartbeat_at, requires_llm</td></tr>
+  <tr><td>profile_versions</td><td>project_id, version (unique per project), status (draft/approved/superseded), profile JSONB, stats JSONB, source_job_id</td></tr>
+</table>
+<h3>File kinds</h3>
+<p>Uploads are classified by extension and content into kinds such as bom, pin_mapping, spec_sheet, datasheet, schematic, firmware_config, readme, existing_doc, image, pcb_layout. The user can change the kind in the UI. The kind drives which extractor runs and how much a file's values weigh.</p>
+<h3>How the queue works</h3>
+<pre><code>SELECT * FROM jobs
+ WHERE status = 'queued' AND run_after &lt;= now()
+   AND (requires_llm = false OR :llm_up)
+ ORDER BY created_at
+ FOR UPDATE SKIP LOCKED
+ LIMIT 1;</code></pre>
+<ul>
+  <li><b>Claim:</b> the row lock plus <code>SKIP LOCKED</code> means two workers never get the same job, and neither waits for the other.</li>
+  <li><b>Heartbeat:</b> a running job updates <code>heartbeat_at</code>. If a worker dies, the job becomes stale after <code>JOB_HEARTBEAT_TIMEOUT_SECONDS</code> and is re-queued (or failed if out of attempts).</li>
+  <li><b>Retry:</b> on error, <code>attempts += 1</code> and <code>run_after = now + base·2^attempts</code> (exponential backoff), until <code>max_attempts</code>.</li>
+  <li><b>Cancel:</b> queued jobs cancel at once. Running jobs see the flag at the next progress call and stop.</li>
+  <li><b>LLM gate:</b> each tick the worker refreshes the cached LLM health (<code>GET /models</code>). While down, LLM jobs move to <code>waiting_for_llm</code>. When it comes back they return to <code>queued</code>.</li>
+</ul>
+<h3>Handler registry</h3>
+<p>Job types are registered with a decorator: <code>@register("extract_profile", requires_llm=False, max_attempts=3, description=…)</code>. The API lists them at <code>/api/job-types</code>, and the UI builds its "Run …" buttons from that list. Handlers get a <code>JobContext</code> with the DB session, settings, and <code>progress(pct, message)</code>.</p>
+
+<h2 class="newpage">7. Phase 2 deep dive: extraction pipeline</h2>
+<div class="diagram">files ──▶ _extract(file) dispatch by kind/extension
+          ├─ csv/tsv/xlsx ─▶ tabular.read_tables ─▶ find_header ─▶ parse_bom | parse_pins | parse_specs | key/values
+          ├─ pdf ─────────▶ pymupdf: find_tables() + text blocks outside tables (no text ⇒ pending_ai)
+          ├─ json/yaml/toml/ini/.h ─▶ firmware: every key ⇒ firmware.config.&lt;path&gt; + catalog matches
+          ├─ md ──────────▶ H1 ⇒ product.name (0.6), pipe tables, "Label: value" lines
+          ├─ txt ─────────▶ "Label: value" lines (catalog fields only)
+          └─ images, KiCad, schematic PDFs ─▶ pending_ai (for the vision phase)
+                 │
+                 ▼  RawField(key, value, provenance)  +  pins  +  BOM lines  +  warnings
+  units.parse_measure ─▶ catalog.match_label ─▶ precedence.rank ─▶ _merge_fields (agree? conflict)
+                 │
+                 ▼
+  derive_interfaces(pins) · dedupe pins · check BOM · required-field check · stats ─▶ HardwareProfile</div>
+
+<h3>Table header recognition</h3>
+<p>Real spreadsheets have title rows, blank rows, and headers in different words ("Ref Des", "Designator", "Reference"). <code>find_header</code> scans the first rows of each sheet and scores each one against <code>HEADER_ALIASES</code> for bom, pins and spec tables. The best row with enough hits becomes the header, and the table type follows from which alias set matched.</p>
+<h3>BOM parsing</h3>
+<ul>
+  <li>Reference ranges are expanded: <code>R1-R4, C7</code> → R1, R2, R3, R4, C7.</li>
+  <li>DNP / "do not populate" columns and notes are detected and kept separately (e.g. R7).</li>
+  <li>Quantity is checked against the reference count, with a warning if they differ.</li>
+  <li>Duplicate reference designators across lines give a <code>bom_duplicate_ref</code> warning.</li>
+</ul>
+<h3>Pin parsing</h3>
+<ul>
+  <li>The connector name carries forward down the rows (merged-cell style sheets), and <code>J1.3</code> is split into connector J1, pin 3.</li>
+  <li>Direction is mapped from words (in/out/bidir/power/gnd) or inferred from the signal name (GND, VIN, TX, RX).</li>
+  <li>Duplicate (connector, pin) pairs with different signals give a <code>pin_conflict</code> warning.</li>
+</ul>
+<h3>PDF parsing</h3>
+<p>PyMuPDF's <code>page.find_tables()</code> finds ruled tables, which go through the same table parsers as spreadsheets. Text blocks outside table areas are scanned for "Label: value" lines. If a PDF has no text layer (a scan), it is marked <code>pending_ai</code> with a <code>no_text_layer</code> warning instead of being silently skipped.</p>
+<h3>Interface derivation</h3>
+<p><code>derive_interfaces(pins)</code> groups pins by connector and matches signal names against patterns: RS485 (A/B, D+/D−), CAN (CANH/CANL), USB (D+/D−/VBUS), Ethernet (TX±/RX±), UART (TX/RX), I²C (SDA/SCL), SPI (MOSI/MISO/SCK/CS), GPIO, with power as a fallback. The result is a list like "J2: RS485 (A, B, GND)".</p>
+
+<h2 class="newpage">8. The HardwareProfile schema</h2>
+<pre><code>HardwareProfile (schema_version "1.0")
+├─ project_id, generated_at
+├─ fields: dict[key → ProfileField]
+│    ProfileField: key, label, category, value (str | Measure), status, chosen (Observation),
+│                  observations[list], note
+│    Measure: min, typ, max, unit (canonical)          e.g. {min: 9, max: 36, unit: "V"}
+│    Observation: value, provenance, rank
+│    Provenance: file_id, file_name, locator, raw_text, method, confidence
+│    status: extracted | conflict | missing | ai_suggested | approved | edited
+├─ pins:       [Pin(connector, pin, signal, direction, description, provenance)]
+├─ bom:        [BomLine(refs[], value, mpn, manufacturer, footprint, qty, dnp, provenance)]
+├─ interfaces: [Interface(type, connector, pins[], provenance)]
+├─ sources:    [SourceFile(file_id, name, kind, role, status: parsed|pending_ai|skipped|failed, counts)]
+├─ warnings:   [ExtractionWarning(code, message, file, locator)]
+└─ stats:      fields_total, fields_conflict, fields_missing, pins, bom_parts, interfaces, …</code></pre>
+<p>The statuses <code>ai_suggested</code>, <code>approved</code> and <code>edited</code> are in the schema now so that Phase 3 (review) and Phase 5 (vision) need no schema migration.</p>
+
+<h2>9. Units, catalog, precedence, conflicts</h2>
+<h3>Units (pint)</h3>
+<ul>
+  <li><code>parse_measure("9–36 VDC", "voltage")</code> → Measure(min 9, max 36, unit V). Handles ranges, "typ", ±, and "min/typ/max" columns.</li>
+  <li>Canonical units: V, A, W, degC, mm, g, Hz, bps, %. 120 mA is stored as 0.12 A.</li>
+  <li><code>format_measure</code> picks a readable SI prefix for display from the smallest non-zero value, so 0.12 A shows as "120 mA" and 1,000,000 bps as "1 Mbps".</li>
+  <li>The number regex has a lookbehind <code>(?&lt;![A-Za-z0-9_.])</code> so the 485 in "RS485" is not read as a value.</li>
+</ul>
+<h3>Field catalog</h3>
+<p>The catalog lists every known field: key, label, category, dimension, aliases, config keys, and whether it's required. Required fields: product.name, product.model, power.input_voltage, environmental.operating_temperature, mechanical.dimensions, firmware.version. <code>match_label</code> matches a label against the aliases. Single-word aliases must match the whole label, so "Input" does not match "Input current". Labels that match nothing are kept under <code>spec.&lt;slug&gt;</code>, so no data is lost.</p>
+<h3>Agreement rule</h3>
+<p><code>agree(a, b)</code> decides whether two observations are the same fact:</p>
+<ul>
+  <li>Measures: compare only the components both have (min/typ/max), with a small tolerance. A single typical value agrees with a range that contains it. So "12 V" and "9–36 V" don't conflict, but "−40…85 °C" and "−20…70 °C" do.</li>
+  <li>Text: casefold and compare, accepting containment ("IGW-485C" vs "IGW-485C rev B").</li>
+</ul>
+
+<h2 class="newpage">10. Evaluation</h2>
+<p>A golden set (<code>eval/golden/rs485-gateway.json</code>) lists the expected fields, pins, BOM lines, DNP parts, interfaces and conflicts for the sample project. <code>app/eval/score.py</code> compares a built profile with it and reports:</p>
+<ul>
+  <li>Precision, recall and F1 per section (fields, pins, BOM, interfaces)</li>
+  <li>Numeric fidelity: the share of numeric fields whose min/typ/max/unit match exactly after normalization</li>
+  <li>Conflict detection: whether each planted conflict was found</li>
+  <li>DNP accuracy</li>
+</ul>
+<table>
+  <tr><th>Metric (sample rs485-gateway)</th><th>Result</th></tr>
+  <tr><td>Fields P / R / F1 (26 expected)</td><td>1.00 / 1.00 / 1.00</td></tr>
+  <tr><td>Pins P / R / F1 (11, component pins excluded)</td><td>1.00 / 1.00 / 1.00</td></tr>
+  <tr><td>BOM lines P / R / F1 (13)</td><td>1.00 / 1.00 / 1.00</td></tr>
+  <tr><td>Interfaces P / R / F1 (4)</td><td>1.00 / 1.00 / 1.00</td></tr>
+  <tr><td>Numeric fidelity</td><td>100% (16 / 16)</td></tr>
+  <tr><td>Planted conflict found (operating temperature in README)</td><td>1 / 1</td></tr>
+</table>
+<div class="box warn">
+  <h4>How to talk about these numbers honestly</h4>
+  The sample files were generated by <code>samples/make_samples.py</code>, and I wrote the parsers against them, so 100% is a <b>regression baseline</b>, not a measure of real-world accuracy. The value is that the test suite fails if any change breaks it. The next step is a second, real-world golden set (public datasheets and BOMs from open-hardware projects), where I expect lower scores and want to track them over time.
+</div>
+
+<h2>11. Testing and CI</h2>
+<ul>
+  <li><b>87 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
+  <li>Unit tests: units and catalog (ranges, °F, prefixes, the RS485 case), extractors (each file type, header detection, DNP, J1.3 splitting), builder (precedence, conflicts, component namespacing).</li>
+  <li>A golden regression test: the builder test runs the eval and fails below the baseline.</li>
+  <li>API tests: auth, upload dedupe, jobs, profile versions and download.</li>
+  <li>The queue is tested for claiming, retry/backoff, stale recovery, cancel and the LLM gate.</li>
+  <li>GitHub Actions: backend (Postgres service, <code>uv sync --frozen</code>, ruff check, ruff format --check, pytest) and frontend (<code>npm ci</code>, <code>npm run build</code> with type check).</li>
+</ul>
+
+<h2 class="newpage">12. Hard problems solved</h2>
+<table>
+  <tr><th style="width:26%">Problem</th><th>Cause and fix</th></tr>
+  <tr><td>"RS485" parsed as 485 V</td><td>The number regex matched digits inside words. Added a lookbehind so a number can't start right after a letter, digit, underscore or dot.</td></tr>
+  <tr><td>False conflicts (CAN bitrate, input voltage)</td><td>"12 V typ" was compared with "9–36 V" component by component. <code>agree()</code> now compares only the components both sides have, and accepts a typical value inside a range.</td></tr>
+  <tr><td>Component pins leaking into product pins</td><td>A transceiver datasheet's pin table added 8 fake pins. Fixed with file roles: component datasheets are namespaced under <code>component.&lt;MPN&gt;</code> and their pin tables are excluded.</td></tr>
+  <tr><td>"Data rate" mapped to UART baud</td><td>An alias was too broad. Added a separate <code>interface.data_rate</code> field and removed the alias.</td></tr>
+  <tr><td>Display showed <code>1e+06 bps</code></td><td>Added SI-prefix formatting (1 Mbps, 120 mA). Removed custom pint unit definitions that clashed with pint's built-in bps/kbps/Mbps.</td></tr>
+  <tr><td>Windows os error 4551</td><td>An Application Control policy blocked <code>.venv\Scripts\python.exe</code>, so <code>uv sync</code>/<code>uv run</code> failed. Wrote <code>backend/py.ps1</code>: it runs uv's managed Python and installs locked deps into <code>.pydeps</code> with <code>uv pip install --target</code>.</td></tr>
+  <tr><td>CI passed locally, failed on Linux</td><td>pytest couldn't import <code>app</code>. Reproduced in a <code>python:3.12-slim</code> container and fixed with <code>pythonpath = ["."]</code> in pytest config.</td></tr>
+  <tr><td>Stale job messages and missing cancel</td><td>Success and cancel now clear the progress message; the UI got a cancel button for active jobs.</td></tr>
+</table>
+
+<h2 class="newpage">13. Interview questions and answers</h2>
+<div class="qa"><div class="q">Q1. Why not just give all the files to an LLM and ask for a datasheet?</div>
+<div class="a">Because I can't check its numbers. LLMs make up or mix up values, and in hardware a wrong voltage or pin is a real risk. I extract facts with deterministic parsers, keep the source for each one, have a human approve them, and only then let the LLM write prose around those approved values. Every number in the output can be traced and tested.</div></div>
+<div class="qa"><div class="q">Q2. Why a Postgres job queue instead of Celery and Redis?</div>
+<div class="a">It's one fewer service to run, and jobs are created in the same transaction as the data they act on. <code>FOR UPDATE SKIP LOCKED</code> gives safe concurrent claiming. The load is small (a few jobs per project), so Redis buys nothing. If throughput ever mattered I'd move to a dedicated broker behind the same registry interface.</div></div>
+<div class="qa"><div class="q">Q3. What happens if the worker crashes mid-job?</div>
+<div class="a">Running jobs send heartbeats. A recovery pass finds jobs whose heartbeat is older than the timeout and puts them back in the queue with an attempt counted, or fails them if they're out of attempts. Handlers are written to be safe to re-run: extraction writes a new version at the end, inside one transaction.</div></div>
+<div class="qa"><div class="q">Q4. How do you handle the Kaggle GPU being offline?</div>
+<div class="a">Jobs are flagged <code>requires_llm</code>. The worker caches a health check (<code>GET /models</code>). While it fails, those jobs sit in <code>waiting_for_llm</code> and non-LLM jobs keep running. When the endpoint comes back they move to queued automatically. The client is OpenAI-compatible, so I can point it at Ollama locally with one env change.</div></div>
+<div class="qa"><div class="q">Q5. Two files disagree on a value. What does the system do?</div>
+<div class="a">It ranks sources by a per-category precedence (spec sheet beats README for electrical values; firmware config wins for firmware version). The top-ranked value is used, but if another source doesn't <i>agree</i> the field is marked as a conflict and all observations are shown. Agreement compares only the parts both values share, so "12 V typ" doesn't conflict with "9–36 V".</div></div>
+<div class="qa"><div class="q">Q6. Why per-category precedence instead of one global ranking?</div>
+<div class="a">Because the most reliable source depends on the fact. The spec sheet is the authority for electrical limits, but firmware version and baud rates are defined in firmware config, and pins in the pin map. A global order would get one of those wrong.</div></div>
+<div class="qa"><div class="q">Q7. How do you normalize units?</div>
+<div class="a">With pint. Each catalog field has a dimension (voltage, current, temperature…). The parser reads min/typ/max and a unit, converts to a canonical unit (V, A, degC, mm, bps…), and stores the result. For display I pick an SI prefix. Comparing in canonical units is what makes conflict detection work across "120 mA" and "0.12 A".</div></div>
+<div class="qa"><div class="q">Q8. How do you stop a component datasheet from polluting the product profile?</div>
+<div class="a">Files have a role. A component datasheet (detected by matching its file name against part numbers in the BOM) is namespaced: its values go to <code>component.&lt;MPN&gt;.*</code> and its pin table is ignored for product pins. That fixed 8 fake pins and a wrong supply voltage in my sample.</div></div>
+<div class="qa"><div class="q">Q9. How do you measure extraction quality?</div>
+<div class="a">A golden JSON per sample project and a scorer that reports P/R/F1 for fields, pins, BOM and interfaces, plus numeric fidelity and conflict detection. It runs as a CLI and as a regression test. I'm clear that the current set is synthetic; a real-world set is next.</div></div>
+<div class="qa"><div class="q">Q10. Why store profile versions as immutable JSONB?</div>
+<div class="a">Reviews and documents must refer to an exact snapshot. Immutability gives history, diffs between versions, and a Change Log that is generated deterministically from the diff, not by an LLM. JSONB keeps the nested schema in one row while still being queryable.</div></div>
+<div class="qa"><div class="q">Q11. How will the LLM be kept from inventing numbers in Phase 4?</div>
+<div class="a">Slot-based templates. Numeric slots are filled by code from the approved profile. The LLM only fills prose slots, gets the relevant facts as context, and a validator extracts every number from its output and rejects it if a number isn't in the profile (after unit normalization).</div></div>
+<div class="qa"><div class="q">Q12. How do images fit in?</div>
+<div class="a">Images are marked <code>pending_ai</code> now. In the vision phase a VLM will suggest values (connector labels, LED names, dimensions) with status <code>ai_suggested</code> and the lowest precedence. They can never override a parsed value, and a human must accept them.</div></div>
+<div class="qa"><div class="q">Q13. What was the hardest bug?</div>
+<div class="a">False conflicts. My first comparison checked min, typ and max directly, so a typical value never matched a range and almost every electrical field showed a conflict, which would make the review gate useless. I rewrote agreement to compare shared components and to accept a typical value inside a range, then added tests for each case.</div></div>
+<div class="qa"><div class="q">Q14. How would you scale this to many users?</div>
+<div class="a">Replace the auth stub with real multi-tenant auth and row-level project ownership; move file storage to S3; run several workers (the queue already supports that); add per-tenant rate limits on LLM jobs; and use a hosted inference endpoint with autoscaling instead of a manual Kaggle session.</div></div>
+<div class="qa"><div class="q">Q15. Why sync SQLAlchemy in an async framework?</div>
+<div class="a">The API does short DB calls, and heavy work runs in the worker, so async buys little and complicates the code and tests. FastAPI runs sync endpoints in a thread pool. If the API became I/O-bound under load I'd switch the hot paths.</div></div>
+<div class="qa"><div class="q">Q16. What would you do differently?</div>
+<div class="a">Build a real-world golden set earlier, before tuning parsers on synthetic data. And I'd write down the field catalog as a reviewed config file from the start, because aliases turned out to be where most bugs lived.</div></div>
+
+<h2 class="newpage">14. Limitations and roadmap</h2>
+<h3>Known limitations (honest list)</h3>
+<ul>
+  <li>The golden set is synthetic; real-world accuracy is not measured yet.</li>
+  <li>PDFs: only born-digital PDFs with ruled tables parse well. Scans and complex layouts are marked <code>pending_ai</code>.</li>
+  <li>No schematic or KiCad netlist parsing yet.</li>
+  <li>Single-user auth stub; local disk storage.</li>
+  <li>The LLM is wired up and health-checked but not used for generation yet.</li>
+</ul>
+<h3>Roadmap</h3>
+<table>
+  <tr><th style="width:18%">Phase</th><th>Scope</th></tr>
+  <tr><td>1 ✓</td><td>Skeleton: API, DB, upload, job queue, worker, LLM health gate, UI, CI</td></tr>
+  <tr><td>2 ✓</td><td>Deterministic extraction → HardwareProfile with provenance, units, conflicts, versions, eval</td></tr>
+  <tr><td>3 (next)</td><td>Gate 1 review: resolve conflicts, edit and approve fields, precedence UI, version diff, deterministic Change Log</td></tr>
+  <tr><td>4</td><td>Slot-based generation of Datasheet, Pin &amp; Wiring Guide and Quick Start with the Kaggle LLM; numeric validator; pgvector retrieval</td></tr>
+  <tr><td>5</td><td>Images: VLM suggestions and checks (connector labels, LEDs), pending_ai PDFs</td></tr>
+  <tr><td>6</td><td>Gate 2 document review, DOCX/PDF export, real-world eval set, polish</td></tr>
+</table>
+
+<h2>15. Resume bullets and talking points</h2>
+<ul>
+  <li>Built an AI hardware-documentation system (FastAPI, Postgres/pgvector, React) that extracts a provenance-tracked hardware profile from BOMs, pin maps, PDFs and firmware configs before any LLM generation.</li>
+  <li>Designed a Postgres-backed job queue (<code>SKIP LOCKED</code>) with heartbeats, exponential backoff, stale-job recovery and an LLM-availability gate for an intermittent Kaggle GPU (vLLM behind a tunnel).</li>
+  <li>Implemented unit normalization (pint), per-category source precedence and range-aware conflict detection; built a golden-set evaluator (P/R/F1, numeric fidelity) wired into CI as a regression gate.</li>
+  <li>Shipped 87 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
+</ul>
+<p><b>Talking point to lead with:</b> "The LLM never decides a number." Then show a conflict row in the UI with its three sources.</p>
+
+<h2>16. Glossary</h2>
+<table>
+  <tr><th style="width:22%">Term</th><th>Meaning</th></tr>
+  <tr><td>BOM</td><td>Bill of materials: every part on the board, with reference designators (R1, C3), values and part numbers</td></tr>
+  <tr><td>MPN</td><td>Manufacturer part number</td></tr>
+  <tr><td>DNP</td><td>Do not populate: a footprint on the PCB that is left empty</td></tr>
+  <tr><td>Reference designator</td><td>The label for a part on the board (R7, U2, J1)</td></tr>
+  <tr><td>Pin map</td><td>Connector pins with signal names and directions</td></tr>
+  <tr><td>RS485 / CAN / UART / I²C / SPI</td><td>Common wired interfaces; derived from signal names in the pin map</td></tr>
+  <tr><td>Provenance</td><td>Where a value came from: file, location, raw text, method, confidence</td></tr>
+  <tr><td>Gate 1 / Gate 2</td><td>Human approval of the profile (before generation) and of the documents (before export)</td></tr>
+  <tr><td>vLLM</td><td>A fast LLM inference server with an OpenAI-compatible API</td></tr>
+  <tr><td>SKIP LOCKED</td><td>Postgres row-lock option that skips rows another transaction has locked; the basis of the queue</td></tr>
+  <tr><td>pint</td><td>Python library for physical units and conversions</td></tr>
+</table>
+
+</body>
+</html>

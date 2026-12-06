@@ -1,0 +1,14 @@
+Reference,Qty,Value,Manufacturer,MPN,Footprint,Description,DNP
+U1,1,STM32F407VGT6,STMicroelectronics,STM32F407VGT6,LQFP-100,MCU ARM Cortex-M4 168MHz,
+U2,1,MAX3485ESA+,Analog Devices,MAX3485ESA+,SOIC-8,RS485 transceiver 3.3V,
+U3,1,TCAN1042HGVDRQ1,Texas Instruments,TCAN1042HGVDRQ1,SOIC-8,CAN FD transceiver,
+U4,1,LMR36015FSC,Texas Instruments,LMR36015FSCRNXR,VQFN-12,Buck 4.2-60V to 3.3V,
+"R1-R4",4,10k,Yageo,RC0603FR-0710KL,0603,Resistor 10k 1%,
+"R5, R6",2,120R,Yageo,RC0603FR-07120RL,0603,RS485/CAN termination,
+C1-C6,6,100nF,Murata,GRM188R71H104KA93D,0603,Decoupling,
+D1,1,SMBJ36A,Littelfuse,SMBJ36A,SMB,TVS input protection,
+J1,1,2-pin 5.08,Phoenix Contact,1715721,TB-5.08-2,Power input terminal,
+J2,1,3-pin 5.08,Phoenix Contact,1715734,TB-5.08-3,RS485 terminal,
+J3,1,3-pin 5.08,Phoenix Contact,1715734,TB-5.08-3,CAN terminal,
+J4,1,USB-C,GCT,USB4105-GF-A,USB-C-16P,USB-C debug/console,
+R7,1,0R,Yageo,RC0603JR-070RL,0603,Option jumper,x

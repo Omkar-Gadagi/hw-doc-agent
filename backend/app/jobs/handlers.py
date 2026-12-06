@@ -3,12 +3,66 @@
 from collections import Counter
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from app.extractors.base import InputFile
 from app.jobs.context import JobContext
 from app.jobs.registry import register
 from app.llm.client import chat
+from app.models import ProfileVersion, ProfileVersionStatus, Project
 from app.models.file import ProjectFile
+from app.profile.builder import build_profile
+
+
+@register("extract_profile", description="Extract a HardwareProfile from the project's files")
+def extract_profile(ctx: JobContext) -> dict[str, Any]:
+    if ctx.project_id is None:
+        raise ValueError("extract_profile needs a project")
+    with ctx.session() as s:
+        rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
+    if not rows:
+        raise ValueError("Upload files before extracting a profile")
+
+    inputs = []
+    for f in rows:
+        path = ctx.storage.path(f.storage_key)
+        if path.is_file():
+            inputs.append(
+                InputFile(
+                    file_id=f.id,
+                    name=f.original_name,
+                    kind=f.kind.value,
+                    sha256=f.sha256,
+                    path=path,
+                )
+            )
+
+    def on_file(i: int, total: int, name: str) -> None:
+        ctx.progress(5 + int(85 * i / max(total, 1)), f"Reading {name}")
+
+    profile = build_profile(inputs, on_file=on_file)
+    ctx.progress(95, "Saving profile version")
+
+    with ctx.session() as s:
+        # Lock the project row so two extractions can't take the same version number.
+        s.execute(select(Project.id).where(Project.id == ctx.project_id).with_for_update())
+        last = s.scalar(
+            select(func.max(ProfileVersion.version)).where(
+                ProfileVersion.project_id == ctx.project_id
+            )
+        )
+        version = ProfileVersion(
+            project_id=ctx.project_id,
+            version=(last or 0) + 1,
+            status=ProfileVersionStatus.DRAFT,
+            profile=profile.model_dump(mode="json"),
+            stats=profile.stats.model_dump(mode="json"),
+            source_job_id=ctx.job_id,
+        )
+        s.add(version)
+        s.commit()
+        number = version.version
+    return {"version": number, "stats": profile.stats.model_dump(mode="json")}
 
 
 @register("file_inventory", description="Check every uploaded file is intact and count by kind")

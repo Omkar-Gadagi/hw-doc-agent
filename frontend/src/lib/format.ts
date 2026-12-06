@@ -10,7 +10,22 @@ export function formatBytes(n: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`;
 }
 
-const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+/** Mirror of backend units.format_measure for values not pre-formatted (e.g. pin voltages). */
+export function formatMeasure(m: { min: number | null; typ: number | null; max: number | null; unit: string | null }): string {
+  const unit = m.unit === "degC" ? "°C" : m.unit === "ohm" ? "Ω" : (m.unit ?? "");
+  const f = (x: number) => String(Number(x.toPrecision(12)));
+  const sp = unit === "%" || unit === "°C" ? "" : " ";
+  let core: string;
+  if (m.min != null && m.max != null && m.typ == null && m.min === -m.max) core = `±${f(m.max)}`;
+  else if (m.min != null && m.max != null) core = `${f(m.min)} – ${f(m.max)}${m.typ != null ? ` (typ ${f(m.typ)})` : ""}`;
+  else if (m.typ != null) core = f(m.typ) + (m.max != null ? ` (max ${f(m.max)})` : "");
+  else if (m.max != null) core = `max ${f(m.max)}`;
+  else if (m.min != null) core = `min ${f(m.min)}`;
+  else return "";
+  return `${core}${sp}${unit}`.trim();
+}
+
+const rtf =new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 export function timeAgo(iso: string): string {
   const seconds = Math.round((new Date(iso).getTime() - Date.now()) / 1000);

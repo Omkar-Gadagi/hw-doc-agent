@@ -1,0 +1,159 @@
+"""HardwareProfile: the single source of truth every generated document is rendered from.
+
+Every value carries provenance (which file, where in it, the raw text, how it was read),
+so an engineer can verify it at Gate 1 and the renderer never has to trust the LLM.
+"""
+
+import uuid
+from datetime import datetime
+from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+SCHEMA_VERSION = "1.0"
+
+
+class Method(StrEnum):
+    DETERMINISTIC = "deterministic"  # parsed from structured data (cells, config keys)
+    TEXT_PATTERN = "text_pattern"  # matched in free text (README, PDF text lines)
+    OCR = "ocr"
+    LLM = "llm"
+    MANUAL = "manual"
+
+
+class Provenance(BaseModel):
+    file_id: uuid.UUID
+    file_name: str
+    file_kind: str
+    locator: str  # "sheet=Pins;row=14", "page=3;table=2;row=5", "key=uart.baud", "line=42"
+    raw_text: str  # exact source snippet, shown next to the value at Gate 1
+    method: Method = Method.DETERMINISTIC
+    confidence: float = 1.0
+
+
+class Measure(BaseModel):
+    """A physical quantity in its canonical unit (V, A, W, degC, mm, g, Hz, bps, %)."""
+
+    min: float | None = None
+    typ: float | None = None
+    max: float | None = None
+    unit: str | None = None
+
+    def is_empty(self) -> bool:
+        return self.min is None and self.typ is None and self.max is None
+
+
+Value = Measure | bool | int | float | str
+
+
+class Observation(BaseModel):
+    """One reading of a field from one place in one file."""
+
+    value: Value
+    display: str  # human-readable original, e.g. "9–36 VDC"
+    source: Provenance
+
+
+class FieldStatus(StrEnum):
+    EXTRACTED = "extracted"  # found, all sources agree
+    CONFLICT = "conflict"  # sources disagree: engineer must resolve at Gate 1
+    MISSING = "missing"  # required but not found: AI-assisted fill (Phase 4) or manual
+    AI_SUGGESTED = "ai_suggested"  # Phase 4
+    APPROVED = "approved"  # Phase 3 (Gate 1)
+    EDITED = "edited"  # Phase 3 (Gate 1)
+
+
+class ProfileField(BaseModel):
+    key: str  # "power.input_voltage", "component.MAX3485.power.input_voltage"
+    label: str
+    category: str
+    value: Value | None = None
+    display: str | None = None
+    status: FieldStatus
+    required: bool = False
+    observations: list[Observation] = Field(default_factory=list)
+    note: str | None = None
+
+
+PinDirection = Literal["in", "out", "bidir", "power", "ground", "nc", "analog", "unknown"]
+
+
+class Pin(BaseModel):
+    connector: str
+    pin: str
+    signal: str
+    direction: PinDirection = "unknown"
+    voltage: Measure | None = None
+    function: str | None = None
+    notes: str | None = None
+    source: Provenance
+
+
+class BomLine(BaseModel):
+    refs: list[str]
+    quantity: int
+    value: str | None = None
+    mpn: str | None = None
+    manufacturer: str | None = None
+    footprint: str | None = None
+    description: str | None = None
+    dnp: bool = False
+    source: Provenance
+
+
+class Interface(BaseModel):
+    type: str  # RS485, CAN, UART, I2C, SPI, USB, Ethernet, Power
+    connector: str | None = None
+    signals: list[str]
+    source: Provenance
+
+
+class SourceFileStatus(StrEnum):
+    PARSED = "parsed"
+    PENDING_AI = "pending_ai"  # images / scanned schematics: read by the VLM in Phase 4
+    SKIPPED = "skipped"
+    FAILED = "failed"
+
+
+class SourceFile(BaseModel):
+    file_id: uuid.UUID
+    name: str
+    kind: str
+    sha256: str
+    status: SourceFileStatus
+    role: str | None = None  # "product", "component:MAX3485"
+    message: str | None = None
+
+
+class ExtractionWarning(BaseModel):
+    code: str  # "bom_qty_mismatch", "unparsed_value", "unreadable_file", ...
+    message: str
+    file_name: str | None = None
+    locator: str | None = None
+
+
+class ProfileStats(BaseModel):
+    fields_total: int = 0
+    fields_extracted: int = 0
+    fields_conflict: int = 0
+    fields_missing: int = 0
+    bom_lines: int = 0
+    bom_parts: int = 0
+    pins: int = 0
+    interfaces: int = 0
+    files_parsed: int = 0
+    files_pending_ai: int = 0
+    warnings: int = 0
+
+
+class HardwareProfile(BaseModel):
+    schema_version: str = SCHEMA_VERSION
+    generated_at: datetime
+    fields: dict[str, ProfileField] = Field(default_factory=dict)
+    bom: list[BomLine] = Field(default_factory=list)
+    pins: list[Pin] = Field(default_factory=list)
+    interfaces: list[Interface] = Field(default_factory=list)
+    files: list[SourceFile] = Field(default_factory=list)
+    warnings: list[ExtractionWarning] = Field(default_factory=list)
+    stats: ProfileStats = Field(default_factory=ProfileStats)

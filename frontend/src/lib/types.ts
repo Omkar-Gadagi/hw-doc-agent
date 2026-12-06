@@ -98,3 +98,129 @@ export interface LlmStatus {
   text: LlmBackendStatus;
   vision: LlmBackendStatus;
 }
+
+// ---- Hardware profile (mirrors backend app/profile/schema.py) ----
+
+export interface Provenance {
+  file_id: string;
+  file_name: string;
+  file_kind: string;
+  locator: string;
+  raw_text: string;
+  method: "deterministic" | "text_pattern" | "ocr" | "llm" | "manual";
+  confidence: number;
+}
+
+export interface Measure {
+  min: number | null;
+  typ: number | null;
+  max: number | null;
+  unit: string | null;
+}
+
+export type FieldValue = Measure | string | number | boolean;
+
+export interface Observation {
+  value: FieldValue;
+  display: string;
+  source: Provenance;
+}
+
+export type FieldStatus = "extracted" | "conflict" | "missing" | "ai_suggested" | "approved" | "edited";
+
+export interface ProfileField {
+  key: string;
+  label: string;
+  category: string;
+  value: FieldValue | null;
+  display: string | null;
+  status: FieldStatus;
+  required: boolean;
+  observations: Observation[];
+  note: string | null;
+}
+
+export interface Pin {
+  connector: string;
+  pin: string;
+  signal: string;
+  direction: string;
+  voltage: Measure | null;
+  function: string | null;
+  notes: string | null;
+  source: Provenance;
+}
+
+export interface BomLine {
+  refs: string[];
+  quantity: number;
+  value: string | null;
+  mpn: string | null;
+  manufacturer: string | null;
+  footprint: string | null;
+  description: string | null;
+  dnp: boolean;
+  source: Provenance;
+}
+
+export interface Interface {
+  type: string;
+  connector: string | null;
+  signals: string[];
+  source: Provenance;
+}
+
+export interface SourceFile {
+  file_id: string;
+  name: string;
+  kind: string;
+  sha256: string;
+  status: "parsed" | "pending_ai" | "skipped" | "failed";
+  role: string | null;
+  message: string | null;
+}
+
+export interface ExtractionWarning {
+  code: string;
+  message: string;
+  file_name: string | null;
+  locator: string | null;
+}
+
+export interface ProfileStats {
+  fields_total: number;
+  fields_extracted: number;
+  fields_conflict: number;
+  fields_missing: number;
+  bom_lines: number;
+  bom_parts: number;
+  pins: number;
+  interfaces: number;
+  files_parsed: number;
+  files_pending_ai: number;
+  warnings: number;
+}
+
+export interface HardwareProfile {
+  schema_version: string;
+  generated_at: string;
+  fields: Record<string, ProfileField>;
+  bom: BomLine[];
+  pins: Pin[];
+  interfaces: Interface[];
+  files: SourceFile[];
+  warnings: ExtractionWarning[];
+  stats: ProfileStats;
+}
+
+export interface ProfileVersionSummary {
+  id: string;
+  version: number;
+  status: "draft" | "approved" | "superseded";
+  stats: ProfileStats;
+  created_at: string;
+}
+
+export interface ProfileVersion extends ProfileVersionSummary {
+  profile: HardwareProfile;
+}

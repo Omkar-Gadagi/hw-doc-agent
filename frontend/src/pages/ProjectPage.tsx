@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import FilesTable from "../components/FilesTable";
 import JobsPanel from "../components/JobsPanel";
+import ProfileCard from "../components/ProfileCard";
 import UploadZone from "../components/UploadZone";
 import { Button, Card, ErrorText, Spinner } from "../components/ui";
 import { api } from "../lib/api";
@@ -67,9 +68,12 @@ export default function ProjectPage() {
           </div>
         </Card>
 
-        <Card title="Jobs">
-          <JobsPanel projectId={projectId} />
-        </Card>
+        <div className="space-y-6">
+          <ProfileCard projectId={projectId} hasFiles={(files.data?.length ?? 0) > 0} />
+          <Card title="Jobs">
+            <JobsPanel projectId={projectId} />
+          </Card>
+        </div>
       </div>
     </div>
   );

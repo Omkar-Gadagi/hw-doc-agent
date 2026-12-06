@@ -1,0 +1,12 @@
+firmware:
+  version: 1.4.2
+  build: 2026-11-28
+rs485:
+  baudrate: 115200
+  parity: none
+  modbus_address: 1
+can:
+  bitrate: 500000
+console:
+  baud: 115200
+watchdog_ms: 2000

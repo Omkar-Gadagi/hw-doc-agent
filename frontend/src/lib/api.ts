@@ -3,6 +3,8 @@ import type {
   Job,
   JobType,
   LlmStatus,
+  ProfileVersion,
+  ProfileVersionSummary,
   Project,
   ProjectFile,
   ProjectSummary,
@@ -98,7 +100,33 @@ export const api = {
   createJob: (projectId: string, type: string) =>
     request<Job>(`/projects/${projectId}/jobs`, { method: "POST", body: json({ type }) }),
   cancelJob: (jobId: string) => request<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
+
+  profileVersions: (projectId: string) =>
+    request<ProfileVersionSummary[]>(`/projects/${projectId}/profile/versions`),
+  profileVersion: (projectId: string, version: number) =>
+    request<ProfileVersion>(`/projects/${projectId}/profile/versions/${version}`),
 };
+
+/** Download the Hardware_Profile.json of a version. */
+export async function downloadProfile(projectId: string, version: number) {
+  const resp = await fetch(`/api/projects/${projectId}/profile/versions/${version}/download`, {
+    headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` },
+  });
+  if (!resp.ok) throw await errorFrom(resp);
+  const name =
+    /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") ?? "")?.[1] ??
+    `Hardware_Profile_v${version}.json`;
+  saveBlob(await resp.blob(), name);
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 /** Upload with progress (fetch has no upload progress events). */
 export function uploadFiles(
@@ -140,10 +168,5 @@ export async function downloadFile(file: ProjectFile) {
     headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` },
   });
   if (!resp.ok) throw await errorFrom(resp);
-  const url = URL.createObjectURL(await resp.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.original_name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  saveBlob(await resp.blob(), file.original_name);
 }

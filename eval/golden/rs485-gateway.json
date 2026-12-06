@@ -1,0 +1,57 @@
+{
+  "_comment": "Hand-labelled expected profile for samples/rs485-gateway (golden set v0). Values in canonical units: V, A, W, degC, mm, g, Hz, bps, %.",
+  "fields": {
+    "product.name": {"value": {"text": "RS485 Industrial Gateway"}},
+    "product.model": {"value": {"text": "IGW-485C"}},
+    "product.revision": {"value": {"text": "B"}},
+    "processor.mcu": {"value": {"text": "STM32F407 Cortex-M4"}},
+    "power.input_voltage": {"value": {"min": 9, "typ": 24, "max": 36, "unit": "V"}},
+    "power.input_current": {"value": {"typ": 0.085, "max": 0.16, "unit": "A"}},
+    "power.consumption": {"value": {"max": 2, "unit": "W"}},
+    "interface.rs485.baud_rate": {"value": {"min": 1200, "max": 921600, "unit": "bps"}},
+    "interface.can.bitrate": {"value": {"typ": 500000, "max": 1000000, "unit": "bps"}},
+    "interface.uart.baud_rate": {"value": {"typ": 115200, "unit": "bps"}},
+    "interface.usb": {"value": {"text": "USB-C console"}},
+    "protection.esd": {"value": {"max": 15000, "unit": "V"}},
+    "protection.isolation": {"value": {"max": 2500, "unit": "V"}},
+    "environmental.operating_temperature": {
+      "value": {"min": -40, "max": 85, "unit": "degC"},
+      "status": "conflict"
+    },
+    "environmental.storage_temperature": {"value": {"min": -40, "max": 105, "unit": "degC"}},
+    "environmental.humidity": {"value": {"min": 5, "max": 95, "unit": "%"}},
+    "environmental.ip_rating": {"value": {"text": "IP20"}},
+    "mechanical.dimensions": {"value": {"text": "100 × 60 × 25 mm"}},
+    "mechanical.weight": {"value": {"typ": 120, "unit": "g"}},
+    "mechanical.mounting": {"value": {"text": "DIN rail (TS35)"}},
+    "firmware.version": {"value": {"text": "1.4.2"}},
+    "compliance.certifications": {"value": {"text": "CE, FCC Part 15 Class A, RoHS"}},
+    "component.MAX3485ESA.power.input_voltage": {"value": {"min": 3.0, "typ": 3.3, "max": 3.6, "unit": "V"}},
+    "component.MAX3485ESA.power.input_current": {"value": {"typ": 0.0011, "max": 0.0022, "unit": "A"}},
+    "component.MAX3485ESA.interface.data_rate": {"value": {"max": 10000000, "unit": "bps"}},
+    "component.MAX3485ESA.environmental.operating_temperature": {"value": {"min": -40, "max": 85, "unit": "degC"}}
+  },
+  "pins": [
+    ["J1", "1", "VIN"], ["J1", "2", "GND"],
+    ["J2", "1", "RS485_A"], ["J2", "2", "RS485_B"], ["J2", "3", "GND_ISO"],
+    ["J3", "1", "CAN_H"], ["J3", "2", "CAN_L"], ["J3", "3", "GND"],
+    ["J4", "A6", "USB_DP"], ["J4", "A7", "USB_DM"], ["J4", "A4", "VBUS"]
+  ],
+  "bom": [
+    {"refs": ["U1"], "mpn": "STM32F407VGT6"},
+    {"refs": ["U2"], "mpn": "MAX3485ESA+"},
+    {"refs": ["U3"], "mpn": "TCAN1042HGVDRQ1"},
+    {"refs": ["U4"], "mpn": "LMR36015FSCRNXR"},
+    {"refs": ["R1", "R2", "R3", "R4"], "mpn": "RC0603FR-0710KL"},
+    {"refs": ["R5", "R6"], "mpn": "RC0603FR-07120RL"},
+    {"refs": ["C1", "C2", "C3", "C4", "C5", "C6"], "mpn": "GRM188R71H104KA93D"},
+    {"refs": ["D1"], "mpn": "SMBJ36A"},
+    {"refs": ["J1"], "mpn": "1715721"},
+    {"refs": ["J2"], "mpn": "1715734"},
+    {"refs": ["J3"], "mpn": "1715734"},
+    {"refs": ["J4"], "mpn": "USB4105-GF-A"},
+    {"refs": ["R7"], "mpn": "RC0603JR-070RL"}
+  ],
+  "dnp_refs": ["R7"],
+  "interfaces": [["Power", "J1"], ["RS485", "J2"], ["CAN", "J3"], ["USB", "J4"]]
+}
