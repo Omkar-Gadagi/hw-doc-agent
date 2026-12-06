@@ -13,7 +13,7 @@ from app.extractors.pdf import extract_pdf
 from app.extractors.spreadsheet import extract_spreadsheet
 from app.profile.catalog import CATALOG
 from app.profile.interfaces import derive_interfaces
-from app.profile.precedence import rank
+from app.profile.precedence import Overrides, rank
 from app.profile.schema import (
     BomLine,
     ExtractionWarning,
@@ -24,10 +24,10 @@ from app.profile.schema import (
     Observation,
     Pin,
     ProfileField,
-    ProfileStats,
     SourceFile,
     SourceFileStatus,
     Value,
+    count_stats,
 )
 from app.profile.units import measures_equal
 
@@ -147,12 +147,16 @@ def _extract(file: InputFile, role: str) -> tuple[ExtractionResult, SourceFileSt
 # ------------------------------------------------------------------ merge
 
 
-def _sort_key(obs: Observation, category: str) -> tuple[int, int, float]:
+def _sort_key(
+    obs: Observation, category: str, overrides: Overrides | None
+) -> tuple[int, int, float]:
     method_rank = 0 if obs.source.method == Method.DETERMINISTIC else 1
-    return (rank(category, obs.source.file_kind), method_rank, -obs.source.confidence)
+    return (rank(category, obs.source.file_kind, overrides), method_rank, -obs.source.confidence)
 
 
-def _merge_fields(raw: list[RawField]) -> dict[str, ProfileField]:
+def _merge_fields(
+    raw: list[RawField], overrides: Overrides | None = None
+) -> dict[str, ProfileField]:
     grouped: dict[str, list[RawField]] = defaultdict(list)
     for f in raw:
         grouped[f.key].append(f)
@@ -163,7 +167,7 @@ def _merge_fields(raw: list[RawField]) -> dict[str, ProfileField]:
         rank_category = "component" if key.startswith("component.") else first.category
         observations = sorted(
             (Observation(value=f.value, display=f.display, source=f.source) for f in items),
-            key=lambda o: _sort_key(o, rank_category),
+            key=lambda o: _sort_key(o, rank_category, overrides),
         )
         # Drop exact duplicate readings from the same place
         seen: set[tuple[str, str]] = set()
@@ -193,13 +197,15 @@ def _merge_fields(raw: list[RawField]) -> dict[str, ProfileField]:
     return fields
 
 
-def _dedupe_pins(pins: list[Pin], warnings: list[ExtractionWarning]) -> list[Pin]:
+def _dedupe_pins(
+    pins: list[Pin], warnings: list[ExtractionWarning], overrides: Overrides | None = None
+) -> list[Pin]:
     by_id: dict[tuple[str, str], list[Pin]] = defaultdict(list)
     for p in pins:
         by_id[(p.connector.upper(), p.pin.upper())].append(p)
     out = []
     for (conn, pin), group in by_id.items():
-        group.sort(key=lambda p: rank("pins", p.source.file_kind))
+        group.sort(key=lambda p: rank("pins", p.source.file_kind, overrides))
         keep = group[0]
         for other in group[1:]:
             if other.signal.strip().upper() != keep.signal.strip().upper():
@@ -237,9 +243,12 @@ def _check_bom(bom: list[BomLine], warnings: list[ExtractionWarning]) -> None:
 
 
 def build_profile(
-    files: list[InputFile], on_file: Callable[[int, int, str], None] | None = None
+    files: list[InputFile],
+    on_file: Callable[[int, int, str], None] | None = None,
+    precedence: Overrides | None = None,
 ) -> HardwareProfile:
-    """on_file(index, total, name) is called before each file (progress reporting)."""
+    """on_file(index, total, name) is called before each file (progress reporting).
+    precedence: per-project overrides of the source order, {category: [file kinds]}."""
     warnings: list[ExtractionWarning] = []
     sources: list[SourceFile] = []
     raw_fields: list[RawField] = []
@@ -289,7 +298,7 @@ def build_profile(
             )
         )
 
-    fields = _merge_fields(raw_fields)
+    fields = _merge_fields(raw_fields, precedence)
     for fd in CATALOG:
         if fd.required and fd.key not in fields:
             fields[fd.key] = ProfileField(
@@ -301,31 +310,18 @@ def build_profile(
                 note="Not found in any file: fill at Gate 1 or via AI-assisted extraction",
             )
 
-    pins = _dedupe_pins(pins, warnings)
+    pins = _dedupe_pins(pins, warnings, precedence)
     _check_bom(bom, warnings)
     interfaces = derive_interfaces(pins)
 
-    ordered_fields = dict(sorted(fields.items(), key=lambda kv: kv[0]))
-    stats = ProfileStats(
-        fields_total=len(ordered_fields),
-        fields_extracted=sum(f.status == FieldStatus.EXTRACTED for f in ordered_fields.values()),
-        fields_conflict=sum(f.status == FieldStatus.CONFLICT for f in ordered_fields.values()),
-        fields_missing=sum(f.status == FieldStatus.MISSING for f in ordered_fields.values()),
-        bom_lines=len(bom),
-        bom_parts=sum(b.quantity for b in bom if not b.dnp),
-        pins=len(pins),
-        interfaces=len(interfaces),
-        files_parsed=sum(s.status == SourceFileStatus.PARSED for s in sources),
-        files_pending_ai=sum(s.status == SourceFileStatus.PENDING_AI for s in sources),
-        warnings=len(warnings),
-    )
-    return HardwareProfile(
+    profile = HardwareProfile(
         generated_at=datetime.now(UTC),
-        fields=ordered_fields,
+        fields=dict(sorted(fields.items(), key=lambda kv: kv[0])),
         bom=bom,
         pins=pins,
         interfaces=interfaces,
         files=sources,
         warnings=warnings,
-        stats=stats,
     )
+    profile.stats = count_stats(profile)
+    return profile

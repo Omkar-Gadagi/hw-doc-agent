@@ -12,6 +12,8 @@ from app.llm.client import chat
 from app.models import ProfileVersion, ProfileVersionStatus, Project
 from app.models.file import ProjectFile
 from app.profile.builder import build_profile
+from app.profile.review import carry_forward
+from app.services.profiles import decisions_of, extracted_profile, save_decisions
 
 
 @register("extract_profile", description="Extract a HardwareProfile from the project's files")
@@ -20,6 +22,8 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
         raise ValueError("extract_profile needs a project")
     with ctx.session() as s:
         rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
+        project = s.get(Project, ctx.project_id)
+        precedence = (project.settings or {}).get("precedence") if project else None
     if not rows:
         raise ValueError("Upload files before extracting a profile")
 
@@ -40,7 +44,7 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
     def on_file(i: int, total: int, name: str) -> None:
         ctx.progress(5 + int(85 * i / max(total, 1)), f"Reading {name}")
 
-    profile = build_profile(inputs, on_file=on_file)
+    profile = build_profile(inputs, on_file=on_file, precedence=precedence)
     ctx.progress(95, "Saving profile version")
 
     with ctx.session() as s:
@@ -60,9 +64,26 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
             source_job_id=ctx.job_id,
         )
         s.add(version)
+        s.flush()
+
+        # Gate 1 decisions on fields whose readings didn't change still apply.
+        carried = 0
+        prev = s.scalars(
+            select(ProfileVersion).where(
+                ProfileVersion.project_id == ctx.project_id, ProfileVersion.version == last
+            )
+        ).first()
+        if prev is not None and prev.decisions:
+            keep = carry_forward(extracted_profile(prev), decisions_of(prev), profile, prev.version)
+            save_decisions(s, version, keep)
+            carried = len(keep)
         s.commit()
         number = version.version
-    return {"version": number, "stats": profile.stats.model_dump(mode="json")}
+    return {
+        "version": number,
+        "stats": profile.stats.model_dump(mode="json"),
+        "decisions_carried": carried,
+    }
 
 
 @register("file_inventory", description="Check every uploaded file is intact and count by kind")

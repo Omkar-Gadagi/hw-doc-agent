@@ -1,8 +1,12 @@
 import type {
+  ChangeLog,
+  DecisionIn,
+  DiffOut,
   FileKind,
   Job,
   JobType,
   LlmStatus,
+  Precedence,
   ProfileVersion,
   ProfileVersionSummary,
   Project,
@@ -105,19 +109,47 @@ export const api = {
     request<ProfileVersionSummary[]>(`/projects/${projectId}/profile/versions`),
   profileVersion: (projectId: string, version: number) =>
     request<ProfileVersion>(`/projects/${projectId}/profile/versions/${version}`),
+  decide: (projectId: string, version: number, fieldKey: string, body: DecisionIn) =>
+    request<ProfileVersion>(
+      `/projects/${projectId}/profile/versions/${version}/decisions/${encodeURIComponent(fieldKey)}`,
+      { method: "PUT", body: json(body) },
+    ),
+  undoDecision: (projectId: string, version: number, fieldKey: string) =>
+    request<ProfileVersion>(
+      `/projects/${projectId}/profile/versions/${version}/decisions/${encodeURIComponent(fieldKey)}`,
+      { method: "DELETE" },
+    ),
+  approve: (projectId: string, version: number, note: string) =>
+    request<ProfileVersion>(`/projects/${projectId}/profile/versions/${version}/approve`, {
+      method: "POST",
+      body: json({ note }),
+    }),
+  diff: (projectId: string, from: number, to: number) =>
+    request<DiffOut>(`/projects/${projectId}/profile/diff?from=${from}&to=${to}`),
+  changelog: (projectId: string, unreleased: boolean) =>
+    request<ChangeLog>(`/projects/${projectId}/changelog?unreleased=${unreleased}`),
+  precedence: (projectId: string) => request<Precedence>(`/projects/${projectId}/precedence`),
+  setPrecedence: (projectId: string, overrides: Record<string, string[] | null>) =>
+    request<Precedence>(`/projects/${projectId}/precedence`, { method: "PUT", body: json({ overrides }) }),
 };
 
-/** Download the Hardware_Profile.json of a version. */
-export async function downloadProfile(projectId: string, version: number) {
-  const resp = await fetch(`/api/projects/${projectId}/profile/versions/${version}/download`, {
-    headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` },
-  });
+/** Fetch an authenticated download and save it under the server's filename. */
+async function download(path: string, fallback: string) {
+  const resp = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` } });
   if (!resp.ok) throw await errorFrom(resp);
-  const name =
-    /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") ?? "")?.[1] ??
-    `Hardware_Profile_v${version}.json`;
+  const name = /filename="([^"]+)"/.exec(resp.headers.get("Content-Disposition") ?? "")?.[1] ?? fallback;
   saveBlob(await resp.blob(), name);
 }
+
+export const downloadChangelog = (projectId: string, unreleased: boolean) =>
+  download(`/projects/${projectId}/changelog/download?unreleased=${unreleased}`, "Change_Log.md");
+
+/** Download the Hardware_Profile.json of a version (reviewed, or the raw extraction). */
+export const downloadProfile = (projectId: string, version: number, extracted = false) =>
+  download(
+    `/projects/${projectId}/profile/versions/${version}/download${extracted ? "?extracted=true" : ""}`,
+    `Hardware_Profile_v${version}.json`,
+  );
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

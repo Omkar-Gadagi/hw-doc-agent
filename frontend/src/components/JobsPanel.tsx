@@ -87,6 +87,7 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (lastExtract && lastExtract !== seenExtract.current) {
       queryClient.invalidateQueries({ queryKey: ["profile-versions", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["changelog", projectId] });
     }
     seenExtract.current = lastExtract;
   }, [lastExtract, projectId, queryClient]);

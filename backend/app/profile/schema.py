@@ -23,7 +23,7 @@ class Method(StrEnum):
 
 
 class Provenance(BaseModel):
-    file_id: uuid.UUID
+    file_id: uuid.UUID | None = None  # None for manual edits made at Gate 1
     file_name: str
     file_kind: str
     locator: str  # "sheet=Pins;row=14", "page=3;table=2;row=5", "key=uart.baud", "line=42"
@@ -60,8 +60,8 @@ class FieldStatus(StrEnum):
     CONFLICT = "conflict"  # sources disagree: engineer must resolve at Gate 1
     MISSING = "missing"  # required but not found: AI-assisted fill (Phase 4) or manual
     AI_SUGGESTED = "ai_suggested"  # Phase 4
-    APPROVED = "approved"  # Phase 3 (Gate 1)
-    EDITED = "edited"  # Phase 3 (Gate 1)
+    APPROVED = "approved"  # confirmed by an engineer at Gate 1
+    EDITED = "edited"  # value typed by an engineer at Gate 1
 
 
 class ProfileField(BaseModel):
@@ -138,6 +138,9 @@ class ProfileStats(BaseModel):
     fields_extracted: int = 0
     fields_conflict: int = 0
     fields_missing: int = 0
+    fields_approved: int = 0
+    fields_edited: int = 0
+    open_items: int = 0  # conflicts + missing + AI suggestions still to decide at Gate 1
     bom_lines: int = 0
     bom_parts: int = 0
     pins: int = 0
@@ -157,3 +160,30 @@ class HardwareProfile(BaseModel):
     files: list[SourceFile] = Field(default_factory=list)
     warnings: list[ExtractionWarning] = Field(default_factory=list)
     stats: ProfileStats = Field(default_factory=ProfileStats)
+
+
+OPEN_STATUSES = frozenset({FieldStatus.CONFLICT, FieldStatus.MISSING, FieldStatus.AI_SUGGESTED})
+
+
+def count_stats(profile: HardwareProfile) -> ProfileStats:
+    fields = profile.fields.values()
+
+    def n(status: FieldStatus) -> int:
+        return sum(f.status == status for f in fields)
+
+    return ProfileStats(
+        fields_total=len(profile.fields),
+        fields_extracted=n(FieldStatus.EXTRACTED),
+        fields_conflict=n(FieldStatus.CONFLICT),
+        fields_missing=n(FieldStatus.MISSING),
+        fields_approved=n(FieldStatus.APPROVED),
+        fields_edited=n(FieldStatus.EDITED),
+        open_items=sum(f.status in OPEN_STATUSES for f in fields),
+        bom_lines=len(profile.bom),
+        bom_parts=sum(b.quantity for b in profile.bom if not b.dnp),
+        pins=len(profile.pins),
+        interfaces=len(profile.interfaces),
+        files_parsed=sum(s.status == SourceFileStatus.PARSED for s in profile.files),
+        files_pending_ai=sum(s.status == SourceFileStatus.PENDING_AI for s in profile.files),
+        warnings=len(profile.warnings),
+    )

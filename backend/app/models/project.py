@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -14,6 +14,8 @@ class Project(UUIDPkMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Per-project options, e.g. {"precedence": {"power": ["datasheet", "spec_sheet", ...]}}
+    settings: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
 
     files: Mapped[list["ProjectFile"]] = relationship(
         back_populates="project",

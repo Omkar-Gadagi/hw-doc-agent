@@ -12,8 +12,8 @@
   <h1>Complete Project &amp; Interview Guide</h1>
   <p class="sub">An AI-assisted hardware documentation generator. It reads engineering files, builds a verified hardware profile with a source for every value, and (in later phases) has an LLM write the prose while every number comes from the approved profile.</p>
   <div class="meta">
-    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge" style="background:#fef3c7;color:#92400e">Phase 3 next</span>
-    <p>Covers everything built up to the end of Phase 2 (deterministic extraction).<br>
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge" style="background:#fef3c7;color:#92400e">Phase 4 next</span>
+    <p>Covers everything built up to the end of Phase 3 (Gate 1 review, version diff and the Change Log).<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
 </section>
@@ -30,6 +30,7 @@
     <li>Phase 2 deep dive: extraction pipeline</li>
     <li>The HardwareProfile schema</li>
     <li>Units, catalog, precedence, conflicts</li>
+    <li>Phase 3 deep dive: Gate 1, diff, Change Log</li>
     <li>Evaluation</li>
     <li>Testing and CI</li>
     <li>Hard problems solved</li>
@@ -58,16 +59,19 @@
   <tr><td>LLM client</td><td>OpenAI-compatible client with a cached health check (Kaggle vLLM through a tunnel, or local Ollama); used only by <code>llm_ping</code> so far</td><td class="ok">Done</td></tr>
   <tr><td>Extraction</td><td>CSV/TSV/XLSX, PDF text and tables (PyMuPDF), JSON/YAML/TOML/INI/C header configs, Markdown/text, unit normalization, conflict detection, interface derivation</td><td class="ok">Done</td></tr>
   <tr><td>Profile versions</td><td>Immutable JSONB snapshots per project, plus API to list, view and download</td><td class="ok">Done</td></tr>
-  <tr><td>Frontend</td><td>React 19 + Vite + Tailwind: login, projects, upload, jobs, profile card, full profile viewer (specs, pins, BOM, interfaces, sources)</td><td class="ok">Done</td></tr>
+  <tr><td>Gate 1 review</td><td>Accept, choose a source, edit (unit-checked) or mark not applicable, per field, with an audit trail; approval blocked while items are open; approved versions frozen; decisions carried over to the next extraction</td><td class="ok">Done</td></tr>
+  <tr><td>Diff and Change Log</td><td>Unit-aware diff of any two versions (fields, pins, BOM, interfaces); deterministic Change Log from approved versions, as a page and a Markdown download</td><td class="ok">Done</td></tr>
+  <tr><td>Source precedence</td><td>Per-project order of file kinds per category, edited in the UI, used by the next extraction</td><td class="ok">Done</td></tr>
+  <tr><td>Frontend</td><td>React 19 + Vite + Tailwind: login, projects, upload, jobs, profile card, profile viewer with Gate 1 review, compare, Change Log and precedence pages</td><td class="ok">Done</td></tr>
   <tr><td>Evaluation</td><td>Golden-set scorer (P/R/F1 per section, numeric fidelity, conflict detection), plus a regression test</td><td class="ok">Done</td></tr>
   <tr><td>CI</td><td>GitHub Actions: ruff, ruff format, pytest against real Postgres, frontend type check and build</td><td class="ok">Done</td></tr>
-  <tr><td>Review gate, docs generation, images</td><td>Gate 1 approval UI, slot-based LLM writing, vision suggestions, DOCX/PDF export</td><td class="pending">Phases 3–6</td></tr>
+  <tr><td>Docs generation, images, export</td><td>Slot-based LLM writing of the Datasheet, Pin &amp; Wiring Guide and Quick Start; vision suggestions; Gate 2; DOCX/PDF export</td><td class="pending">Phases 4–6</td></tr>
 </table>
-<p class="small">Size at the end of Phase 2: about 4,200 lines of backend Python, 870 lines of tests (87 tests), and 1,650 lines of TypeScript/React.</p>
+<p class="small">Size at the end of Phase 3: about 5,400 lines of backend Python, 1,300 lines of tests (107 tests), and 2,500 lines of TypeScript/React.</p>
 
 <h2 class="newpage">3. Architecture</h2>
 <div class="diagram">┌──────────────────────────── Browser (React + TanStack Query) ────────────────────────────┐
-│  Login · Projects · Upload · Jobs panel (polls 3 s) · Profile viewer · Download JSON     │
+│  Login · Projects · Upload · Jobs · Gate 1 review · Compare · Change Log · Precedence    │
 └───────────────────────────────────────────┬──────────────────────────────────────────────┘
                                             │ /api (Vite proxy in dev), JWT bearer
 ┌───────────────────────────────────────────▼──────────────────────────────────────────────┐
@@ -98,6 +102,14 @@
   <li>The UI sees the job turn <code>succeeded</code>, invalidates the profile query, and the card shows the new stats.</li>
 </ol>
 
+<h3>Request flow: Gate 1 and the Change Log</h3>
+<ol>
+  <li>The reviewer opens the draft version. The API returns the <i>reviewed</i> profile: the stored extraction with the stored decisions applied, plus the list of open items.</li>
+  <li>Each decision is a <code>PUT …/versions/{n}/decisions/{field_key}</code>. It is validated against the extraction (e.g. a typed voltage must parse as volts), saved in <code>field_decisions</code>, and the reviewed profile is returned.</li>
+  <li><code>POST …/approve</code> locks the project row, re-checks the blockers, freezes the result into <code>approved_profile</code>, marks the version approved and the previous approved version superseded.</li>
+  <li>The Change Log endpoint loads every approved version and diffs each one with the one before.</li>
+</ol>
+
 <h2>4. Tech stack and why</h2>
 <table>
   <tr><th style="width:22%">Choice</th><th>Why</th><th style="width:28%">Rejected alternative</th></tr>
@@ -118,26 +130,31 @@
 <h3>5.2 Provenance on every value</h3>
 <p>Each <code>Observation</code> records <code>file_id, file_name, locator</code> (e.g. "sheet Electrical, row 4" or "page 2, table 1"), <code>raw_text</code>, <code>method</code> (table, kv_line, config_key, text_pattern, …) and <code>confidence</code>. A reviewer can click any value and see exactly where it came from.</p>
 <h3>5.3 Per-category source precedence</h3>
-<p>When two files disagree, which one wins? A single global order doesn't work. The spec sheet should win for electrical values, but the firmware config should win for firmware version and baud rate. Default order: manual &gt; spec_sheet &gt; bom &gt; pin_mapping &gt; firmware_config &gt; datasheet &gt; schematic &gt; existing_doc &gt; readme &gt; images, with overrides per category.</p>
+<p>When two files disagree, which one wins? A single global order doesn't work. The spec sheet should win for electrical values, but the firmware config should win for firmware version and baud rate. Default order: manual &gt; spec_sheet &gt; bom &gt; pin_mapping &gt; firmware_config &gt; datasheet &gt; schematic &gt; existing_doc &gt; readme &gt; images, with built-in overrides per category. Each project can change the order per category in the UI (stored in <code>projects.settings</code>); a Gate 1 edit always ranks first.</p>
 <h3>5.4 Conflicts are shown, never hidden</h3>
-<p>The highest-precedence value is used, but if another source disagrees the field is marked <code>conflict</code> and every observation is kept. Missing required fields are added as <code>missing</code>. Gate 1 (Phase 3) will not let a profile be approved while conflicts are open.</p>
+<p>The highest-precedence value is used, but if another source disagrees the field is marked <code>conflict</code> and every observation is kept. Missing required fields are added as <code>missing</code>. Gate 1 does not let a profile be approved while any conflict or missing required field is undecided.</p>
 <h3>5.5 Immutable versions</h3>
-<p>Every extraction saves a new <code>profile_versions</code> row. Nothing is updated in place. That gives history, diffs, and a deterministic Change Log (one of the four V1 documents) almost for free.</p>
-<h3>5.6 Component datasheets are namespaced</h3>
+<p>Every extraction saves a new <code>profile_versions</code> row. The extraction is never updated in place. That gives history, diffs, and a deterministic Change Log (one of the four V1 documents) almost for free.</p>
+<h3>5.6 Decisions are stored next to the extraction, not inside it</h3>
+<p>Gate 1 needs edits, but versions must stay immutable. So the extraction (<code>profile</code>) is never touched. Each decision is a row in <code>field_decisions</code>, and a pure function <code>apply_decisions(extracted, decisions)</code> produces the reviewed profile. Approval freezes that result into <code>approved_profile</code>. This keeps the raw extraction for audits, makes undo trivial (delete the row), and makes the review logic unit-testable without a database.</p>
+<h3>5.7 Decisions carry over to the next extraction</h3>
+<p>Re-extracting after a small file change shouldn't mean reviewing 40 fields again. A decision is copied to the new version only if that field's readings are identical (same file, same location, same text). Anything that changed must be reviewed again, so nothing slips through.</p>
+<h3>5.8 Component datasheets are namespaced</h3>
 <p>A transceiver datasheet (e.g. MAX3485) has its own supply voltage and pin table. If its values were merged as product values, the product would get the wrong voltage and 8 extra pins. Each datasheet gets a role: if its file name matches a part number in the BOM (MAX3485.pdf ~ MAX3485ESA+), it is a component datasheet. Component values go to <code>component.&lt;MPN&gt;.*</code>, and component pin tables are excluded from the product pin list.</p>
-<h3>5.7 Slot-based generation (planned)</h3>
+<h3>5.9 Slot-based generation (planned)</h3>
 <p>Documents will be templates with typed slots. Numeric slots are filled from the approved profile by code. The LLM writes only the prose slots, and a validator checks that every number in its output exists in the profile.</p>
-<h3>5.8 Waiting for the GPU instead of failing</h3>
+<h3>5.10 Waiting for the GPU instead of failing</h3>
 <p>The Kaggle GPU is started by hand and lives about 12 hours. Jobs that need the LLM go to <code>waiting_for_llm</code> while it's unreachable and start automatically when the health check passes, so the user never has to resubmit.</p>
 
 <h2 class="newpage">6. Phase 1 deep dive: skeleton and job queue</h2>
 <h3>Data model</h3>
 <table>
   <tr><th>Table</th><th>Key columns</th></tr>
-  <tr><td>projects</td><td>id (UUID), name, description, timestamps</td></tr>
+  <tr><td>projects</td><td>id (UUID), name, description, settings JSONB (precedence overrides), timestamps</td></tr>
   <tr><td>files</td><td>id, project_id, original_name, kind (FileKind enum), sha256, size_bytes, storage path; unique (project_id, sha256) for dedupe</td></tr>
   <tr><td>jobs</td><td>id, project_id, type, status, payload/result JSONB, progress, message, error, attempts, max_attempts, run_after, heartbeat_at, requires_llm</td></tr>
-  <tr><td>profile_versions</td><td>project_id, version (unique per project), status (draft/approved/superseded), profile JSONB, stats JSONB, source_job_id</td></tr>
+  <tr><td>profile_versions</td><td>project_id, version (unique per project), status (draft/approved/superseded), profile JSONB (extraction), approved_profile JSONB, approved_at/by, approval_note, stats, source_job_id</td></tr>
+  <tr><td>field_decisions</td><td>profile_version_id, field_key (unique per version), action, choice JSONB, input, note, decided_by, decided_at, carried_from</td></tr>
 </table>
 <h3>File kinds</h3>
 <p>Uploads are classified by extension and content into kinds such as bom, pin_mapping, spec_sheet, datasheet, schematic, firmware_config, readme, existing_doc, image, pcb_layout. The user can change the kind in the UI. The kind drives which extractor runs and how much a file's values weigh.</p>
@@ -228,7 +245,50 @@
   <li>Text: casefold and compare, accepting containment ("IGW-485C" vs "IGW-485C rev B").</li>
 </ul>
 
-<h2 class="newpage">10. Evaluation</h2>
+<h2 class="newpage">10. Phase 3 deep dive: Gate 1, diff and Change Log</h2>
+<h3>Decision types</h3>
+<table>
+  <tr><th style="width:18%">Action</th><th>Effect on the field</th><th style="width:26%">Allowed when</th></tr>
+  <tr><td>accept</td><td>Keeps the value precedence picked; status <code>approved</code></td><td>The field has a value</td></tr>
+  <tr><td>choose</td><td>Uses another observation (identified by file id + locator + text, not a list index); status <code>approved</code></td><td>The observation belongs to the field</td></tr>
+  <tr><td>edit</td><td>Parses the typed text exactly like a source value and adds it as a <code>manual</code> observation that outranks every file; status <code>edited</code></td><td>Measures must have a number and a unit of the right dimension ("5 mA" for a voltage is rejected)</td></tr>
+  <tr><td>not_applicable</td><td>No value, shown as "Not applicable"; status <code>approved</code></td><td>Only for required fields</td></tr>
+</table>
+<p>Every decision records who and when, plus an optional note, so the reviewed profile doubles as an audit trail. Undo deletes the row.</p>
+
+<h3>Approval rules</h3>
+<ul>
+  <li><b>Open items block approval:</b> any field still <code>conflict</code>, <code>missing</code> or <code>ai_suggested</code>. The API answers 409 with the list.</li>
+  <li><b>Only drafts can change.</b> Approved and superseded versions are frozen (409 on any decision).</li>
+  <li><b>No going backwards:</b> a draft can't be approved if a newer version is already approved, so the Change Log is always in order.</li>
+  <li><b>Race-safe:</b> approval locks the project row, so two approvals can't both win. The old approved version becomes <code>superseded</code>.</li>
+  <li><code>finalize()</code> marks every remaining <code>extracted</code> field as approved: approving the version approves what the engineer saw.</li>
+</ul>
+
+<h3>Applying decisions</h3>
+<pre><code>reviewed = apply_decisions(extracted, decisions)  # pure function
+open     = open_items(reviewed)     # conflict / missing / ai_suggested
+frozen   = finalize(reviewed)       # on approval -> approved_profile</code></pre>
+<p>A stored decision that no longer fits (its chosen observation disappeared) is skipped rather than crashing, which leaves the field open again for review.</p>
+
+<h3>Diff</h3>
+<ul>
+  <li><b>Fields</b> by key. Measures compare in canonical units, so 12 V and 12000 mV are equal; text compares case-insensitively. Each change is added, removed or changed, with before and after display strings.</li>
+  <li><b>Pins</b> by (connector, pin): signal, direction, voltage, function.</li>
+  <li><b>BOM</b> by reference designator, then grouped: "R1, R2: 10k → 4.7k" is one line. DNP changes show up.</li>
+  <li><b>Interfaces</b> by (type, connector).</li>
+</ul>
+
+<h3>Change Log</h3>
+<p>The first approved version is "Initial approved profile" with counts. Every later approved version lists its diff from the previous approved one, under Specifications, Firmware settings, Pins, Bill of materials and Interfaces, plus the approver and note. "Include unreleased" adds what the current draft would change. The same data always renders the same Markdown, and a test checks exactly that.</p>
+<pre><code>## Profile v2 — 2026-12-06
+Approved by admin. Compared with v1.
+&gt; Wider input range (new TVS diode)
+1 specification change.
+### Specifications
+- **Input voltage**: 9 – 36 (typ 24) V → 9 – 48 V</code></pre>
+
+<h2 class="newpage">11. Evaluation</h2>
 <p>A golden set (<code>eval/golden/rs485-gateway.json</code>) lists the expected fields, pins, BOM lines, DNP parts, interfaces and conflicts for the sample project. <code>app/eval/score.py</code> compares a built profile with it and reports:</p>
 <ul>
   <li>Precision, recall and F1 per section (fields, pins, BOM, interfaces)</li>
@@ -250,9 +310,10 @@
   The sample files were generated by <code>samples/make_samples.py</code>, and I wrote the parsers against them, so 100% is a <b>regression baseline</b>, not a measure of real-world accuracy. The value is that the test suite fails if any change breaks it. The next step is a second, real-world golden set (public datasheets and BOMs from open-hardware projects), where I expect lower scores and want to track them over time.
 </div>
 
-<h2>11. Testing and CI</h2>
+<h2>12. Testing and CI</h2>
 <ul>
-  <li><b>87 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
+  <li><b>107 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
+  <li>Gate 1 logic is tested as pure functions (accept, choose, edit with unit checks, not applicable, finalize, carry-forward, precedence overrides, diff, Change Log determinism) and end to end through the API (decide → approve → re-extract → diff → Change Log, frozen versions, approval order).</li>
   <li>Unit tests: units and catalog (ranges, °F, prefixes, the RS485 case), extractors (each file type, header detection, DNP, J1.3 splitting), builder (precedence, conflicts, component namespacing).</li>
   <li>A golden regression test: the builder test runs the eval and fails below the baseline.</li>
   <li>API tests: auth, upload dedupe, jobs, profile versions and download.</li>
@@ -260,7 +321,7 @@
   <li>GitHub Actions: backend (Postgres service, <code>uv sync --frozen</code>, ruff check, ruff format --check, pytest) and frontend (<code>npm ci</code>, <code>npm run build</code> with type check).</li>
 </ul>
 
-<h2 class="newpage">12. Hard problems solved</h2>
+<h2 class="newpage">13. Hard problems solved</h2>
 <table>
   <tr><th style="width:26%">Problem</th><th>Cause and fix</th></tr>
   <tr><td>"RS485" parsed as 485 V</td><td>The number regex matched digits inside words. Added a lookbehind so a number can't start right after a letter, digit, underscore or dot.</td></tr>
@@ -270,10 +331,14 @@
   <tr><td>Display showed <code>1e+06 bps</code></td><td>Added SI-prefix formatting (1 Mbps, 120 mA). Removed custom pint unit definitions that clashed with pint's built-in bps/kbps/Mbps.</td></tr>
   <tr><td>Windows os error 4551</td><td>An Application Control policy blocked <code>.venv\Scripts\python.exe</code>, so <code>uv sync</code>/<code>uv run</code> failed. Wrote <code>backend/py.ps1</code>: it runs uv's managed Python and installs locked deps into <code>.pydeps</code> with <code>uv pip install --target</code>.</td></tr>
   <tr><td>CI passed locally, failed on Linux</td><td>pytest couldn't import <code>app</code>. Reproduced in a <code>python:3.12-slim</code> container and fixed with <code>pythonpath = ["."]</code> in pytest config.</td></tr>
+  <tr><td>Editable review vs immutable versions</td><td>Edits would break immutability. Kept the extraction untouched, stored decisions in their own table, applied them with a pure function, and froze the result only at approval.</td></tr>
+  <tr><td>Choosing a source by list index</td><td>Observation order changes after a decision or a re-extraction, so an index can point at the wrong reading. Choices store the observation's identity (file id, locator, text) instead.</td></tr>
+  <tr><td>Re-reviewing everything after each extraction</td><td>Carry decisions forward, but only for fields whose readings are byte-for-byte the same; anything changed is reviewed again.</td></tr>
+  <tr><td>Diff noise from unit spelling</td><td>"12 V" vs "12000 mV" looked like a change. The diff compares measures in canonical units.</td></tr>
   <tr><td>Stale job messages and missing cancel</td><td>Success and cancel now clear the progress message; the UI got a cancel button for active jobs.</td></tr>
 </table>
 
-<h2 class="newpage">13. Interview questions and answers</h2>
+<h2 class="newpage">14. Interview questions and answers</h2>
 <div class="qa"><div class="q">Q1. Why not just give all the files to an LLM and ask for a datasheet?</div>
 <div class="a">Because I can't check its numbers. LLMs make up or mix up values, and in hardware a wrong voltage or pin is a real risk. I extract facts with deterministic parsers, keep the source for each one, have a human approve them, and only then let the LLM write prose around those approved values. Every number in the output can be traced and tested.</div></div>
 <div class="qa"><div class="q">Q2. Why a Postgres job queue instead of Celery and Redis?</div>
@@ -304,10 +369,20 @@
 <div class="a">Replace the auth stub with real multi-tenant auth and row-level project ownership; move file storage to S3; run several workers (the queue already supports that); add per-tenant rate limits on LLM jobs; and use a hosted inference endpoint with autoscaling instead of a manual Kaggle session.</div></div>
 <div class="qa"><div class="q">Q15. Why sync SQLAlchemy in an async framework?</div>
 <div class="a">The API does short DB calls, and heavy work runs in the worker, so async buys little and complicates the code and tests. FastAPI runs sync endpoints in a thread pool. If the API became I/O-bound under load I'd switch the hot paths.</div></div>
-<div class="qa"><div class="q">Q16. What would you do differently?</div>
+<div class="qa"><div class="q">Q16. How do you keep versions immutable if engineers can edit values at Gate 1?</div>
+<div class="a">The extraction is never changed. Decisions are separate rows, and the reviewed profile is computed from both by a pure function. On approval I freeze the result in its own column, and after that the version rejects changes. To change an approved profile you re-extract, which makes a new draft; unchanged decisions carry over.</div></div>
+<div class="qa"><div class="q">Q17. How is the Change Log different from asking an LLM to summarize the changes?</div>
+<div class="a">It's computed: a structural diff of two approved profiles, rendered by a template. It can't invent or miss a change, it's reproducible (a test checks the same input gives identical Markdown), and every line points to a field, pin or BOM reference that can be checked. An LLM may later polish the wording of release notes, but never decide what changed.</div></div>
+<div class="qa"><div class="q">Q18. What stops a reviewer from typing a wrong unit?</div>
+<div class="a">Typed values go through the same parser as source files. For a field with a physical dimension, the value must contain a number and convert to the canonical unit; "5 mA" for a voltage is rejected with a clear message. The typed text is kept as the raw text of a manual observation, so the audit trail shows exactly what was entered.</div></div>
+<div class="qa"><div class="q">Q19. What happens to decisions when files change?</div>
+<div class="a">On re-extraction, a decision is carried to the new version only if that field's set of readings (file, location, text) is identical. If a file changed the value, the decision is dropped and the field shows up for review again, so an old approval never silently applies to new data.</div></div>
+<div class="qa"><div class="q">Q20. How do you prevent two people approving different versions at the same time?</div>
+<div class="a">Approval takes a row lock on the project, re-checks the blockers inside the transaction, supersedes the previous approved version and approves the new one in one commit. A draft older than an approved version can't be approved, so versions are approved in order.</div></div>
+<div class="qa"><div class="q">Q21. What would you do differently?</div>
 <div class="a">Build a real-world golden set earlier, before tuning parsers on synthetic data. And I'd write down the field catalog as a reviewed config file from the start, because aliases turned out to be where most bugs lived.</div></div>
 
-<h2 class="newpage">14. Limitations and roadmap</h2>
+<h2 class="newpage">15. Limitations and roadmap</h2>
 <h3>Known limitations (honest list)</h3>
 <ul>
   <li>The golden set is synthetic; real-world accuracy is not measured yet.</li>
@@ -315,28 +390,31 @@
   <li>No schematic or KiCad netlist parsing yet.</li>
   <li>Single-user auth stub; local disk storage.</li>
   <li>The LLM is wired up and health-checked but not used for generation yet.</li>
+  <li>Gate 1 covers fields. Pins and BOM lines can't be edited in the UI yet; fix them in the source file and re-extract.</li>
+  <li>An approved version can't be reopened; re-extract to make a new draft.</li>
 </ul>
 <h3>Roadmap</h3>
 <table>
   <tr><th style="width:18%">Phase</th><th>Scope</th></tr>
   <tr><td>1 ✓</td><td>Skeleton: API, DB, upload, job queue, worker, LLM health gate, UI, CI</td></tr>
   <tr><td>2 ✓</td><td>Deterministic extraction → HardwareProfile with provenance, units, conflicts, versions, eval</td></tr>
-  <tr><td>3 (next)</td><td>Gate 1 review: resolve conflicts, edit and approve fields, precedence UI, version diff, deterministic Change Log</td></tr>
-  <tr><td>4</td><td>Slot-based generation of Datasheet, Pin &amp; Wiring Guide and Quick Start with the Kaggle LLM; numeric validator; pgvector retrieval</td></tr>
+  <tr><td>3 ✓</td><td>Gate 1 review: resolve conflicts, edit and approve fields, precedence UI, version diff, deterministic Change Log</td></tr>
+  <tr><td>4 (next)</td><td>Slot-based generation of Datasheet, Pin &amp; Wiring Guide and Quick Start with the Kaggle LLM; numeric validator; pgvector retrieval</td></tr>
   <tr><td>5</td><td>Images: VLM suggestions and checks (connector labels, LEDs), pending_ai PDFs</td></tr>
   <tr><td>6</td><td>Gate 2 document review, DOCX/PDF export, real-world eval set, polish</td></tr>
 </table>
 
-<h2>15. Resume bullets and talking points</h2>
+<h2>16. Resume bullets and talking points</h2>
 <ul>
   <li>Built an AI hardware-documentation system (FastAPI, Postgres/pgvector, React) that extracts a provenance-tracked hardware profile from BOMs, pin maps, PDFs and firmware configs before any LLM generation.</li>
   <li>Designed a Postgres-backed job queue (<code>SKIP LOCKED</code>) with heartbeats, exponential backoff, stale-job recovery and an LLM-availability gate for an intermittent Kaggle GPU (vLLM behind a tunnel).</li>
   <li>Implemented unit normalization (pint), per-category source precedence and range-aware conflict detection; built a golden-set evaluator (P/R/F1, numeric fidelity) wired into CI as a regression gate.</li>
-  <li>Shipped 87 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
+  <li>Built a human-in-the-loop approval gate: per-field decisions with an audit trail on top of immutable extractions, race-safe approval, decision carry-over between versions, and a deterministic, unit-aware Change Log generated from version diffs.</li>
+  <li>Shipped 107 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
 </ul>
 <p><b>Talking point to lead with:</b> "The LLM never decides a number." Then show a conflict row in the UI with its three sources.</p>
 
-<h2>16. Glossary</h2>
+<h2>17. Glossary</h2>
 <table>
   <tr><th style="width:22%">Term</th><th>Meaning</th></tr>
   <tr><td>BOM</td><td>Bill of materials: every part on the board, with reference designators (R1, C3), values and part numbers</td></tr>
@@ -347,6 +425,9 @@
   <tr><td>RS485 / CAN / UART / I²C / SPI</td><td>Common wired interfaces; derived from signal names in the pin map</td></tr>
   <tr><td>Provenance</td><td>Where a value came from: file, location, raw text, method, confidence</td></tr>
   <tr><td>Gate 1 / Gate 2</td><td>Human approval of the profile (before generation) and of the documents (before export)</td></tr>
+  <tr><td>Open item</td><td>A field that blocks approval: conflict, missing required value, or AI suggestion not yet confirmed</td></tr>
+  <tr><td>Carry-forward</td><td>Copying a Gate 1 decision to a new version when that field's readings are unchanged</td></tr>
+  <tr><td>Superseded</td><td>A version that was approved and has been replaced by a newer approved version</td></tr>
   <tr><td>vLLM</td><td>A fast LLM inference server with an OpenAI-compatible API</td></tr>
   <tr><td>SKIP LOCKED</td><td>Postgres row-lock option that skips rows another transaction has locked; the basis of the queue</td></tr>
   <tr><td>pint</td><td>Python library for physical units and conversions</td></tr>

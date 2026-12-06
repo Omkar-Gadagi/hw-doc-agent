@@ -2,7 +2,10 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { useAuth } from "./auth";
 import Layout from "./components/Layout";
+import ChangeLogPage from "./pages/ChangeLogPage";
+import ComparePage from "./pages/ComparePage";
 import LoginPage from "./pages/LoginPage";
+import PrecedencePage from "./pages/PrecedencePage";
 import ProfilePage from "./pages/ProfilePage";
 import ProjectPage from "./pages/ProjectPage";
 import ProjectsPage from "./pages/ProjectsPage";
@@ -28,6 +31,9 @@ export default function App() {
         <Route index element={<ProjectsPage />} />
         <Route path="projects/:projectId" element={<ProjectPage />} />
         <Route path="projects/:projectId/profile" element={<ProfilePage />} />
+        <Route path="projects/:projectId/compare" element={<ComparePage />} />
+        <Route path="projects/:projectId/changelog" element={<ChangeLogPage />} />
+        <Route path="projects/:projectId/precedence" element={<PrecedencePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

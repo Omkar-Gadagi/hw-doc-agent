@@ -27,7 +27,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and 12-week road
   interfaces, sources and warnings, JSON download)
 - Golden-set evaluator (`app.eval.score`) and a sample project in `samples/rs485-gateway/`
 
-Next: Phase 3, Gate 1 review (resolve conflicts, approve the profile), version diff and Change Log.
+**Phase 3 (Gate 1 review) — done**
+- Per-field decisions on a draft profile: accept, choose another source, edit (parsed and unit-checked),
+  or mark a required field not applicable; each with who, when and an optional note
+- Approval is blocked while conflicts or missing required fields remain; approved versions are frozen,
+  and the previous approved version becomes superseded
+- Decisions carry over to the next extraction when a field's readings are unchanged
+- Unit-aware diff of any two versions (fields, pins, BOM, interfaces) and a deterministic Change Log
+  from approved versions (page + Markdown download)
+- Per-project source precedence, edited in the UI
+
+Next: Phase 4, slot-based generation of the Datasheet, Pin & Wiring Guide and Quick Start.
 
 Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Complete%20Project%20%26%20Interview%20Guide.pdf) ·
 [Hands-on Run Book](docs/guides/hw-doc-agent%20Hands-on%20Run%20Book.pdf)
@@ -36,6 +46,7 @@ Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Co
 
 Create a project, upload everything in `samples/rs485-gateway/`, and click **Extract profile**.
 The README in that folder deliberately disagrees on operating temperature, so you should see one conflict.
+Resolve it in the Gate 1 banner's open items, approve, then open the Change Log.
 
 Score extraction against the golden set:
 

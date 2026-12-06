@@ -1,10 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { Button, ErrorText, Spinner } from "../components/ui";
 import { api, downloadProfile } from "../lib/api";
 import { formatMeasure, timeAgo } from "../lib/format";
-import type { FieldStatus, HardwareProfile, ProfileField, Provenance } from "../lib/types";
+import type {
+  Decision,
+  DecisionIn,
+  FieldStatus,
+  HardwareProfile,
+  Observation,
+  ProfileField,
+  ProfileVersion,
+  Provenance,
+} from "../lib/types";
+
+const OPEN: FieldStatus[] = ["conflict", "missing", "ai_suggested"];
 
 const STATUS_STYLE: Record<FieldStatus, string> = {
   extracted: "bg-emerald-50 text-emerald-800",
@@ -55,17 +66,142 @@ function Stat({ label, value, tone = "" }: { label: string; value: number; tone?
   );
 }
 
-function FieldRow({ f }: { f: ProfileField }) {
+interface Review {
+  editable: boolean;
+  decisions: Record<string, Decision>;
+  decide: (key: string, body: DecisionIn) => Promise<unknown>;
+  undo: (key: string) => Promise<unknown>;
+  busyKey: string | null;
+}
+
+const ACTION_TEXT: Record<Decision["action"], string> = {
+  accept: "accepted",
+  choose: "chose a source",
+  edit: "edited",
+  not_applicable: "marked not applicable",
+};
+
+function obsRef(o: Observation) {
+  return { file_id: o.source.file_id, locator: o.source.locator, display: o.display };
+}
+
+function DecisionPanel({ f, review }: { f: ProfileField; review: Review }) {
+  const [editing, setEditing] = useState(false);
+  const [input, setInput] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const d = review.decisions[f.key];
+  const busy = review.busyKey === f.key;
+  const run = (p: Promise<unknown>) => {
+    setError(null);
+    return p.catch((e) => {
+      setError(e);
+      throw e;
+    });
+  };
+  const n = note.trim() || undefined;
+
+  return (
+    <div className="mt-2 space-y-2 border-t border-slate-200 pt-2">
+      {d && (
+        <p className="text-xs text-slate-600">
+          <span className="font-medium">{d.decided_by}</span> {ACTION_TEXT[d.action]}
+          {d.decided_at && ` ${timeAgo(d.decided_at)}`}
+          {d.carried_from && <span className="text-slate-500"> · carried over from v{d.carried_from}</span>}
+          {d.note && <span className="italic"> · “{d.note}”</span>}
+        </p>
+      )}
+      {review.editable && !editing && (
+        <div className="flex flex-wrap items-center gap-2">
+          {f.value != null && f.status !== "approved" && f.status !== "edited" && (
+            <Button className="text-xs" disabled={busy} onClick={() => run(review.decide(f.key, { action: "accept", note: n }))}>
+              Accept {f.status === "conflict" ? "used value" : "value"}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            className="text-xs"
+            disabled={busy}
+            onClick={() => {
+              setInput(d?.action === "edit" ? (d.input ?? "") : (f.display ?? ""));
+              setEditing(true);
+            }}
+          >
+            Edit value
+          </Button>
+          {f.required && f.status === "missing" && (
+            <Button variant="secondary" className="text-xs" disabled={busy} onClick={() => run(review.decide(f.key, { action: "not_applicable", note: n }))}>
+              Not applicable
+            </Button>
+          )}
+          {d && (
+            <Button variant="ghost" className="text-xs" disabled={busy} onClick={() => run(review.undo(f.key))}>
+              Undo decision
+            </Button>
+          )}
+          <input
+            className="min-w-48 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+            placeholder="Optional note for the audit trail"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          {busy && <Spinner className="h-3.5 w-3.5" />}
+        </div>
+      )}
+      {review.editable && editing && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(review.decide(f.key, { action: "edit", input, note: n })).then(() => setEditing(false), () => {});
+          }}
+        >
+          <input
+            autoFocus
+            aria-label={`New value for ${f.label}`}
+            className="min-w-56 rounded border border-slate-300 px-2 py-1 text-sm"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={typeof f.value === "object" && f.value ? "e.g. 9-36 V" : "Value"}
+          />
+          <input
+            className="min-w-48 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+            placeholder="Why? (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <Button type="submit" className="text-xs" disabled={busy || !input.trim()}>
+            Save
+          </Button>
+          <Button type="button" variant="ghost" className="text-xs" onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
+          <span className="w-full text-[11px] text-slate-500">
+            Units are converted like source values (e.g. “12000 mV” is stored as 12 V). Your edit outranks every file.
+          </span>
+        </form>
+      )}
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
   const [open, setOpen] = useState(false);
   const src = f.observations[0]?.source;
+  const d = review.decisions[f.key];
+  const isOpen = OPEN.includes(f.status);
   return (
     <>
       <tr
-        className={`cursor-pointer align-top hover:bg-slate-50 ${f.status === "conflict" ? "bg-red-50/40" : ""}`}
+        className={`cursor-pointer align-top hover:bg-slate-50 ${f.status === "conflict" ? "bg-red-50/40" : f.status === "missing" ? "bg-amber-50/40" : ""}`}
         onClick={() => setOpen((o) => !o)}
       >
         <td className="py-2 pr-3">
-          <div className="font-medium text-slate-800">{f.label}</div>
+          <div className="font-medium text-slate-800">
+            {f.label}
+            {f.required && <span className="ml-1 text-[10px] font-normal uppercase text-slate-400">required</span>}
+          </div>
           <div className="font-mono text-[11px] text-slate-400">{f.key}</div>
         </td>
         <td className="py-2 pr-3">{f.display ?? <span className="text-slate-400">—</span>}</td>
@@ -74,8 +210,14 @@ function FieldRow({ f }: { f: ProfileField }) {
           {f.observations.length > 1 && (
             <span className="ml-1 text-xs text-slate-500">{f.observations.length} sources</span>
           )}
+          {d && <span className="ml-1 text-xs text-teal-700" title={`Decision by ${d.decided_by}`}>✓</span>}
         </td>
-        <td className="py-2">{src ? <SourceRef src={src} /> : <span className="text-xs text-slate-500">{f.note}</span>}</td>
+        <td className="py-2">
+          {src ? <SourceRef src={src} /> : <span className="text-xs text-slate-500">{f.note}</span>}
+          {review.editable && isOpen && !open && (
+            <span className="ml-2 text-xs font-medium text-teal-800">Review →</span>
+          )}
+        </td>
       </tr>
       {open && (
         <tr>
@@ -91,6 +233,7 @@ function FieldRow({ f }: { f: ProfileField }) {
                     <th className="py-1 text-left font-medium">File · location</th>
                     <th className="py-1 text-left font-medium">Source text</th>
                     <th className="py-1 text-left font-medium">Method</th>
+                    {review.editable && <th />}
                   </tr>
                 </thead>
                 <tbody>
@@ -105,15 +248,30 @@ function FieldRow({ f }: { f: ProfileField }) {
                       <td className="max-w-xs truncate py-1 pr-3 font-mono text-slate-600" title={o.source.raw_text}>
                         {o.source.raw_text}
                       </td>
-                      <td className="py-1 text-slate-500">
+                      <td className="py-1 pr-3 text-slate-500">
                         {o.source.method}
                         {o.source.confidence < 1 && ` · ${Math.round(o.source.confidence * 100)}%`}
                       </td>
+                      {review.editable && (
+                        <td className="py-1 text-right">
+                          {o.source.method !== "manual" && (i > 0 || f.status === "conflict") && (
+                            <Button
+                              variant="secondary"
+                              className="px-2 py-0.5 text-xs"
+                              disabled={review.busyKey === f.key}
+                              onClick={() => review.decide(f.key, { action: "choose", choice: obsRef(o) }).catch(() => {})}
+                            >
+                              Use this
+                            </Button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
+            <DecisionPanel f={f} review={review} />
           </td>
         </tr>
       )}
@@ -121,14 +279,23 @@ function FieldRow({ f }: { f: ProfileField }) {
   );
 }
 
-function SpecsTab({ profile }: { profile: HardwareProfile }) {
-  const [filter, setFilter] = useState<"all" | "attention">("all");
+function SpecsTab({
+  profile,
+  review,
+  filter,
+  setFilter,
+}: {
+  profile: HardwareProfile;
+  review: Review;
+  filter: "all" | "attention";
+  setFilter: (f: "all" | "attention") => void;
+}) {
   const [showSettings, setShowSettings] = useState(false);
   const groups = useMemo(() => {
     const g: Record<string, ProfileField[]> = {};
     for (const f of Object.values(profile.fields)) {
       if (f.category === "firmware_config" && !showSettings) continue;
-      if (filter === "attention" && f.status !== "conflict" && f.status !== "missing") continue;
+      if (filter === "attention" && !OPEN.includes(f.status)) continue;
       (g[f.category] ??= []).push(f);
     }
     const order = (c: string) => (CATEGORY_ORDER.includes(c) ? CATEGORY_ORDER.indexOf(c) : 99);
@@ -153,9 +320,15 @@ function SpecsTab({ profile }: { profile: HardwareProfile }) {
           <input type="checkbox" checked={showSettings} onChange={(e) => setShowSettings(e.target.checked)} />
           Show raw firmware settings
         </label>
-        <span className="text-xs text-slate-500">Click a row to see every source reading.</span>
+        <span className="text-xs text-slate-500">
+          Click a row to see every source reading{review.editable ? " and decide" : ""}.
+        </span>
       </div>
-      {groups.length === 0 && <p className="text-sm text-slate-500">Nothing to show.</p>}
+      {groups.length === 0 && (
+        <p className="text-sm text-slate-500">
+          {filter === "attention" ? "No open items: nothing blocks approval." : "Nothing to show."}
+        </p>
+      )}
       {groups.map(([cat, fields]) => (
         <section key={cat}>
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -171,7 +344,7 @@ function SpecsTab({ profile }: { profile: HardwareProfile }) {
               </colgroup>
               <tbody className="divide-y divide-slate-100 [&_td:first-child]:pl-3">
                 {fields.map((f) => (
-                  <FieldRow key={f.key} f={f} />
+                  <FieldRow key={f.key} f={f} review={review} />
                 ))}
               </tbody>
             </table>
@@ -211,10 +384,103 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | React.Rea
   );
 }
 
+function Gate1Banner({ v, projectId, onShowOpen }: { v: ProfileVersion; projectId: string; onShowOpen: () => void }) {
+  const queryClient = useQueryClient();
+  const [note, setNote] = useState("");
+  const approve = useMutation({
+    mutationFn: () => api.approve(projectId, v.version, note.trim()),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["profile-version", projectId, v.version], data);
+      queryClient.invalidateQueries({ queryKey: ["profile-versions", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["changelog", projectId] });
+    },
+  });
+  const links = (
+    <span className="flex gap-3 text-sm">
+      {v.version > 1 && (
+        <Link className="text-teal-800 hover:underline" to={`/projects/${projectId}/compare?from=${v.version - 1}&to=${v.version}`}>
+          Compare with v{v.version - 1}
+        </Link>
+      )}
+      <Link className="text-teal-800 hover:underline" to={`/projects/${projectId}/changelog`}>
+        Change Log
+      </Link>
+    </span>
+  );
+
+  if (v.status !== "draft") {
+    return (
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 ring-1 ${v.status === "approved" ? "bg-teal-50 ring-teal-200" : "bg-slate-100 ring-slate-200"}`}
+      >
+        <div className="text-sm">
+          <span className="font-semibold">{v.status === "approved" ? "Approved" : "Superseded"}</span>
+          {v.approved_by && (
+            <span className="text-slate-600">
+              {" "}
+              · approved by {v.approved_by}
+              {v.approved_at && ` ${timeAgo(v.approved_at)}`}
+            </span>
+          )}
+          {v.status === "superseded" && <span className="text-slate-600"> · a newer version is the approved one</span>}
+          {v.approval_note && <p className="mt-0.5 text-slate-600 italic">“{v.approval_note}”</p>}
+          <p className="text-xs text-slate-500">Frozen. Re-extract to start a new draft; unchanged decisions carry over.</p>
+        </div>
+        {links}
+      </div>
+    );
+  }
+
+  const n = v.open_items.length;
+  return (
+    <div className={`space-y-2 rounded-lg px-4 py-3 ring-1 ${n ? "bg-amber-50 ring-amber-200" : "bg-emerald-50 ring-emerald-200"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm">
+          <span className="font-semibold">Gate 1 review</span>
+          <span className="text-slate-700">
+            {" "}
+            ·{" "}
+            {n
+              ? `${n} item${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a decision (conflicts and missing required fields)`
+              : "nothing blocking: check the values, then approve"}
+          </span>
+          {n > 0 && (
+            <button className="ml-2 text-sm font-medium text-teal-800 hover:underline" onClick={onShowOpen}>
+              Show them
+            </button>
+          )}
+        </div>
+        {links}
+      </div>
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          approve.mutate();
+        }}
+      >
+        <input
+          className="min-w-64 flex-1 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+          placeholder="Approval note, e.g. “Rev B release” (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <Button type="submit" disabled={!v.can_approve || approve.isPending} title={v.approve_blocker ?? undefined}>
+          Approve v{v.version}
+        </Button>
+      </form>
+      {!v.can_approve && v.approve_blocker && <p className="text-xs text-slate-600">{v.approve_blocker}.</p>}
+      <ErrorText error={approve.error} />
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { projectId = "" } = useParams();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useSearchParams();
   const [tab, setTab] = useState<Tab>("specs");
+  const [filter, setFilter] = useState<"all" | "attention">("all");
   const project = useQuery({ queryKey: ["project", projectId], queryFn: () => api.getProject(projectId) });
   const versions = useQuery({ queryKey: ["profile-versions", projectId], queryFn: () => api.profileVersions(projectId) });
   const selected = Number(search.get("v")) || versions.data?.[0]?.version;
@@ -224,6 +490,32 @@ export default function ProfilePage() {
     enabled: selected != null,
   });
   const [dlError, setDlError] = useState<unknown>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const saved = (data: ProfileVersion) => {
+    queryClient.setQueryData(["profile-version", projectId, data.version], data);
+    queryClient.invalidateQueries({ queryKey: ["profile-versions", projectId] });
+  };
+  const withBusy = async (key: string, p: () => Promise<ProfileVersion>) => {
+    setBusyKey(key);
+    try {
+      saved(await p());
+    } finally {
+      setBusyKey(null);
+    }
+  };
+  const v = version.data;
+  const review: Review = useMemo(
+    () => ({
+      editable: v?.status === "draft",
+      decisions: Object.fromEntries((v?.decisions ?? []).map((d) => [d.field_key, d])),
+      decide: (key, body) => withBusy(key, () => api.decide(projectId, v!.version, key, body)),
+      undo: (key) => withBusy(key, () => api.undoDecision(projectId, v!.version, key)),
+      busyKey,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [v, busyKey, projectId],
+  );
 
   if (versions.isPending) return <Spinner />;
   if (versions.data?.length === 0)
@@ -236,7 +528,7 @@ export default function ProfilePage() {
       </div>
     );
 
-  const p = version.data?.profile;
+  const p = v?.profile;
   const s = p?.stats;
 
   return (
@@ -247,9 +539,9 @@ export default function ProfilePage() {
             ← {project.data?.name ?? "Project"}
           </Link>
           <h1 className="text-xl font-semibold">Hardware profile</h1>
-          {version.data && (
+          {v && (
             <p className="text-sm text-slate-500">
-              Version {version.data.version} · {version.data.status} · extracted {timeAgo(version.data.created_at)}
+              Version {v.version} · {v.status} · extracted {timeAgo(v.created_at)}
             </p>
           )}
         </div>
@@ -260,15 +552,22 @@ export default function ProfilePage() {
             value={selected ?? ""}
             onChange={(e) => setSearch({ v: e.target.value })}
           >
-            {versions.data?.map((v) => (
-              <option key={v.version} value={v.version}>
-                v{v.version} ({v.status})
+            {versions.data?.map((x) => (
+              <option key={x.version} value={x.version}>
+                v{x.version} ({x.status})
               </option>
             ))}
           </select>
+          <Link
+            to={`/projects/${projectId}/precedence`}
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100"
+          >
+            Source precedence
+          </Link>
           <Button
             variant="secondary"
             disabled={!selected}
+            title="The reviewed profile (decisions applied)"
             onClick={() => selected && downloadProfile(projectId, selected).catch(setDlError)}
           >
             Download JSON
@@ -278,19 +577,26 @@ export default function ProfilePage() {
       <ErrorText error={version.error ?? dlError} />
       {version.isPending && <Spinner />}
 
-      {p && s && (
+      {v && p && s && (
         <>
+          <Gate1Banner
+            v={v}
+            projectId={projectId}
+            onShowOpen={() => {
+              setTab("specs");
+              setFilter("attention");
+            }}
+          />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Fields" value={s.fields_total} />
-            <Stat label="Conflicts" value={s.fields_conflict} tone={s.fields_conflict ? "text-red-700" : ""} />
-            <Stat label="Missing" value={s.fields_missing} tone={s.fields_missing ? "text-amber-700" : ""} />
+            <Stat label="Open items" value={s.open_items} tone={s.open_items ? "text-red-700" : ""} />
+            <Stat label="Approved / edited" value={s.fields_approved + s.fields_edited} tone="text-teal-800" />
             <Stat label="Pins" value={s.pins} />
             <Stat label="BOM parts" value={s.bom_parts} />
             <Stat label="Interfaces" value={s.interfaces} />
             <Stat label="Files for AI" value={s.files_pending_ai} />
             <Stat label="Warnings" value={s.warnings} tone={s.warnings ? "text-amber-700" : ""} />
           </div>
-
           <nav className="flex gap-1 border-b border-slate-200 text-sm">
             {(
               [
@@ -311,7 +617,7 @@ export default function ProfilePage() {
             ))}
           </nav>
 
-          {tab === "specs" && <SpecsTab profile={p} />}
+          {tab === "specs" && <SpecsTab profile={p} review={review} filter={filter} setFilter={setFilter} />}
           {tab === "pins" && (
             <SimpleTable
               head={["Connector", "Pin", "Signal", "Direction", "Voltage", "Function / notes", "Source"]}

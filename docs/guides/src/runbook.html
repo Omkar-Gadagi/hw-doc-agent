@@ -10,9 +10,9 @@
 <section class="cover">
   <div class="kicker">hw-doc-agent · Run book</div>
   <h1>Hands-on Run Book</h1>
-  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an extracted Hardware Profile.</p>
+  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile and its Change Log.</p>
   <div class="meta">
-    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span>
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span>
     <p>Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
@@ -26,6 +26,9 @@
     <li>Daily start and stop</li>
     <li>Walkthrough: sample project to profile</li>
     <li>Reading the profile page</li>
+    <li>Gate 1: review and approve</li>
+    <li>Compare versions and the Change Log</li>
+    <li>Source precedence</li>
     <li>Tests, lint and build</li>
     <li>Evaluation harness</li>
     <li>Regenerating the samples</li>
@@ -110,7 +113,7 @@ curl http://localhost:8000/api/llm/status    # reachable:false is fine without a
   <li>On the Projects page click <b>New project</b>, e.g. "RS485 Gateway".</li>
   <li>Drag all files from <code>samples/rs485-gateway/</code> onto the upload zone. Check each detected <b>kind</b> in the files table; change it from the drop-down if it's wrong.</li>
   <li>In the <b>Hardware profile</b> card click <b>Extract profile</b>. A job appears in the Jobs panel with a progress bar.</li>
-  <li>When it's done the card shows fields, conflicts (1), missing, pins (11), BOM parts and interfaces (4).</li>
+  <li>When it's done the card shows the version (draft, 1 open item), fields, pins (11), BOM parts and interfaces (4), with links to review, compare, the Change Log and precedence.</li>
   <li>Click <b>Open profile →</b>.</li>
 </ol>
 <p><b>Same thing from the command line</b> (PowerShell; values come from your <code>.env</code>):</p>
@@ -131,7 +134,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 
 <h2 class="newpage">5. Reading the profile page</h2>
 <ul>
-  <li><b>Stat tiles</b> at the top: fields, conflicts, missing, pins, BOM parts, interfaces.</li>
+  <li><b>Stat tiles</b> at the top: fields, open items, approved/edited, pins, BOM parts, interfaces, files waiting for AI, warnings. Above them, the Gate 1 banner (section 6).</li>
   <li><b>Version select</b>: every extraction makes a new version; pick older ones with <code>?v=N</code>. <b>Download JSON</b> saves <code>&lt;name&gt;_Hardware_Profile_vN.json</code>.</li>
   <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
   <li><b>Pins</b>: connector, pin, signal, direction, description and source.</li>
@@ -141,18 +144,46 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 </ul>
 <div class="box"><h4>Expected result on the sample</h4>Operating temperature shows <b>conflict</b> with three sources: the spec sheet (−40 to 85 °C, used), the product PDF (agrees), and the README (−20 to 70 °C). MAX3485 values appear under <code>component.MAX3485.*</code>, and its pins are not in the Pins tab.</div>
 
-<h2>6. Tests, lint and build</h2>
+<h2 class="newpage">6. Gate 1: review and approve</h2>
+<p>A new extraction is a <b>draft</b>. Before documents are generated from it, an engineer reviews it and approves it (Gate 1).</p>
+<ol>
+  <li>Open the profile. The <b>Gate 1 review</b> banner shows how many items need a decision. Click <b>Show them</b> to filter to open items (conflicts and missing required fields).</li>
+  <li>Click a field to open it. You see every source reading with file, location, raw text and method. Then choose one of:
+    <ul>
+      <li><b>Accept used value</b>: keep the value precedence picked.</li>
+      <li><b>Use this</b> on another reading: take that source's value.</li>
+      <li><b>Edit value</b>: type a value. It's parsed like a source value: "12000 mV" is stored as 12 V, and "5 mA" for a voltage is rejected.</li>
+      <li><b>Not applicable</b>: for a required field that doesn't apply to this product.</li>
+    </ul>
+    Add an optional note; it is kept with your name and the time. <b>Undo decision</b> removes it.</li>
+  <li>When nothing blocks, the banner turns green. Add an approval note (e.g. "Rev B release") and click <b>Approve vN</b>.</li>
+  <li>The version is now <b>approved</b> and frozen; the previously approved one becomes <b>superseded</b>.</li>
+</ol>
+<div class="box"><h4>Try it on the sample</h4>The only open item is <b>Operating temperature</b>. Accept the spec-sheet value (or choose the README reading), approve v1, then click <b>Re-extract</b> on the project page: v2 arrives already "ready to approve" because the decision carried over (the readings didn't change).</div>
+<p><b>Rules:</b> only drafts can be changed; an older draft can't be approved once a newer version is approved; to change an approved profile, re-extract and review the new draft. <b>Download JSON</b> gives the reviewed profile; add <code>?extracted=true</code> to the download URL for the raw extraction.</p>
+
+<h2>7. Compare versions and the Change Log</h2>
+<ul>
+  <li><b>Compare</b> (link on the profile card, or <i>Compare with vN</i> in the banner): pick any two versions to see added, removed and changed specifications, firmware settings, pins, BOM references and interfaces. Numbers are compared in canonical units.</li>
+  <li><b>Change Log</b>: one entry per approved version, newest first, each listing the changes from the previous approved version, with approver and note. Tick <b>Include unreleased draft</b> to preview what the current draft would add. <b>Download .md</b> saves <code>&lt;project&gt;_Change_Log.md</code>.</li>
+</ul>
+<p>The Change Log is computed from the data only. The same approved versions always produce the same file.</p>
+
+<h2>8. Source precedence</h2>
+<p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click Re-extract afterwards.</p>
+
+<h2 class="newpage">9. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
-uv run pytest                  # or: .\py.ps1 -m pytest      → 87 passed
+uv run pytest                  # or: .\py.ps1 -m pytest      → 107 passed
 uv run ruff check .            # or: .\py.ps1 -m ruff check .
 uv run ruff format --check .   # use "ruff format ." to fix
 cd ..\frontend
 npm run build                  # type check + production build</code></pre>
-<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>.</p>
+<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end).</p>
 <p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
 
-<h2>7. Evaluation harness</h2>
+<h2>10. Evaluation harness</h2>
 <pre><code>cd backend
 uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json `
     --out ../eval/results/rs485-gateway.json
@@ -160,12 +191,12 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <p>It prints P/R/F1 for fields, pins, BOM and interfaces, numeric fidelity, conflict detection and DNP accuracy, and writes the full JSON report. Current baseline: all 1.00, numeric fidelity 16/16, conflicts 1/1.</p>
 <p><b>Adding a golden set:</b> put the files in <code>samples/&lt;name&gt;/</code>, write <code>eval/golden/&lt;name&gt;.json</code> in the same shape as the existing one (fields with min/typ/max/unit or text, pins, bom, dnp, interfaces, conflicts), and run the scorer.</p>
 
-<h2>8. Regenerating the samples</h2>
+<h2>11. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
 <p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
-<h2 class="newpage">9. Connecting the LLM (Kaggle or Ollama)</h2>
+<h2 class="newpage">12. Connecting the LLM (Kaggle or Ollama)</h2>
 <p>Only the <code>llm_ping</code> job uses the LLM so far; generation arrives in Phase 4. Everything else works without it.</p>
 <h3>Kaggle (main option, larger model)</h3>
 <ol>
@@ -181,7 +212,7 @@ uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samp
 LLM_BASE_URL=http://localhost:11434/v1
 LLM_MODEL=qwen3:8b</code></pre>
 
-<h2>10. Database and migrations</h2>
+<h2>13. Database and migrations</h2>
 <pre><code>cd backend
 uv run alembic upgrade head                         # apply all migrations
 uv run alembic current                              # show current revision
@@ -189,14 +220,15 @@ uv run alembic revision --autogenerate -m "add x"   # after changing models; rev
 uv run alembic downgrade -1                         # undo the last one</code></pre>
 <p><b>Open a SQL shell:</b> <code>docker compose exec db psql -U hwdoc hwdoc</code></p>
 <pre><code>SELECT type, status, attempts, message FROM jobs ORDER BY created_at DESC LIMIT 10;
-SELECT project_id, version, status, stats FROM profile_versions ORDER BY created_at DESC;</code></pre>
+SELECT project_id, version, status, approved_by, approved_at FROM profile_versions ORDER BY created_at DESC;
+SELECT field_key, action, input, decided_by, carried_from FROM field_decisions ORDER BY decided_at DESC LIMIT 20;</code></pre>
 <p><b>Reset everything (deletes all data):</b></p>
 <pre><code>docker compose down -v                 # drops the Postgres volume
 Remove-Item -Recurse -Force data\storage
 docker compose up -d db
 cd backend; uv run alembic upgrade head</code></pre>
 
-<h2 class="newpage">11. API reference</h2>
+<h2 class="newpage">14. API reference</h2>
 <p>All routes are under <code>/api</code> and need <code>Authorization: Bearer &lt;token&gt;</code> except login and health. Interactive docs: <b>http://localhost:8000/docs</b>.</p>
 <table>
   <tr><th style="width:9%">Method</th><th style="width:44%">Path</th><th>Purpose</th></tr>
@@ -217,19 +249,26 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>GET</td><td>/projects/{id}/profile/versions</td><td>List profile versions (newest first) with stats</td></tr>
   <tr><td>GET</td><td>/projects/{id}/profile</td><td>Latest profile version</td></tr>
   <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}</td><td>A specific version</td></tr>
-  <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}/download</td><td>JSON file download</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}/download</td><td>JSON download of the reviewed profile (<code>?extracted=true</code> for the raw extraction)</td></tr>
+  <tr><td>PUT</td><td>/projects/{id}/profile/versions/{n}/decisions/{field_key}</td><td>Gate 1 decision: <code>{"action": "accept|choose|edit|not_applicable", "choice"?, "input"?, "note"?}</code></td></tr>
+  <tr><td>DELETE</td><td>/projects/{id}/profile/versions/{n}/decisions/{field_key}</td><td>Undo a decision</td></tr>
+  <tr><td>POST</td><td>/projects/{id}/profile/versions/{n}/approve</td><td>Approve (<code>{"note"}</code>); 409 with the open items if blocked</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/profile/diff?from=a&amp;to=b</td><td>Diff of two versions</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/changelog?unreleased=bool</td><td>Change Log entries and Markdown</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/changelog/download</td><td>Change Log as a .md file</td></tr>
+  <tr><td>GET / PUT</td><td>/projects/{id}/precedence</td><td>Read / change source precedence (<code>{"overrides": {"power": [...] or null}}</code>)</td></tr>
 </table>
 
-<h2>12. Job types</h2>
+<h2>15. Job types</h2>
 <table>
   <tr><th style="width:20%">Type</th><th style="width:10%">LLM</th><th>What it does</th></tr>
-  <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project and saves a new HardwareProfile version. Result: <code>{"version": n, "stats": {...}}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
+  <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project (using the project's source precedence) and saves a new draft HardwareProfile version, carrying over unchanged Gate 1 decisions. Result: <code>{"version": n, "stats": {...}, "decisions_carried": k}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
   <tr><td>file_inventory</td><td>no</td><td>Checks every stored file against its SHA-256 and counts files by kind</td></tr>
   <tr><td>llm_ping</td><td>yes</td><td>Sends a test prompt to the LLM; checks the Kaggle tunnel end to end</td></tr>
 </table>
 <p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>. Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
 
-<h2 class="newpage">13. Configuration (.env)</h2>
+<h2 class="newpage">16. Configuration (.env)</h2>
 <table>
   <tr><th style="width:32%">Variable</th><th>Meaning</th></tr>
   <tr><td>ENVIRONMENT</td><td>development / production</td></tr>
@@ -246,7 +285,7 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
 </table>
 
-<h2>14. Troubleshooting</h2>
+<h2>17. Troubleshooting</h2>
 <table>
   <tr><th style="width:34%">Symptom</th><th>Fix</th></tr>
   <tr><td><code>os error 4551</code> / "Application Control policy has blocked this file"</td><td>Use <code>backend\py.ps1</code> (section 2.3, option B). Delete any half-made <code>backend\.venv</code>.</td></tr>
@@ -259,45 +298,52 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>401 in the UI</td><td>The token expired; sign in again.</td></tr>
   <tr><td>Alembic "Can't locate revision"</td><td>The DB is ahead of your code (e.g. after switching branches). Check out the newer code or reset the DB.</td></tr>
   <tr><td>Port 8000 or 5173 in use</td><td><code>Get-NetTCPConnection -LocalPort 8000</code> to find the process; stop it or change the port.</td></tr>
+  <tr><td><b>Approve</b> is greyed out</td><td>Hover it, or read the line under the banner: open items remain, the version isn't a draft, or a newer version is already approved.</td></tr>
+  <tr><td>"Version N is approved; re-extract to start a new draft"</td><td>Approved versions are frozen. Click Re-extract on the project page and review the new draft.</td></tr>
+  <tr><td>An edit is rejected ("is not a voltage")</td><td>Include a number and a unit of the right kind, e.g. <code>9-36 V</code>, <code>500 mA</code>, <code>-40 to 85 °C</code>.</td></tr>
+  <tr><td>A precedence change has no effect</td><td>It applies to the next extraction. Re-extract.</td></tr>
   <tr><td>pytest can't import <code>app</code></td><td>Run pytest from <code>backend/</code>; <code>pythonpath = ["."]</code> is set in <code>pyproject.toml</code>.</td></tr>
 </table>
 
-<h2 class="newpage">15. Project layout</h2>
+<h2 class="newpage">18. Project layout</h2>
 <pre><code>hw-doc-agent/
 ├─ backend/
 │  ├─ app/
-│  │  ├─ api/          routes: auth, projects, files, jobs, profile, system
+│  │  ├─ api/          routes: auth, projects, files, jobs, profile (Gate 1, diff,
+│  │  │                change log), precedence, system
 │  │  ├─ core/         config, db, security (JWT), storage
 │  │  ├─ models/       project, file, job, profile (SQLAlchemy)
 │  │  ├─ schemas/      API Pydantic models
-│  │  ├─ services/     file kind detection
+│  │  ├─ services/     file kind detection, profile loading (decisions applied)
 │  │  ├─ jobs/         registry, context, queue, handlers
 │  │  ├─ llm/          health check, OpenAI-compatible client
 │  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
-│  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder
+│  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder,
+│  │  │                review (Gate 1), diff, changelog
 │  │  ├─ eval/         score.py (golden-set scorer + CLI)
 │  │  ├─ main.py       FastAPI app      worker.py   worker loop
-│  ├─ alembic/         0001_initial, 0002_profile_versions
-│  ├─ tests/           87 tests
+│  ├─ alembic/         0001_initial, 0002_profile_versions, 0003_gate1_review
+│  ├─ tests/           107 tests
 │  ├─ py.ps1           Windows helper (no venv)
 │  └─ pyproject.toml, uv.lock
-├─ frontend/src/       pages (Login, Projects, Project, Profile), components, lib (api, types, format)
+├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
+│                      Precedence), components, lib (api, types, format)
 ├─ samples/            make_samples.py, rs485-gateway/
 ├─ eval/               golden/, results/
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
 
-<h2>16. Regenerating these PDFs</h2>
+<h2>19. Regenerating these PDFs</h2>
 <p>The sources are HTML in <code>docs/guides/src/</code> with a shared stylesheet. Edit them, then run:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File docs\guides\build.ps1</code></pre>
 <p>It prints each page with headless Microsoft Edge into <code>docs/guides/*.pdf</code>.</p>
 
-<h2>17. What's next (Phase 3)</h2>
+<h2>20. What's next (Phase 4)</h2>
 <ul>
-  <li>Gate 1 review UI: resolve conflicts by picking a source or typing a value, edit fields, approve the profile.</li>
-  <li>Precedence settings per project.</li>
-  <li>Diff between two profile versions.</li>
-  <li>Deterministic Change Log generated from the diff (the first of the four V1 documents).</li>
+  <li>Slot-based generation of the Datasheet / Tech Spec, Pin &amp; Wiring Guide and Quick Start from an approved profile, with the Kaggle LLM writing prose only.</li>
+  <li>A validator that rejects any number in LLM output that isn't in the approved profile.</li>
+  <li>pgvector retrieval over the source files for context.</li>
+  <li>Generation jobs that wait in "waiting for LLM" while Kaggle is offline.</li>
 </ul>
 
 </body>

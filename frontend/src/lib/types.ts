@@ -192,6 +192,9 @@ export interface ProfileStats {
   fields_extracted: number;
   fields_conflict: number;
   fields_missing: number;
+  fields_approved: number;
+  fields_edited: number;
+  open_items: number;
   bom_lines: number;
   bom_parts: number;
   pins: number;
@@ -213,14 +216,128 @@ export interface HardwareProfile {
   stats: ProfileStats;
 }
 
+export type ProfileVersionStatus = "draft" | "approved" | "superseded";
+
 export interface ProfileVersionSummary {
   id: string;
   version: number;
-  status: "draft" | "approved" | "superseded";
+  status: ProfileVersionStatus;
   stats: ProfileStats;
   created_at: string;
+  approved_at: string | null;
+  approved_by: string | null;
+  approval_note: string | null;
+}
+
+export type DecisionAction = "accept" | "choose" | "edit" | "not_applicable";
+
+export interface ObservationRef {
+  file_id: string | null;
+  locator: string;
+  display: string;
+}
+
+export interface Decision {
+  field_key: string;
+  action: DecisionAction;
+  choice: ObservationRef | null;
+  input: string | null;
+  note: string | null;
+  decided_by: string;
+  decided_at: string | null;
+  carried_from: number | null;
+}
+
+export interface DecisionIn {
+  action: DecisionAction;
+  choice?: ObservationRef;
+  input?: string;
+  note?: string;
 }
 
 export interface ProfileVersion extends ProfileVersionSummary {
   profile: HardwareProfile;
+  decisions: Decision[];
+  open_items: string[];
+  can_approve: boolean;
+  approve_blocker: string | null;
+}
+
+export type ChangeKind = "added" | "removed" | "changed";
+
+export interface FieldChange {
+  key: string;
+  label: string;
+  category: string;
+  kind: ChangeKind;
+  before: string | null;
+  after: string | null;
+}
+
+export interface PinChange {
+  connector: string;
+  pin: string;
+  kind: ChangeKind;
+  before: string | null;
+  after: string | null;
+}
+
+export interface BomChange {
+  refs: string[];
+  kind: ChangeKind;
+  before: string | null;
+  after: string | null;
+}
+
+export interface InterfaceChange {
+  type: string;
+  connector: string | null;
+  kind: ChangeKind;
+  before: string | null;
+  after: string | null;
+}
+
+export interface ProfileDiff {
+  fields: FieldChange[];
+  pins: PinChange[];
+  bom: BomChange[];
+  interfaces: InterfaceChange[];
+}
+
+export interface DiffOut {
+  from_version: number;
+  to_version: number;
+  diff: ProfileDiff;
+  changes: number;
+}
+
+export interface ChangeLogEntry {
+  version: number;
+  approved_at: string | null;
+  approved_by: string | null;
+  note: string | null;
+  unreleased: boolean;
+  initial: boolean;
+  previous_version: number | null;
+  summary: string;
+  diff: ProfileDiff;
+}
+
+export interface ChangeLog {
+  product: string;
+  entries: ChangeLogEntry[];
+  markdown: string;
+}
+
+export interface CategoryOrder {
+  category: string;
+  label: string;
+  order: string[];
+  default: string[];
+  customized: boolean;
+}
+
+export interface Precedence {
+  kinds: { kind: string; label: string }[];
+  categories: CategoryOrder[];
 }
