@@ -12,8 +12,8 @@
   <h1>Complete Project &amp; Interview Guide</h1>
   <p class="sub">An AI-assisted hardware documentation generator. It reads engineering files, builds a verified hardware profile with a source for every value, and (in later phases) has an LLM write the prose while every number comes from the approved profile.</p>
   <div class="meta">
-    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge" style="background:#fef3c7;color:#92400e">Phase 4 next</span>
-    <p>Covers everything built up to the end of Phase 3 (Gate 1 review, version diff and the Change Log).<br>
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span><span class="badge" style="background:#fef3c7;color:#92400e">Phase 6 next</span>
+    <p>Covers everything built up to the end of Phase 5 (document generation and vision suggestions from images and scanned PDFs).<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
 </section>
@@ -32,6 +32,7 @@
     <li>Units, catalog, precedence, conflicts</li>
     <li>Phase 3 deep dive: Gate 1, diff, Change Log</li>
     <li>Phase 4 deep dive: document generation</li>
+    <li>Phase 5 deep dive: images and scanned PDFs</li>
     <li>Evaluation</li>
     <li>Testing and CI</li>
     <li>Hard problems solved</li>
@@ -55,7 +56,7 @@
 <table>
   <tr><th style="width:22%">Area</th><th>Built</th><th style="width:12%">Status</th></tr>
   <tr><td>Backend API</td><td>FastAPI with single-user JWT login, projects, file upload (type detection, SHA-256 dedupe, size limits), jobs, and profile versions</td><td class="ok">Done</td></tr>
-  <tr><td>Database</td><td>Postgres 16 + pgvector, SQLAlchemy 2, Alembic migrations 0001 (core), 0002 (profile versions), 0003 (Gate 1) and 0004 (documents, source chunks)</td><td class="ok">Done</td></tr>
+  <tr><td>Database</td><td>Postgres 16 + pgvector, SQLAlchemy 2, Alembic migrations 0001 (core), 0002 (profile versions), 0003 (Gate 1), 0004 (documents, source chunks) and 0005 (image analyses, per-backend job gate)</td><td class="ok">Done</td></tr>
   <tr><td>Job system</td><td>Postgres queue with <code>FOR UPDATE SKIP LOCKED</code>; worker with retry and backoff, heartbeats, stale-job recovery, cancellation, and LLM-gated jobs that wait while the GPU is offline</td><td class="ok">Done</td></tr>
   <tr><td>LLM client</td><td>OpenAI-compatible client with a cached health check (Kaggle vLLM through a tunnel, or local Ollama), chat completions with "thinking" turned off, and an optional embeddings endpoint</td><td class="ok">Done</td></tr>
   <tr><td>Extraction</td><td>CSV/TSV/XLSX, PDF text and tables (PyMuPDF), JSON/YAML/TOML/INI/C header configs, Markdown/text, unit normalization, conflict detection, interface derivation</td><td class="ok">Done</td></tr>
@@ -68,9 +69,10 @@
   <tr><td>CI</td><td>GitHub Actions: ruff, ruff format, pytest against real Postgres, frontend type check and build</td><td class="ok">Done</td></tr>
   <tr><td>Document generation</td><td>Datasheet, Pin &amp; Wiring Guide and Quick Start from an approved profile: tables rendered by code, prose written by the LLM under a placeholder ("slot") contract, checked by a validator with one retry, auto-linking of typed values, sections that still fail are left out; versioned documents with per-section checks, Markdown download</td><td class="ok">Done</td></tr>
   <tr><td>Retrieval</td><td>Source files chunked into <code>source_chunks</code>; hybrid search: Postgres full-text (tsvector + GIN) and, when an embedding endpoint is set, pgvector cosine distance, merged with reciprocal rank fusion</td><td class="ok">Done</td></tr>
-  <tr><td>Images, Gate 2, export</td><td>Vision suggestions; Gate 2 document review; section regenerate; DOCX/PDF export</td><td class="pending">Phases 5–6</td></tr>
+  <tr><td>Vision</td><td><code>analyze_images</code> job: product/PCB photos and scanned PDFs read by Qwen2.5-VL; readings cached per file; LED, button, switch, model and revision suggestions (<code>ai_suggested</code>, accepted, edited or rejected at Gate 1); connector labels checked against the pin map and chip markings against the BOM; Images tab with boxes; vision jobs gated on the vision backend</td><td class="ok">Done</td></tr>
+  <tr><td>Gate 2, export</td><td>Gate 2 document review; section regenerate; DOCX/PDF export; images in documents</td><td class="pending">Phase 6</td></tr>
 </table>
-<p class="small">Size at the end of Phase 4: about 7000 lines of backend Python, 1700 lines of tests (132 tests), and 2900 lines of TypeScript/React.</p>
+<p class="small">Size at the end of Phase 5: about 7800 lines of backend Python, 2100 lines of tests (155 tests), and 3300 lines of TypeScript/React.</p>
 
 <h2 class="newpage">3. Architecture</h2>
 <div class="diagram">┌──────────────────────────── Browser (React + TanStack Query) ────────────────────────────┐
@@ -92,7 +94,7 @@
                                 ┌─────────────────────────────▼──┐      ┌─────────▼───────────────┐
                                 │ Extraction pipeline (Phase 2)  │      │ Kaggle vLLM via tunnel  │
                                 │ extractors → RawField(prov)    │      │  (or local Ollama)      │
-                                │ → units → catalog → precedence │      │  GET /models health     │
+                                │ → units → catalog → precedence │      │  text LLM + vision VLM  │
                                 │ → conflicts → HardwareProfile  │      └─────────────────────────┘
                                 └────────────────────────────────┘</div>
 
@@ -112,6 +114,14 @@
   <li>The handler loads the latest approved profile, re-indexes the project's text files into <code>source_chunks</code> (only files whose SHA-256 changed), and walks the template's sections.</li>
   <li>Table sections are rendered by code. Each prose section gets a prompt with its FACTS (placeholder = value), the pin list if needed, and three retrieved source snippets. The reply is cleaned, typed values that equal an approved value are auto-linked, and the validator runs; on errors the model gets one retry with the problems listed.</li>
   <li>Placeholders are replaced with approved display values, the Markdown is assembled, and a new <code>documents</code> row (next version for that kind) is saved with every section's draft, issues, sources and token counts.</li>
+</ol>
+
+<h3>Request flow: "Analyze images"</h3>
+<ol>
+  <li>The profile card posts an <code>analyze_images</code> job (flagged for the <i>vision</i> backend). It waits while the vision model is offline, even if the text model is up.</li>
+  <li>The handler picks images and PDFs with no text layer, skips files whose cached analysis matches (sha256, model, prompt version), and sends each image (scaled to ≤1280 px) or each scanned page to the VLM.</li>
+  <li>Replies are parsed leniently into a <code>VisionReading</code> (or a page transcript) and stored in <code>image_analyses</code>, one row per file. A reply that isn't usable JSON is stored as <i>failed</i>, not raised.</li>
+  <li>It queues <code>extract_profile</code>. The builder reuses the cached readings (no GPU call), adds suggestions and checks, and saves a new draft version for Gate 1.</li>
 </ol>
 
 <h3>Request flow: Gate 1 and the Change Log</h3>
@@ -155,7 +165,9 @@
 <p>A transceiver datasheet (e.g. MAX3485) has its own supply voltage and pin table. If its values were merged as product values, the product would get the wrong voltage and 8 extra pins. Each datasheet gets a role: if its file name matches a part number in the BOM (MAX3485.pdf ~ MAX3485ESA+), it is a component datasheet. Component values go to <code>component.&lt;MPN&gt;.*</code>, and component pin tables are excluded from the product pin list.</p>
 <h3>5.9 Slot-based generation</h3>
 <p>The LLM never types a value. It writes prose with placeholders like <code>{{power.input_voltage}}</code>, chosen from a FACTS list built from the approved profile, and code swaps them for the approved display text. Tables (ratings, pins, ordering, settings) are rendered entirely by code. A validator rejects unknown keys and typed quantities, and a section that still fails after one retry is left out of the document, so an unchecked number never ships.</p>
-<h3>5.10 Waiting for the GPU instead of failing</h3>
+<h3>5.10 The vision model suggests, it never decides</h3>
+<p>A 7B VLM reads board text well but makes mistakes: it called an SWD header a switch, and its boxes are rough. So it gets a narrow role. It may suggest only identity and user-facing items (model, revision, LEDs, buttons, switches); those fields are <code>ai_suggested</code>, rank below every parsed source, and block approval until a person accepts, edits or rejects them. Everything else it sees is used as a <i>check</i> against parsed data (connectors vs pin map, chip markings vs BOM), and a mismatch is a warning, not a value change. It never sets a voltage, current or pin.</p>
+<h3>5.11 Waiting for the GPU instead of failing</h3>
 <p>The Kaggle GPU is started by hand and lives about 12 hours. Jobs that need the LLM go to <code>waiting_for_llm</code> while it's unreachable and start automatically when the health check passes, so the user never has to resubmit.</p>
 
 <h2 class="newpage">6. Phase 1 deep dive: skeleton and job queue</h2>
@@ -223,7 +235,7 @@
 <p><code>derive_interfaces(pins)</code> groups pins by connector and matches signal names against patterns: RS485 (A/B, D+/D−), CAN (CANH/CANL), USB (D+/D−/VBUS), Ethernet (TX±/RX±), UART (TX/RX), I²C (SDA/SCL), SPI (MOSI/MISO/SCK/CS), GPIO, with power as a fallback. The result is a list like "J2: RS485 (A, B, GND)".</p>
 
 <h2 class="newpage">8. The HardwareProfile schema</h2>
-<pre><code>HardwareProfile (schema_version "1.0")
+<pre><code>HardwareProfile (schema_version "1.1")
 ├─ project_id, generated_at
 ├─ fields: dict[key → ProfileField]
 │    ProfileField: key, label, category, value (str | Measure), status, chosen (Observation),
@@ -236,9 +248,11 @@
 ├─ bom:        [BomLine(refs[], value, mpn, manufacturer, footprint, qty, dnp, provenance)]
 ├─ interfaces: [Interface(type, connector, pins[], provenance)]
 ├─ sources:    [SourceFile(file_id, name, kind, role, status: parsed|pending_ai|skipped|failed, counts)]
-├─ warnings:   [ExtractionWarning(code, message, file, locator)]
+├─ warnings:   [ExtractionWarning(code, message, file, locator)]   code image_check for vision checks
+├─ images:     [ImageFindings(file, model, width, height, summary,
+│                 items[ImageItem(kind, label, text, bbox 0-1, check: match|mismatch|only_image|info, note)])]
 └─ stats:      fields_total, fields_conflict, fields_missing, pins, bom_parts, interfaces, …</code></pre>
-<p>The statuses <code>ai_suggested</code>, <code>approved</code> and <code>edited</code> are in the schema now so that Phase 3 (review) and Phase 5 (vision) need no schema migration.</p>
+<p>The statuses <code>ai_suggested</code>, <code>approved</code> and <code>edited</code> were in the schema from Phase 2, so review and vision needed no new statuses. Phase 5 bumped the schema to 1.1: method <code>vision</code>, source status <code>ai_read</code>, the <code>images</code> list and stats <code>files_ai_read</code>, <code>fields_ai_suggested</code>, <code>image_mismatches</code>.</p>
 
 <h2>9. Units, catalog, precedence, conflicts</h2>
 <h3>Units (pint)</h3>
@@ -334,7 +348,33 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
 <h3>Documents table</h3>
 <p><code>documents</code>: project, kind, version (unique per project and kind), status, the approved profile version it came from, Markdown, a JSONB list of sections (id, title, kind, status, markdown, draft, used keys, issues, attempts, sources, token counts), model, prompt version, error and warning counts, seconds and job id. Documents are never overwritten: each run is a new version, and the UI flags when the approved profile has changed since.</p>
 
-<h2 class="newpage">12. Evaluation</h2>
+<h2 class="newpage">12. Phase 5 deep dive: images and scanned PDFs</h2>
+<p>Code lives in <code>app/vision/</code> (schema, prompts, reader, findings). The job is <code>analyze_images</code>; the cache table is <code>image_analyses</code>; the API adds <code>GET /projects/{id}/image-analyses</code>.</p>
+<h3>Reading an image</h3>
+<ul>
+  <li><b>Preparation:</b> PyMuPDF only (no Pillow). The image is converted to PNG and scaled so the longest side is ≤1280 px; the prompt tells the model the exact pixel size so it can give boxes in pixels.</li>
+  <li><b>Prompt:</b> asks for one JSON object: <code>connectors, components (ref + marking), leds (label + colour), buttons, switches, markings, summary</code>, each with an optional box. Version 2 adds "pin headers are connectors, not switches".</li>
+  <li><b>Lenient parsing:</b> code fences and chatter around the JSON are stripped; a wrong-typed list or a bad box drops just that part. A reply with no JSON object is a <code>VisionParseError</code>, stored as a failed analysis.</li>
+  <li><b>Boxes:</b> models answer in pixels, 0–1 or 0–1000. <code>box_fraction</code> detects which and converts to 0–1 fractions, swaps reversed corners and drops empty boxes.</li>
+</ul>
+<h3>From readings to the profile (<code>apply_vision</code>, pure)</h3>
+<table>
+  <tr><th style="width:24%">Reading</th><th>Becomes</th></tr>
+  <tr><td>LEDs, buttons, switches</td><td>Fields <code>ui.leds</code>, <code>ui.buttons</code>, <code>ui.switches</code> ("PWR (green), RUN (blue), ERR (red)"), method <code>vision</code>, confidence 0.5. With only AI readings the field is <code>ai_suggested</code></td></tr>
+  <tr><td>Printed "REV B"</td><td>A reading for <code>product.revision</code>. If it agrees with the spec sheet it is extra evidence (sorted after parsed readings); if not, the field is a <code>conflict</code> and the parsed value still wins</td></tr>
+  <tr><td>Model-like token</td><td>A reading for <code>product.model</code> only if it matches the parsed model, or none was parsed and it isn't a part number or reference designator</td></tr>
+  <tr><td>Connector labels</td><td>Checked against pin-map connectors: <i>match</i> or <i>only on image</i> (warning). Pin-map connectors missing from every PCB image are also warned about</td></tr>
+  <tr><td>Chip markings</td><td>Checked against the BOM line for that reference: a marking is usually a prefix of the MPN (MAX3485 vs MAX3485ESA+). A different part is a <i>mismatch</i> warning</td></tr>
+</table>
+<p>On the sample board the real model found the two planted problems: U3 is marked TJA1051T while the BOM says TCAN1042HGVDRQ1, and a "J5 SWD" header is on the board but not in the pin map.</p>
+<h3>Scanned PDFs</h3>
+<p>A PDF with no text layer is rendered page by page (up to 6 pages) and the VLM transcribes each page to Markdown. The transcript goes through the normal Markdown/"Label: value" extractor, but every field is tagged <code>method=vision</code> with locator <code>page=N;…</code> and confidence ≤0.5, so it is a suggestion like any image reading. Pin tables and BOM lines are not taken from transcripts: a misread pin is too costly.</p>
+<h3>Caching and the per-backend gate</h3>
+<p>The GPU is slow (77 s per image on a 6 GB laptop GPU) and intermittent, so readings are cached: one <code>image_analyses</code> row per file with sha256, model and prompt version. Extraction only reads the cache, so re-extracting is instant and never waits for the GPU; a changed file, model or prompt makes the row stale and it is read again. Jobs now carry <code>llm_backend</code> (<code>text</code>, <code>vision</code> or none): the worker checks both endpoints and a vision job waits only for the vision model.</p>
+<h3>Gate 1 additions</h3>
+<p>A new <b>reject</b> action, allowed only when every reading of the field is from AI: the field shows "Rejected (AI suggestion)" during review and is dropped at approval. The UI shows an AI reading panel (with a crop of the image where the box is known), an <i>image</i> chip on rows backed by an image, an "Images" tab with the boxes drawn over the picture, and a non-blocking banner line for image checks.</p>
+
+<h2 class="newpage">13. Evaluation</h2>
 <p>A golden set (<code>eval/golden/rs485-gateway.json</code>) lists the expected fields, pins, BOM lines, DNP parts, interfaces and conflicts for the sample project. <code>app/eval/score.py</code> compares a built profile with it and reports:</p>
 <ul>
   <li>Precision, recall and F1 per section (fields, pins, BOM, interfaces)</li>
@@ -356,11 +396,12 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   The sample files were generated by <code>samples/make_samples.py</code>, and I wrote the parsers against them, so 100% is a <b>regression baseline</b>, not a measure of real-world accuracy. The value is that the test suite fails if any change breaks it. The next step is a second, real-world golden set (public datasheets and BOMs from open-hardware projects), where I expect lower scores and want to track them over time.
 </div>
 
-<h2>13. Testing and CI</h2>
+<h2>14. Testing and CI</h2>
 <ul>
-  <li><b>132 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
+  <li><b>155 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
   <li>Gate 1 logic is tested as pure functions (accept, choose, edit with unit checks, not applicable, finalize, carry-forward, precedence overrides, diff, Change Log determinism) and end to end through the API (decide → approve → re-extract → diff → Change Log, frozen versions, approval order).</li>
   <li>Generation is tested without a GPU: facts and parts, every validator rule, auto-linking and dimension checks, deterministic tables, and the generator with a scripted fake writer (retry then success, left-out section, retrieved context in the prompt, pin list for wiring). Retrieval is tested against Postgres (full-text ranking, skip unchanged, re-chunk changed, drop removed, vector path with a stub embedder). The API test runs the whole job with a stubbed LLM: 409 without approval, waiting while the LLM is offline, versioning and download.</li>
+  <li>Vision is tested without a model: reply parsing (fences, chatter, bad parts), box conversion for each coordinate style, part matching, board readings to suggestions and checks, revision conflict, missing connector, stale analysis ignored, no electrical values from images, scanned-PDF transcript, image scaling, and the reject flow. The API test runs <code>analyze_images</code> with a monkeypatched VLM call (cache row, queued extraction, skip on rerun, force) and checks that a vision job waits when only the text model is up.</li>
   <li>Unit tests: units and catalog (ranges, °F, prefixes, the RS485 case), extractors (each file type, header detection, DNP, J1.3 splitting), builder (precedence, conflicts, component namespacing).</li>
   <li>A golden regression test: the builder test runs the eval and fails below the baseline.</li>
   <li>API tests: auth, upload dedupe, jobs, profile versions and download.</li>
@@ -368,7 +409,7 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <li>GitHub Actions: backend (Postgres service, <code>uv sync --frozen</code>, ruff check, ruff format --check, pytest) and frontend (<code>npm ci</code>, <code>npm run build</code> with type check).</li>
 </ul>
 
-<h2 class="newpage">14. Hard problems solved</h2>
+<h2 class="newpage">15. Hard problems solved</h2>
 <table>
   <tr><th style="width:26%">Problem</th><th>Cause and fix</th></tr>
   <tr><td>"RS485" parsed as 485 V</td><td>The number regex matched digits inside words. Added a lookbehind so a number can't start right after a letter, digit, underscore or dot.</td></tr>
@@ -386,10 +427,15 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>Correct numbers rejected</td><td>The model typed "1000 kbps", which is the approved CAN maximum, and the whole section was dropped. Added auto-linking: typed values that equal an approved value or part become placeholders; anything else is still an error.</td></tr>
   <tr><td>"1 Mbps kbps"</td><td>The model wrote a unit after a placeholder. The validator now strips a unit that directly follows a measure placeholder.</td></tr>
   <tr><td>False number warnings</td><td>Step numbers, "pin 2", part names like STM32F407 and code were flagged. The number check strips placeholders, inline code, list numbering and pin references first, and the regex ignores digits inside words.</td></tr>
+  <tr><td>VLM called an SWD header a switch</td><td>Real qwen2.5vl:7b listed "J5 SWD" under switches, which would have become a wrong suggestion. Added a reject action for AI-only fields and a prompt rule (headers are connectors); bumped the prompt version so cached readings are redone.</td></tr>
+  <tr><td>Boxes in three coordinate systems</td><td>Different VLMs answer in pixels, 0–1 or 0–1000. <code>box_fraction</code> detects the scale from the image size and normalizes, so the UI can draw boxes with percentages.</td></tr>
+  <tr><td>Text model up, vision model down</td><td>One global LLM gate would run vision jobs against a dead endpoint (or block text jobs). Jobs got an <code>llm_backend</code> column and the gate became per backend.</td></tr>
+  <tr><td>A test failed only on my machine</td><td>My <code>.env</code> (LLM_MODEL=qwen3:8b) leaked into the settings used by tests. The test fixtures now pin the LLM, VLM and embedding settings.</td></tr>
+  <tr><td>Migration hung</td><td>Docker Desktop wasn't running after a restart, so Alembic waited on the connection. Started Docker and the DB, then re-ran. Also fixed a model/migration drift (<code>created_at</code> needed <code>timezone=True</code>).</td></tr>
   <tr><td>Stale job messages and missing cancel</td><td>Success and cancel now clear the progress message; the UI got a cancel button for active jobs.</td></tr>
 </table>
 
-<h2 class="newpage">15. Interview questions and answers</h2>
+<h2 class="newpage">16. Interview questions and answers</h2>
 <div class="qa"><div class="q">Q1. Why not just give all the files to an LLM and ask for a datasheet?</div>
 <div class="a">Because I can't check its numbers. LLMs make up or mix up values, and in hardware a wrong voltage or pin is a real risk. I extract facts with deterministic parsers, keep the source for each one, have a human approve them, and only then let the LLM write prose around those approved values. Every number in the output can be traced and tested.</div></div>
 <div class="qa"><div class="q">Q2. Why a Postgres job queue instead of Celery and Redis?</div>
@@ -413,7 +459,7 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
 <div class="qa"><div class="q">Q11. How do you keep the LLM from inventing numbers?</div>
 <div class="a">It is not allowed to write them. Prose may refer to a value only as a placeholder like <code>{{power.input_voltage}}</code> from a FACTS list built from the approved profile; code fills in the approved text. All tables are rendered by code. A validator rejects unknown placeholders and any typed number with a unit, gives the model one retry with the problems listed, and leaves the section out if it still fails. So the only numbers that can appear are approved ones.</div></div>
 <div class="qa"><div class="q">Q12. How do images fit in?</div>
-<div class="a">Images are marked <code>pending_ai</code> now. In the vision phase a VLM will suggest values (connector labels, LED names, dimensions) with status <code>ai_suggested</code> and the lowest precedence. They can never override a parsed value, and a human must accept them.</div></div>
+<div class="a">A vision model (Qwen2.5-VL) reads each product or PCB photo once and the reading is cached. It may only suggest LEDs, buttons, switches, model and revision; those fields are <code>ai_suggested</code>, rank below parsed sources and must be accepted, edited or rejected at Gate 1. Everything else is a check: connector labels against the pin map, chip markings against the BOM. On the sample it caught a transceiver that differs from the BOM.</div></div>
 <div class="qa"><div class="q">Q13. What was the hardest bug?</div>
 <div class="a">False conflicts. My first comparison checked min, typ and max directly, so a typical value never matched a range and almost every electrical field showed a conflict, which would make the review gate useless. I rewrote agreement to compare shared components and to accept a typical value inside a range, then added tests for each case.</div></div>
 <div class="qa"><div class="q">Q14. How would you scale this to many users?</div>
@@ -445,12 +491,20 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
 <div class="a">The generator takes a writer function. Tests pass a scripted fake that returns good text, bad text then good text, or bad text twice, and assert the retry message, the left-out section and the final Markdown. The job test monkeypatches the chat call. Prompt quality is checked separately with a script against the real model, and the prompt has a version number stored with each document.</div></div>
 <div class="qa"><div class="q">Q27. How did you make generation fast on a small GPU?</div>
 <div class="a">By measuring. Token counts showed ~1,000 completion tokens for a three-sentence answer, which meant hidden reasoning. I tried each documented switch with curl and found the one Ollama honours (<code>reasoning_effort: "none"</code>); vLLM uses <code>chat_template_kwargs</code>. Sending both, with a fallback if a server rejects them, cut a datasheet from about 5 minutes to under 40 seconds.</div></div>
+<div class="qa"><div class="q">Q28. Why not let the VLM read voltages from a board photo or a scanned spec?</div>
+<div class="a">Because a 7B VLM misreads small print, and a wrong value there is dangerous. Images can only suggest identity and user-facing items, and checks against parsed data. From scanned PDFs the transcribed values are suggestions with confidence ≤0.5 and must be confirmed one by one; pins and BOM lines from transcripts are ignored entirely.</div></div>
+<div class="qa"><div class="q">Q29. Why cache VLM readings instead of running the model during extraction?</div>
+<div class="a">The model takes over a minute per image on my GPU and the Kaggle GPU isn't always on. Keeping the slow, intermittent step in its own job and caching by (sha256, model, prompt version) makes extraction deterministic and instant, and a reading is redone only when the file, model or prompt changes.</div></div>
+<div class="qa"><div class="q">Q30. How do you handle a VLM that gets something wrong?</div>
+<div class="a">Three layers. Its readings never outrank a parsed source and a disagreement is shown as a conflict. Its suggestions block approval until a human acts, and they can be rejected outright. And its observations about connectors and chips are checks that produce warnings, never edits. The boxes are drawn on the image so the reviewer can see what it looked at.</div></div>
 
-<h2 class="newpage">16. Limitations and roadmap</h2>
+<h2 class="newpage">17. Limitations and roadmap</h2>
 <h3>Known limitations (honest list)</h3>
 <ul>
   <li>The golden set is synthetic; real-world accuracy is not measured yet.</li>
-  <li>PDFs: only born-digital PDFs with ruled tables parse well. Scans and complex layouts are marked <code>pending_ai</code>.</li>
+  <li>PDFs: only born-digital PDFs with ruled tables parse well. Scans are transcribed by the VLM but give only suggestions (no pins or BOM); complex born-digital layouts can still lose tables.</li>
+  <li>Vision boxes are approximate and a 7B VLM misreads small text; readings are suggestions and checks only. 77 s per image on a 6 GB GPU.</li>
+  <li>Image checks cover connectors and chips; LED/button positions are not yet cross-checked with a front-panel drawing.</li>
   <li>No schematic or KiCad netlist parsing yet.</li>
   <li>Single-user auth stub; local disk storage.</li>
   <li>Prose quality depends on the model: an 8B model sometimes lists things by hand instead of using a derived placeholder, or skips numbering. These show as warnings, not errors.</li>
@@ -467,22 +521,23 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>2 ✓</td><td>Deterministic extraction → HardwareProfile with provenance, units, conflicts, versions, eval</td></tr>
   <tr><td>3 ✓</td><td>Gate 1 review: resolve conflicts, edit and approve fields, precedence UI, version diff, deterministic Change Log</td></tr>
   <tr><td>4 ✓</td><td>Slot-based generation of Datasheet, Pin &amp; Wiring Guide and Quick Start with the Kaggle LLM; numeric validator; pgvector retrieval</td></tr>
-  <tr><td>5 (next)</td><td>Images: VLM suggestions and checks (connector labels, LEDs), pending_ai PDFs</td></tr>
-  <tr><td>6</td><td>Gate 2 document review, DOCX/PDF export, real-world eval set, polish</td></tr>
+  <tr><td>5 ✓</td><td>Images and scanned PDFs: cached VLM readings, ai_suggested fields, connector and BOM checks, Images tab, reject action, per-backend job gate</td></tr>
+  <tr><td>6 (next)</td><td>Gate 2 document review, section regenerate, DOCX/PDF export, images in documents, real-world eval set, polish</td></tr>
 </table>
 
-<h2>17. Resume bullets and talking points</h2>
+<h2>18. Resume bullets and talking points</h2>
 <ul>
   <li>Built an AI hardware-documentation system (FastAPI, Postgres/pgvector, React) that extracts a provenance-tracked hardware profile from BOMs, pin maps, PDFs and firmware configs before any LLM generation.</li>
   <li>Designed a Postgres-backed job queue (<code>SKIP LOCKED</code>) with heartbeats, exponential backoff, stale-job recovery and an LLM-availability gate for an intermittent Kaggle GPU (vLLM behind a tunnel).</li>
   <li>Implemented unit normalization (pint), per-category source precedence and range-aware conflict detection; built a golden-set evaluator (P/R/F1, numeric fidelity) wired into CI as a regression gate.</li>
   <li>Built a human-in-the-loop approval gate: per-field decisions with an audit trail on top of immutable extractions, race-safe approval, decision carry-over between versions, and a deterministic, unit-aware Change Log generated from version diffs.</li>
   <li>Built slot-based LLM generation of datasheets, wiring guides and quick starts: the model writes only placeholders for values, a validator with auto-linking and one retry enforces it, tables are rendered by code, and hybrid pgvector + full-text retrieval adds source context; cut local generation time ~8x by disabling hidden reasoning.</li>
-  <li>Shipped 132 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
+  <li>Added a vision step (Qwen2.5-VL) that reads PCB photos and scanned PDFs into cached, provenance-tracked suggestions and cross-checks connector labels and chip markings against the pin map and BOM, catching a planted transceiver mismatch; the VLM is never allowed to set an electrical value.</li>
+  <li>Shipped 155 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
 </ul>
 <p><b>Talking point to lead with:</b> "The LLM never decides a number." Then show a conflict row in the UI with its three sources.</p>
 
-<h2>18. Glossary</h2>
+<h2>19. Glossary</h2>
 <table>
   <tr><th style="width:22%">Term</th><th>Meaning</th></tr>
   <tr><td>BOM</td><td>Bill of materials: every part on the board, with reference designators (R1, C3), values and part numbers</td></tr>
@@ -502,6 +557,8 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>tsvector / GIN</td><td>Postgres full-text search document type and the index that makes it fast</td></tr>
   <tr><td>vLLM</td><td>A fast LLM inference server with an OpenAI-compatible API</td></tr>
   <tr><td>SKIP LOCKED</td><td>Postgres row-lock option that skips rows another transaction has locked; the basis of the queue</td></tr>
+  <tr><td>VLM</td><td>Vision-language model: an LLM that also takes images (here Qwen2.5-VL)</td></tr>
+  <tr><td>ai_suggested</td><td>A field whose only readings come from an AI (vision); it must be accepted, edited or rejected at Gate 1</td></tr>
   <tr><td>pint</td><td>Python library for physical units and conversions</td></tr>
 </table>
 

@@ -32,7 +32,10 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     llm_model: str = "qwen3-14b"
     vlm_base_url: str | None = None
+    vlm_api_key: str | None = None  # default: LLM_API_KEY (one key for both Kaggle servers)
     vlm_model: str = "qwen2.5-vl-7b"
+    vlm_timeout_seconds: float = 300.0
+    vlm_max_tokens: int = 1500
     llm_timeout_seconds: float = 180.0
     llm_max_tokens: int = 1200
     llm_temperature: float = 0.3

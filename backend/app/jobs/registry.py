@@ -16,6 +16,7 @@ class JobSpec:
     type: str
     handler: Handler
     requires_llm: bool
+    llm_backend: str | None  # "text" | "vision" | None
     max_attempts: int
     description: str
 
@@ -29,13 +30,22 @@ _HANDLER_MODULES = ("app.jobs.handlers",)
 
 
 def register(
-    job_type: str, *, requires_llm: bool = False, max_attempts: int = 3, description: str = ""
+    job_type: str,
+    *,
+    requires_llm: bool = False,
+    requires_vlm: bool = False,
+    max_attempts: int = 3,
+    description: str = "",
 ) -> Callable[[Handler], Handler]:
+    """requires_llm: waits for the text model; requires_vlm: waits for the vision model."""
+    backend = "vision" if requires_vlm else "text" if requires_llm else None
+
     def decorator(fn: Handler) -> Handler:
         _REGISTRY[job_type] = JobSpec(
             type=job_type,
             handler=fn,
-            requires_llm=requires_llm,
+            requires_llm=backend is not None,
+            llm_backend=backend,
             max_attempts=max_attempts,
             description=description or (fn.__doc__ or "").strip().split("\n")[0],
         )

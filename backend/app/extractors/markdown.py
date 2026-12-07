@@ -18,15 +18,20 @@ def _split_row(line: str) -> list[str]:
     return [c.strip().strip("*`").strip() for c in line.strip().strip("|").split("|")]
 
 
-def extract_markdown(file: InputFile) -> ExtractionResult:
+def extract_markdown(
+    file: InputFile, text: str | None = None, method: Method = Method.TEXT_PATTERN
+) -> ExtractionResult:
+    """text: parse this instead of the file (a vision-model transcript of a scanned page);
+    method then marks every reading as made by that model."""
     res = ExtractionResult()
-    text = file.path.read_text(encoding="utf-8", errors="replace")
+    if text is None:
+        text = file.path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
 
     # Title -> product name candidate. Low confidence: READMEs often title the repo instead.
     for n, line in enumerate(lines, start=1):
         m = _H1.match(line)
-        if m and file.kind == "readme":
+        if m and file.kind == "readme" and method == Method.TEXT_PATTERN:
             fd = BY_KEY["product.name"]
             title = m.group(1).strip()
             res.fields.append(
@@ -58,11 +63,11 @@ def extract_markdown(file: InputFile) -> ExtractionResult:
             table = Table(
                 name=f"table {t}", rows=rows, locator_prefix=f"table={t};line={start + 1}"
             )
-            parse_table(file, table, res, method=Method.TEXT_PATTERN)
+            parse_table(file, table, res, method=method)
             continue
         i += 1
 
     # 'Label: value' lines outside tables
     other = ["" if n in in_table_lines else line for n, line in enumerate(lines)]
-    extract_kv_lines(file, other, res)
+    extract_kv_lines(file, other, res, method=method)
     return res

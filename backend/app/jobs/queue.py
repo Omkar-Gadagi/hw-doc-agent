@@ -35,6 +35,7 @@ def enqueue(
         project_id=project_id,
         payload=payload or {},
         requires_llm=spec.requires_llm,
+        llm_backend=spec.llm_backend,
         max_attempts=spec.max_attempts,
         status=JobStatus.QUEUED,
     )
@@ -44,7 +45,9 @@ def enqueue(
     return job
 
 
-def claim_next(db: Session, worker_id: str, *, llm_available: bool) -> Job | None:
+def claim_next(
+    db: Session, worker_id: str, *, llm_available: bool, vlm_available: bool = False
+) -> Job | None:
     """Atomically take the oldest runnable job and mark it running."""
     stmt = (
         select(Job)
@@ -53,8 +56,9 @@ def claim_next(db: Session, worker_id: str, *, llm_available: bool) -> Job | Non
         .limit(1)
         .with_for_update(skip_locked=True)
     )
-    if not llm_available:
-        stmt = stmt.where(Job.requires_llm.is_(False))
+    blocked = [b for b, ok in (("text", llm_available), ("vision", vlm_available)) if not ok]
+    if blocked:
+        stmt = stmt.where(or_(Job.llm_backend.is_(None), Job.llm_backend.not_in(blocked)))
     job = db.scalars(stmt).first()
     if job is None:
         db.rollback()
@@ -134,26 +138,32 @@ def cancel(db: Session, job: Job) -> bool:
     return True
 
 
-def sync_llm_waiting(db: Session, *, llm_available: bool) -> int:
-    """Move LLM jobs between queued <-> waiting_for_llm so the UI shows why they're idle."""
-    if llm_available:
-        stmt = (
-            update(Job)
-            .where(Job.status == JobStatus.WAITING_FOR_LLM)
-            .values(status=JobStatus.QUEUED, message="")
-        )
-    else:
-        stmt = (
-            update(Job)
-            .where(Job.status == JobStatus.QUEUED, Job.requires_llm.is_(True))
-            .values(
-                status=JobStatus.WAITING_FOR_LLM,
-                message="Waiting for the LLM backend (start the Kaggle session)",
+_WAIT_MESSAGE = {
+    "text": "Waiting for the LLM backend (start the Kaggle session)",
+    "vision": "Waiting for the vision model (start the Kaggle session or set VLM_BASE_URL)",
+}
+
+
+def sync_llm_waiting(db: Session, *, llm_available: bool, vlm_available: bool = False) -> int:
+    """Move model jobs between queued <-> waiting_for_llm so the UI shows why they're idle.
+    Each job waits only for its own backend (text or vision)."""
+    changed = 0
+    for backend, ok in (("text", llm_available), ("vision", vlm_available)):
+        if ok:
+            stmt = (
+                update(Job)
+                .where(Job.status == JobStatus.WAITING_FOR_LLM, Job.llm_backend == backend)
+                .values(status=JobStatus.QUEUED, message="")
             )
-        )
-    res = db.execute(stmt)
+        else:
+            stmt = (
+                update(Job)
+                .where(Job.status == JobStatus.QUEUED, Job.llm_backend == backend)
+                .values(status=JobStatus.WAITING_FOR_LLM, message=_WAIT_MESSAGE[backend])
+            )
+        changed += db.execute(stmt).rowcount
     db.commit()
-    return res.rowcount
+    return changed
 
 
 def recover_stale(db: Session, timeout_seconds: int) -> int:

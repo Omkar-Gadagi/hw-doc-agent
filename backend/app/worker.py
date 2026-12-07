@@ -94,6 +94,7 @@ class Worker:
         self.sf = session_factory
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}"
         self.llm_available = False
+        self.vlm_available = False
         self._last_llm_check = float("-inf")
         self._last_stale_check = float("-inf")
         self._stop = threading.Event()
@@ -108,14 +109,21 @@ class Worker:
         if now - self._last_llm_check >= self.settings.llm_health_check_seconds:
             self._last_llm_check = now
             checked = True
-            available = check_endpoint(self.settings.llm_base_url, self.settings.llm_api_key)
+            st = self.settings
+            available = check_endpoint(st.llm_base_url, st.llm_api_key)
             if available != self.llm_available:
                 log.info("LLM backend is now %s", "AVAILABLE" if available else "UNAVAILABLE")
             self.llm_available = available
-        # While offline, park newly queued LLM jobs right away so the UI says why they wait.
-        if checked or not self.llm_available:
+            vlm = check_endpoint(st.vlm_base_url, st.vlm_api_key or st.llm_api_key)
+            if vlm != self.vlm_available:
+                log.info("Vision backend is now %s", "AVAILABLE" if vlm else "UNAVAILABLE")
+            self.vlm_available = vlm
+        # While offline, park newly queued model jobs right away so the UI says why they wait.
+        if checked or not (self.llm_available and self.vlm_available):
             with self.sf() as s:
-                queue.sync_llm_waiting(s, llm_available=self.llm_available)
+                queue.sync_llm_waiting(
+                    s, llm_available=self.llm_available, vlm_available=self.vlm_available
+                )
 
     def recover(self) -> None:
         now = time.monotonic()
@@ -130,7 +138,12 @@ class Worker:
         self.refresh_llm()
         self.recover()
         with self.sf() as s:
-            job = queue.claim_next(s, self.worker_id, llm_available=self.llm_available)
+            job = queue.claim_next(
+                s,
+                self.worker_id,
+                llm_available=self.llm_available,
+                vlm_available=self.vlm_available,
+            )
         if job is None:
             return False
         run_job(job, self.sf, self.settings)

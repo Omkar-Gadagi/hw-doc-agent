@@ -25,7 +25,9 @@ def llm_status(settings: SettingsDep, _: CurrentUser) -> LlmStatus:
         ),
         vision=LlmBackendStatus(
             configured=bool(settings.vlm_base_url),
-            available=check_endpoint_cached(settings.vlm_base_url, settings.llm_api_key, ttl),
+            available=check_endpoint_cached(
+                settings.vlm_base_url, settings.vlm_api_key or settings.llm_api_key, ttl
+            ),
             model=settings.vlm_model,
         ),
     )

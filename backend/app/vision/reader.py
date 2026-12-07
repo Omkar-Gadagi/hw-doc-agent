@@ -1,0 +1,85 @@
+"""Run the vision model on one file: an image, or the pages of a scanned PDF."""
+
+import json
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import pymupdf
+
+from app.vision import prompts
+from app.vision.schema import PageText, VisionReading
+
+MAX_SIDE = 1280  # px; enough to read silkscreen, small enough for a 7B model on a T4
+MAX_PAGES = 6
+
+# (prompt, png bytes) -> model text. The job passes the real client; tests pass a fake.
+VisionCall = Callable[[str, bytes], str]
+
+
+class VisionParseError(ValueError):
+    pass
+
+
+def _fit(width: int, height: int) -> float:
+    return min(1.0, MAX_SIDE / max(width, height, 1))
+
+
+def image_png(path: Path) -> tuple[bytes, int, int]:
+    """The image as PNG, scaled down so its longest side is at most MAX_SIDE."""
+    pix = pymupdf.Pixmap(str(path))
+    if pix.alpha or pix.n > 3:
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)  # drop alpha / CMYK
+    scale = _fit(pix.width, pix.height)
+    if scale < 1.0:
+        pix = pymupdf.Pixmap(pix, int(pix.width * scale), int(pix.height * scale), None)
+    return pix.tobytes("png"), pix.width, pix.height
+
+
+def pdf_pages_png(path: Path, max_pages: int = MAX_PAGES) -> list[tuple[int, bytes]]:
+    out = []
+    with pymupdf.open(path) as doc:
+        for i, page in enumerate(doc):
+            if i >= max_pages:
+                break
+            zoom = min(2.0, MAX_SIDE / max(page.rect.width, page.rect.height))
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
+            out.append((i + 1, pix.tobytes("png")))
+    return out
+
+
+def has_text_layer(path: Path) -> bool:
+    with pymupdf.open(path) as doc:
+        return any(page.get_text().strip() for page in doc)
+
+
+_FENCE = re.compile(r"^```[a-zA-Z]*\s*|\s*```$")
+
+
+def parse_reading(text: str) -> VisionReading:
+    """The JSON object in a model reply, tolerating code fences and chatter around it."""
+    body = _FENCE.sub("", text.strip())
+    start, end = body.find("{"), body.rfind("}")
+    if start < 0 or end <= start:
+        raise VisionParseError(f"No JSON object in the model reply: {text[:200]!r}")
+    try:
+        data = json.loads(body[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise VisionParseError(f"Invalid JSON from the model: {exc}") from exc
+    if not isinstance(data, dict):
+        raise VisionParseError("The model reply is not a JSON object")
+    return VisionReading.model_validate(data)
+
+
+def read_image(path: Path, call: VisionCall) -> tuple[VisionReading, int, int]:
+    png, w, h = image_png(path)
+    reading = parse_reading(call(prompts.IMAGE.format(width=w, height=h), png))
+    return reading, w, h
+
+
+def read_pages(path: Path, call: VisionCall, max_pages: int = MAX_PAGES) -> list[PageText]:
+    pages = []
+    for n, png in pdf_pages_png(path, max_pages):
+        text = _FENCE.sub("", call(prompts.PAGE.format(page=n), png).strip()).strip()
+        pages.append(PageText(page=n, text=text))
+    return pages

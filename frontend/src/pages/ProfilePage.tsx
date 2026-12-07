@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import ImageFindingsCard, { ImageWithBoxes } from "../components/ImageView";
 import { Button, ErrorText, Spinner } from "../components/ui";
 import { api, downloadProfile } from "../lib/api";
 import { formatMeasure, timeAgo } from "../lib/format";
@@ -37,13 +38,40 @@ const CATEGORY_LABEL: Record<string, string> = {
   mechanical: "Mechanical",
   firmware: "Firmware",
   compliance: "Compliance",
+  ui: "Indicators and controls",
   other: "Other parameters",
   component: "Components (from component datasheets)",
   firmware_config: "Firmware settings",
 };
 const CATEGORY_ORDER = Object.keys(CATEGORY_LABEL);
 
-type Tab = "specs" | "pins" | "bom" | "interfaces" | "sources";
+type Tab = "specs" | "pins" | "bom" | "interfaces" | "images" | "sources";
+
+/** "bbox=0.10,0.20,0.30,0.40" -> [0.1, 0.2, 0.3, 0.4] */
+function bboxOf(locator: string): [number, number, number, number] | null {
+  const m = /bbox=([\d.]+),([\d.]+),([\d.]+),([\d.]+)/.exec(locator);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] : null;
+}
+
+function AiReading({ o }: { o: Observation }) {
+  const bbox = bboxOf(o.source.locator);
+  return (
+    <div className="mt-2 flex flex-wrap items-start gap-3 rounded-md bg-violet-50 p-2 ring-1 ring-violet-200">
+      {bbox && o.source.file_id && (
+        <ImageWithBoxes
+          fileId={o.source.file_id}
+          items={[{ kind: "marking", label: o.display, text: null, bbox, check: "info", note: null }]}
+          highlight={0}
+          className="w-72"
+        />
+      )}
+      <p className="max-w-md text-xs text-violet-900">
+        Read by the vision model from <b>{o.source.file_name}</b>: “{o.source.raw_text}”. Image readings are suggestions:
+        accept them if they are right, or edit the value.
+      </p>
+    </div>
+  );
+}
 
 function Badge({ status }: { status: FieldStatus }) {
   return <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>{status}</span>;
@@ -79,6 +107,7 @@ const ACTION_TEXT: Record<Decision["action"], string> = {
   choose: "chose a source",
   edit: "edited",
   not_applicable: "marked not applicable",
+  reject: "rejected the AI suggestion",
 };
 
 function obsRef(o: Observation) {
@@ -129,6 +158,17 @@ function DecisionPanel({ f, review }: { f: ProfileField; review: Review }) {
           >
             Edit value
           </Button>
+          {f.status === "ai_suggested" && (
+            <Button
+              variant="danger"
+              className="text-xs"
+              disabled={busy}
+              title="The vision model got this wrong: leave it out of the profile"
+              onClick={() => run(review.decide(f.key, { action: "reject", note: n }))}
+            >
+              Reject suggestion
+            </Button>
+          )}
           {f.required && f.status === "missing" && (
             <Button variant="secondary" className="text-xs" disabled={busy} onClick={() => run(review.decide(f.key, { action: "not_applicable", note: n }))}>
               Not applicable
@@ -207,6 +247,11 @@ function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
         <td className="py-2 pr-3">{f.display ?? <span className="text-slate-400">—</span>}</td>
         <td className="py-2 pr-3">
           <Badge status={f.status} />
+          {f.observations.some((o) => o.source.method === "vision") && (
+            <span className="ml-1 rounded bg-violet-100 px-1 text-[10px] font-medium text-violet-800" title="Includes a reading from an image">
+              image
+            </span>
+          )}
           {f.observations.length > 1 && (
             <span className="ml-1 text-xs text-slate-500">{f.observations.length} sources</span>
           )}
@@ -271,6 +316,12 @@ function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
                 </tbody>
               </table>
             )}
+            {f.observations
+              .filter((o) => o.source.method === "vision" && (f.status === "ai_suggested" || f.status === "conflict"))
+              .slice(0, 1)
+              .map((o, i) => (
+                <AiReading key={i} o={o} />
+              ))}
             <DecisionPanel f={f} review={review} />
           </td>
         </tr>
@@ -384,7 +435,18 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | React.Rea
   );
 }
 
-function Gate1Banner({ v, projectId, onShowOpen }: { v: ProfileVersion; projectId: string; onShowOpen: () => void }) {
+function Gate1Banner({
+  v,
+  projectId,
+  onShowOpen,
+  onShowImages,
+}: {
+  v: ProfileVersion;
+  projectId: string;
+  onShowOpen: () => void;
+  onShowImages: () => void;
+}) {
+  const imageChecks = v.profile.stats.image_mismatches ?? 0;
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
   const approve = useMutation({
@@ -441,7 +503,7 @@ function Gate1Banner({ v, projectId, onShowOpen }: { v: ProfileVersion; projectI
             {" "}
             ·{" "}
             {n
-              ? `${n} item${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a decision (conflicts and missing required fields)`
+              ? `${n} item${n === 1 ? "" : "s"} need${n === 1 ? "s" : ""} a decision (conflicts, missing required fields, AI suggestions)`
               : "nothing blocking: check the values, then approve"}
           </span>
           {n > 0 && (
@@ -452,6 +514,14 @@ function Gate1Banner({ v, projectId, onShowOpen }: { v: ProfileVersion; projectI
         </div>
         {links}
       </div>
+      {imageChecks > 0 && (
+        <p className="text-sm text-slate-700">
+          {imageChecks} image check{imageChecks === 1 ? "" : "s"} disagree with the files (not blocking).{" "}
+          <button className="font-medium text-teal-800 hover:underline" onClick={onShowImages}>
+            Look at the images
+          </button>
+        </p>
+      )}
       <form
         className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
@@ -586,6 +656,7 @@ export default function ProfilePage() {
               setTab("specs");
               setFilter("attention");
             }}
+            onShowImages={() => setTab("images")}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Fields" value={s.fields_total} />
@@ -594,7 +665,11 @@ export default function ProfilePage() {
             <Stat label="Pins" value={s.pins} />
             <Stat label="BOM parts" value={s.bom_parts} />
             <Stat label="Interfaces" value={s.interfaces} />
-            <Stat label="Files for AI" value={s.files_pending_ai} />
+            <Stat
+              label={s.files_pending_ai ? "Files not read yet" : "Image checks"}
+              value={s.files_pending_ai || (s.image_mismatches ?? 0)}
+              tone={s.files_pending_ai || s.image_mismatches ? "text-amber-700" : ""}
+            />
             <Stat label="Warnings" value={s.warnings} tone={s.warnings ? "text-amber-700" : ""} />
           </div>
           <nav className="flex gap-1 border-b border-slate-200 text-sm">
@@ -604,6 +679,7 @@ export default function ProfilePage() {
                 ["pins", `Pins (${p.pins.length})`],
                 ["bom", `BOM (${p.bom.length})`],
                 ["interfaces", `Interfaces (${p.interfaces.length})`],
+                ["images", `Images (${p.images?.length ?? 0})`],
                 ["sources", `Sources & warnings (${p.warnings.length})`],
               ] as [Tab, string][]
             ).map(([t, label]) => (
@@ -657,6 +733,20 @@ export default function ProfilePage() {
               ])}
             />
           )}
+          {tab === "images" &&
+            (p.images?.length ? (
+              <div className="space-y-4">
+                {p.images.map((img) => (
+                  <ImageFindingsCard key={img.file_id} img={img} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600">
+                {s.files_pending_ai
+                  ? `${s.files_pending_ai} file${s.files_pending_ai === 1 ? " is" : "s are"} waiting for the vision model. Use Analyze images on the project page; a new extraction follows automatically.`
+                  : "No images in this project."}
+              </p>
+            ))}
           {tab === "sources" && (
             <div className="space-y-4">
               <SimpleTable

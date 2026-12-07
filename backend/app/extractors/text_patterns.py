@@ -20,6 +20,7 @@ def extract_kv_lines(
     *,
     locator_prefix: str = "",
     confidence: float = 0.8,
+    method: Method = Method.TEXT_PATTERN,
 ) -> None:
     for n, line in enumerate(lines, start=1):
         m = _KV_LINE.match(line)
@@ -33,7 +34,7 @@ def extract_kv_lines(
             m.group("label").strip(),
             value,
             f"{locator_prefix}line={n}",
-            method=Method.TEXT_PATTERN,
+            method=method,
             confidence=confidence,
             catalog_only=True,
             raw=line.strip(),

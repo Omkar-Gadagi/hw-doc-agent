@@ -4,7 +4,7 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"  # 2: LED / button facts in Quick Start
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:

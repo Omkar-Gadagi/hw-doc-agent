@@ -20,6 +20,10 @@ os.environ["AUTH_PASSWORD"] = "test-password"
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 os.environ["LLM_BASE_URL"] = ""
 os.environ["VLM_BASE_URL"] = ""
+os.environ["EMBED_BASE_URL"] = ""
+# Pin model names so a developer .env (e.g. local Ollama) can't change test results.
+os.environ["LLM_MODEL"] = "qwen3-14b"
+os.environ["VLM_MODEL"] = "qwen2.5-vl-7b"
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

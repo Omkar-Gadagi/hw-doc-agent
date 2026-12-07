@@ -1,5 +1,6 @@
-"""Job handlers: extraction, document generation, and utility jobs."""
+"""Job handlers: extraction, image analysis, document generation, and utility jobs."""
 
+import time
 from collections import Counter
 from typing import Any
 
@@ -8,16 +9,32 @@ from sqlalchemy import func, select
 from app.docs.generator import Snippet, generate
 from app.docs.templates import TEMPLATES
 from app.extractors.base import InputFile
+from app.jobs import queue
 from app.jobs.context import JobContext
 from app.jobs.registry import register
-from app.llm.client import ChatResult, chat, chat_completion
-from app.models import Document, ProfileVersion, ProfileVersionStatus, Project
+from app.llm.client import ChatResult, chat, chat_completion, vision_completion
+from app.models import Document, ImageAnalysis, ProfileVersion, ProfileVersionStatus, Project
 from app.models.file import ProjectFile
 from app.profile.builder import build_profile
 from app.profile.review import carry_forward
 from app.profile.schema import HardwareProfile
 from app.retrieval.store import IndexedFile, index_project, search
 from app.services.profiles import decisions_of, extracted_profile, save_decisions
+from app.vision import prompts as vision_prompts
+from app.vision.reader import VisionParseError, has_text_layer, read_image, read_pages
+from app.vision.schema import VisionAnalysis
+
+IMAGE_KINDS = {"product_image", "pcb_image"}
+
+
+def _vision_by_file(s, project_id) -> dict[str, VisionAnalysis]:
+    """Stored vision readings that are still current, by file id."""
+    rows = s.scalars(
+        select(ImageAnalysis).where(
+            ImageAnalysis.project_id == project_id, ImageAnalysis.status == "ok"
+        )
+    ).all()
+    return {str(r.file_id): VisionAnalysis.model_validate(r.result) for r in rows if r.result}
 
 
 @register("extract_profile", description="Extract a HardwareProfile from the project's files")
@@ -28,6 +45,7 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
         rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
         project = s.get(Project, ctx.project_id)
         precedence = (project.settings or {}).get("precedence") if project else None
+        vision = _vision_by_file(s, ctx.project_id)
     if not rows:
         raise ValueError("Upload files before extracting a profile")
 
@@ -48,7 +66,7 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
     def on_file(i: int, total: int, name: str) -> None:
         ctx.progress(5 + int(85 * i / max(total, 1)), f"Reading {name}")
 
-    profile = build_profile(inputs, on_file=on_file, precedence=precedence)
+    profile = build_profile(inputs, on_file=on_file, precedence=precedence, vision=vision)
     ctx.progress(95, "Saving profile version")
 
     with ctx.session() as s:
@@ -87,6 +105,124 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
         "version": number,
         "stats": profile.stats.model_dump(mode="json"),
         "decisions_carried": carried,
+    }
+
+
+def _needs_vision(f: ProjectFile, path) -> str | None:
+    """'image' or 'pages' if the vision model should read this file, else None."""
+    if f.kind.value in IMAGE_KINDS:
+        return "image"
+    name = f.original_name.lower()
+    if name.endswith(".pdf") and f.kind.value != "schematic":
+        try:
+            return None if has_text_layer(path) else "pages"
+        except Exception:
+            return None
+    return None
+
+
+@register(
+    "analyze_images",
+    requires_vlm=True,
+    max_attempts=2,
+    description="Read product/PCB images and scanned PDFs with the vision model",
+)
+def analyze_images(ctx: JobContext) -> dict[str, Any]:
+    """Payload: {"force": bool}. Files already read with the same content, model and
+    prompt version are skipped unless force. Then a new extraction is queued so the
+    readings show up at Gate 1 as suggestions and checks."""
+    if ctx.project_id is None:
+        raise ValueError("analyze_images needs a project")
+    force = bool(ctx.payload.get("force"))
+    model = ctx.settings.vlm_model
+    with ctx.session() as s:
+        rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
+        done = {
+            a.file_id: a
+            for a in s.scalars(
+                select(ImageAnalysis).where(ImageAnalysis.project_id == ctx.project_id)
+            )
+        }
+    todo = []
+    for f in rows:
+        path = ctx.storage.path(f.storage_key)
+        kind = _needs_vision(f, path) if path.is_file() else None
+        if kind is None:
+            continue
+        prev = done.get(f.id)
+        current = (
+            prev is not None
+            and prev.status == "ok"
+            and prev.sha256 == f.sha256
+            and prev.model == model
+            and prev.prompt_version == vision_prompts.PROMPT_VERSION
+        )
+        if force or not current:
+            todo.append((f, path, kind))
+    if not todo and not force:
+        skipped = sum(1 for f in rows if f.id in done)
+        return {"analyzed": 0, "failed": 0, "skipped": skipped, "extract_job_id": None}
+
+    def call(prompt: str, png: bytes) -> str:
+        return vision_completion(ctx.settings, prompt, png).text
+
+    analyzed = failed = 0
+    errors: list[str] = []
+    for i, (f, path, kind) in enumerate(todo):
+        ctx.progress(5 + int(85 * i / len(todo)), f"Reading {f.original_name}")
+        started = time.monotonic()
+        result: dict[str, Any] | None = None
+        error: str | None = None
+        try:
+            if kind == "image":
+                reading, w, h = read_image(path, call)
+                analysis = VisionAnalysis(
+                    file_id=f.id,
+                    sha256=f.sha256,
+                    model=model,
+                    prompt_version=vision_prompts.PROMPT_VERSION,
+                    type="image",
+                    width=w,
+                    height=h,
+                    reading=reading,
+                )
+            else:
+                analysis = VisionAnalysis(
+                    file_id=f.id,
+                    sha256=f.sha256,
+                    model=model,
+                    prompt_version=vision_prompts.PROMPT_VERSION,
+                    type="pages",
+                    pages=read_pages(path, call),
+                )
+            result = analysis.model_dump(mode="json")
+            analyzed += 1
+        except VisionParseError as exc:  # the model answered, but not usable: keep going
+            error = str(exc)
+            failed += 1
+            errors.append(f"{f.original_name}: {error}")
+        with ctx.session() as s:
+            row = s.scalars(select(ImageAnalysis).where(ImageAnalysis.file_id == f.id)).first()
+            if row is None:
+                row = ImageAnalysis(project_id=ctx.project_id, file_id=f.id)
+                s.add(row)
+            row.sha256, row.model = f.sha256, model
+            row.prompt_version = vision_prompts.PROMPT_VERSION
+            row.status = "ok" if result else "failed"
+            row.result, row.error = result, error
+            row.raw_output = None
+            row.seconds = round(time.monotonic() - started, 1)
+            s.commit()
+
+    ctx.progress(95, "Queueing a new extraction")
+    with ctx.session() as s:
+        extract = queue.enqueue(s, "extract_profile", project_id=ctx.project_id)
+    return {
+        "analyzed": analyzed,
+        "failed": failed,
+        "skipped": len(rows) - len(todo),
+        "errors": errors[:5],
+        "extract_job_id": str(extract.id),
     }
 
 

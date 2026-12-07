@@ -10,13 +10,14 @@ from app.api import (
     routes_profile,
     routes_projects,
     routes_system,
+    routes_vision,
 )
 from app.core.config import get_settings
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="hw-doc-agent API", version="0.4.0")
+    app = FastAPI(title="hw-doc-agent API", version="0.5.0")
 
     app.add_middleware(
         CORSMiddleware,
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
         routes_profile,
         routes_precedence,
         routes_documents,
+        routes_vision,
     ):
         api.include_router(module.router)
     app.include_router(api)

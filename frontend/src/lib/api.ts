@@ -1,5 +1,6 @@
 import type {
   ChangeLog,
+  ImageAnalysis,
   DecisionIn,
   DiffOut,
   DocumentKind,
@@ -104,8 +105,9 @@ export const api = {
 
   jobTypes: () => request<JobType[]>("/job-types"),
   listJobs: (projectId: string) => request<Job[]>(`/projects/${projectId}/jobs`),
-  createJob: (projectId: string, type: string) =>
-    request<Job>(`/projects/${projectId}/jobs`, { method: "POST", body: json({ type }) }),
+  createJob: (projectId: string, type: string, payload: Record<string, unknown> = {}) =>
+    request<Job>(`/projects/${projectId}/jobs`, { method: "POST", body: json({ type, payload }) }),
+  imageAnalyses: (projectId: string) => request<ImageAnalysis[]>(`/projects/${projectId}/image-analyses`),
   cancelJob: (jobId: string) => request<Job>(`/jobs/${jobId}/cancel`, { method: "POST" }),
 
   profileVersions: (projectId: string) =>
@@ -204,6 +206,15 @@ export function uploadFiles(
     xhr.onerror = () => reject(new ApiError(0, "Network error during upload"));
     xhr.send(form);
   });
+}
+
+/** An object URL for an uploaded file (images need the auth header, so no plain <img src>). */
+export async function fileObjectUrl(fileId: string): Promise<string> {
+  const resp = await fetch(`/api/files/${fileId}/content`, {
+    headers: { Authorization: `Bearer ${tokenStore.get() ?? ""}` },
+  });
+  if (!resp.ok) throw await errorFrom(resp);
+  return URL.createObjectURL(await resp.blob());
 }
 
 /** Download a file through the authenticated API and hand it to the browser. */

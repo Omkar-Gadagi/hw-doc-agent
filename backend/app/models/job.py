@@ -38,6 +38,8 @@ class Job(UUIDPkMixin, TimestampMixin, Base):
     progress: Mapped[int] = mapped_column(default=0, server_default="0")
     message: Mapped[str] = mapped_column(String(500), default="", server_default="")
     requires_llm: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Which model server the job waits for: "text" (LLM) or "vision" (VLM); None = neither.
+    llm_backend: Mapped[str | None] = mapped_column(String(16))
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     max_attempts: Mapped[int] = mapped_column(default=3, server_default="3")
     run_after: Mapped[datetime] = mapped_column(server_default=func.now())

@@ -47,7 +47,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and 12-week road
   generation waits in `waiting_for_llm` while the model is offline
 - Qwen3 "thinking" disabled per request (Ollama `reasoning_effort`, vLLM `chat_template_kwargs`)
 
-Next: Phase 5, vision suggestions from product and PCB images.
+**Phase 5 (vision suggestions) — done**
+- `analyze_images` job: product/PCB images and scanned PDFs (no text layer) are read by a vision model
+  (Qwen2.5-VL); readings are cached per file (sha256 + model + prompt version), so extraction never calls the GPU
+- The vision model never sets electrical values: it may only suggest model, revision, LEDs, buttons and
+  switches (`method=vision`, confidence 0.5) — those fields are `ai_suggested` and must be accepted,
+  edited or rejected at Gate 1
+- Checks: connector labels vs the pin map, chip markings vs the BOM; mismatches become non-blocking
+  warnings and are drawn on the image (Images tab, boxes are approximate)
+- Scanned PDFs are transcribed page by page; facts from the transcript are suggestions, never pins or BOM
+- The queue gates jobs per backend: vision jobs wait for the vision model, text jobs for the text model
+
+Next: Phase 6, Gate 2 document review, DOCX/PDF export and per-section regeneration.
 
 Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Complete%20Project%20%26%20Interview%20Guide.pdf) ·
 [Hands-on Run Book](docs/guides/hw-doc-agent%20Hands-on%20Run%20Book.pdf)
@@ -57,6 +68,8 @@ Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Co
 Create a project, upload everything in `samples/rs485-gateway/`, and click **Extract profile**.
 The README in that folder deliberately disagrees on operating temperature, so you should see one conflict.
 Resolve it in the Gate 1 banner's open items, approve, then open the Change Log.
+With a vision model configured, click **Analyze images**: `PCB_top.png` gives LED and button suggestions
+and two planted image checks (U3 marked TJA1051T vs the BOM, and a J5 SWD header missing from the pin map).
 
 Score extraction against the golden set:
 

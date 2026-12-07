@@ -10,9 +10,9 @@
 <section class="cover">
   <div class="kicker">hw-doc-agent · Run book</div>
   <h1>Hands-on Run Book</h1>
-  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile and its Change Log.</p>
+  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile, image checks, generated documents and the Change Log.</p>
   <div class="meta">
-    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span>
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span>
     <p>Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
@@ -30,6 +30,7 @@
     <li>Compare versions and the Change Log</li>
     <li>Source precedence</li>
     <li>Generate documents</li>
+    <li>Analyze images and scanned PDFs</li>
     <li>Tests, lint and build</li>
     <li>Evaluation harness</li>
     <li>Regenerating the samples</li>
@@ -95,7 +96,7 @@ npm install</code></pre>
 curl http://localhost:8000/api/llm/status    # reachable:false is fine without an LLM</code></pre>
 <p><b>Stop:</b> Ctrl+C in each terminal, then <code>docker compose stop db</code>. Data stays in the Docker volume and in <code>data/storage</code>.</p>
 <p><b>Everything in Docker (optional):</b> <code>docker compose --profile app up --build</code> runs db, api and worker; run the frontend with npm.</p>
-<div class="box"><h4>Claude Code desktop users</h4><code>.claude/launch.json</code> defines <code>api</code>, <code>worker</code> and <code>web</code>, so the preview pane can start all three.</div>
+<div class="box"><h4>Claude Code desktop users</h4>A local (untracked) <code>.claude/launch.json</code> with <code>api</code>, <code>worker</code> and <code>web</code> entries lets the preview pane start all three. The <code>.claude</code> folder is not committed.</div>
 
 <h2>4. Walkthrough: sample project to profile</h2>
 <p>The repository ships a sample product, an "IGW-485C" RS485 industrial gateway, in <code>samples/rs485-gateway/</code>:</p>
@@ -108,7 +109,7 @@ curl http://localhost:8000/api/llm/status    # reachable:false is fine without a
   <tr><td>README.md</td><td>A deliberate conflict: operating temperature −20 to 70 °C</td></tr>
   <tr><td>IGW-485C_Datasheet.pdf</td><td>Product datasheet: PDF tables and text</td></tr>
   <tr><td>MAX3485.pdf</td><td>Component datasheet; its pin table must be excluded</td></tr>
-  <tr><td>PCB_top.png</td><td>Image, marked pending_ai</td></tr>
+  <tr><td>PCB_top.png</td><td>Drawn board photo for the vision step: connectors J1–J5, U1–U4, PWR/RUN/ERR LEDs, RESET, "IGW-485C REV B". Two planted problems: U3 is marked TJA1051T (BOM says TCAN1042HGVDRQ1) and J5 (SWD header) is not in the pin map. Stays <i>pending_ai</i> until analyzed (section 10)</td></tr>
 </table>
 <ol>
   <li>On the Projects page click <b>New project</b>, e.g. "RS485 Gateway".</li>
@@ -135,26 +136,28 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 
 <h2 class="newpage">5. Reading the profile page</h2>
 <ul>
-  <li><b>Stat tiles</b> at the top: fields, open items, approved/edited, pins, BOM parts, interfaces, files waiting for AI, warnings. Above them, the Gate 1 banner (section 6).</li>
+  <li><b>Stat tiles</b> at the top: fields, open items, approved/edited, pins, BOM parts, interfaces, files waiting for AI (or image checks once images are read), warnings. Above them, the Gate 1 banner (section 6).</li>
   <li><b>Version select</b>: every extraction makes a new version; pick older ones with <code>?v=N</code>. <b>Download JSON</b> saves <code>&lt;name&gt;_Hardware_Profile_vN.json</code>.</li>
-  <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
+  <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber), ai_suggested (violet; an <i>image</i> chip marks readings from a picture). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
   <li><b>Pins</b>: connector, pin, signal, direction, description and source.</li>
   <li><b>BOM</b>: references, value, MPN, manufacturer, footprint, quantity, with DNP lines marked.</li>
   <li><b>Interfaces</b>: derived from pin names, e.g. "J2 · RS485 (A, B, GND)".</li>
-  <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, quantity mismatches.</li>
+  <li><b>Images</b> (after Analyze images): each picture with the vision model's boxes, and a list of what it saw with a check: matches profile, mismatch, only on image, seen.</li>
+  <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, ai_read, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, <code>image_check</code>, quantity mismatches.</li>
 </ul>
 <div class="box"><h4>Expected result on the sample</h4>Operating temperature shows <b>conflict</b> with three sources: the spec sheet (−40 to 85 °C, used), the product PDF (agrees), and the README (−20 to 70 °C). MAX3485 values appear under <code>component.MAX3485.*</code>, and its pins are not in the Pins tab.</div>
 
 <h2 class="newpage">6. Gate 1: review and approve</h2>
 <p>A new extraction is a <b>draft</b>. Before documents are generated from it, an engineer reviews it and approves it (Gate 1).</p>
 <ol>
-  <li>Open the profile. The <b>Gate 1 review</b> banner shows how many items need a decision. Click <b>Show them</b> to filter to open items (conflicts and missing required fields).</li>
+  <li>Open the profile. The <b>Gate 1 review</b> banner shows how many items need a decision. Click <b>Show them</b> to filter to open items (conflicts, missing required fields and AI suggestions).</li>
   <li>Click a field to open it. You see every source reading with file, location, raw text and method. Then choose one of:
     <ul>
       <li><b>Accept used value</b>: keep the value precedence picked.</li>
       <li><b>Use this</b> on another reading: take that source's value.</li>
       <li><b>Edit value</b>: type a value. It's parsed like a source value: "12000 mV" is stored as 12 V, and "5 mA" for a voltage is rejected.</li>
       <li><b>Not applicable</b>: for a required field that doesn't apply to this product.</li>
+      <li><b>Reject suggestion</b>: only for fields read by the vision model alone (e.g. a header it called a switch). The field is dropped when you approve.</li>
     </ul>
     Add an optional note; it is kept with your name and the time. <b>Undo decision</b> removes it.</li>
   <li>When nothing blocks, the banner turns green. Add an approval note (e.g. "Rev B release") and click <b>Approve vN</b>.</li>
@@ -174,7 +177,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 <p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click Re-extract afterwards.</p>
 
 <h2 class="newpage">9. Generate documents</h2>
-<p>Needs an approved profile (section 6) and a reachable LLM (section 13). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
+<p>Needs an approved profile (section 6) and a reachable LLM (section 14). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
 <ol>
   <li>Click <b>Generate</b> next to a document. The button shows <i>Writing…</i> with the current section, or <i>Waiting for LLM</i> if the model is offline (it starts by itself when it's back).</li>
   <li>When it finishes, the card shows <b>v1 →</b> with a status: <i>ready</i> (with a count of notes) or <i>needs attention</i> (a section was left out).</li>
@@ -197,18 +200,32 @@ GET  /api/projects/{id}/documents                            → versions, newes
 GET  /api/documents/{doc_id}                                 → Markdown + sections
 GET  /api/documents/{doc_id}/download                        → .md file</code></pre>
 
-<h2 class="newpage">10. Tests, lint and build</h2>
+<h2 class="newpage">10. Analyze images and scanned PDFs</h2>
+<p>Needs a vision model (section 14, "Vision model"). Product and PCB photos, and PDFs without a text layer, are read once by the VLM; the readings become suggestions and checks in the next extraction.</p>
+<ol>
+  <li>On the project page the profile card shows <b>Analyze images</b> when files are waiting for AI. Click it. It shows <i>Reading… N%</i>, or <i>Waiting for vision model</i> while the VLM is offline (it starts by itself when it's back).</li>
+  <li>When it finishes, an extraction runs automatically and a new draft appears. Files already read with the same model and prompt are skipped; <b>Re-analyze images</b> forces a new reading.</li>
+  <li>Open the profile. The Gate 1 banner lists the AI suggestions as open items and says how many image checks disagree (these don't block approval). <b>Look at the images</b> opens the Images tab.</li>
+  <li>For each suggestion: <b>Accept value</b>, <b>Edit value</b>, or <b>Reject suggestion</b>. The violet panel shows what the model read, with a crop of the image when it gave a position.</li>
+  <li>Read the image checks in the Images tab or under Sources &amp; warnings, and fix the BOM or pin map if the board is right.</li>
+</ol>
+<div class="box"><h4>Expected result on the sample (qwen2.5vl:7b)</h4><b>LED indicators</b> "PWR (green), RUN (blue), ERR (red)" and <b>Buttons</b> "RESET" as AI suggestions; model IGW-485C and revision B confirmed as extra evidence; two image checks: <i>U3 is marked 'TJA1051T' … but the BOM lists TCAN1042HGVDRQ1</i> and <i>J5 is on PCB_top.png but not in the pin map</i>. Boxes are approximate. About 77 s for the image on a 6 GB laptop GPU.</div>
+<p><b>What the vision model may change:</b> only model, revision, LEDs, buttons and switches, always as suggestions. It never sets voltages, currents or pins. From scanned PDFs, "Label: value" facts become suggestions (confidence ≤ 0.5, locator <code>page=N</code>); pin tables and BOM lines are ignored.</p>
+<pre><code>POST /api/projects/{id}/jobs  {"type": "analyze_images"}                       # or {"payload": {"force": true}}
+GET  /api/projects/{id}/image-analyses                                        # per file: status, current, model, error, seconds</code></pre>
+
+<h2 class="newpage">11. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
-uv run pytest                  # or: .\py.ps1 -m pytest      → 107 passed
+uv run pytest                  # or: .\py.ps1 -m pytest      → 155 passed
 uv run ruff check .            # or: .\py.ps1 -m ruff check .
 uv run ruff format --check .   # use "ruff format ." to fix
 cd ..\frontend
 npm run build                  # type check + production build</code></pre>
-<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end).</p>
+<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end). Vision: <code>tests/test_vision.py</code> (no model) and <code>tests/test_vision_api.py</code> (job with a fake VLM).</p>
 <p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
 
-<h2>11. Evaluation harness</h2>
+<h2>12. Evaluation harness</h2>
 <pre><code>cd backend
 uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json `
     --out ../eval/results/rs485-gateway.json
@@ -216,12 +233,12 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <p>It prints P/R/F1 for fields, pins, BOM and interfaces, numeric fidelity, conflict detection and DNP accuracy, and writes the full JSON report. Current baseline: all 1.00, numeric fidelity 16/16, conflicts 1/1.</p>
 <p><b>Adding a golden set:</b> put the files in <code>samples/&lt;name&gt;/</code>, write <code>eval/golden/&lt;name&gt;.json</code> in the same shape as the existing one (fields with min/typ/max/unit or text, pins, bom, dnp, interfaces, conflicts), and run the scorer.</p>
 
-<h2>12. Regenerating the samples</h2>
+<h2>13. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
 <p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
-<h2 class="newpage">13. Connecting the LLM (Kaggle or Ollama)</h2>
+<h2 class="newpage">14. Connecting the LLM (Kaggle or Ollama)</h2>
 <p>The LLM is used by <code>generate_document</code> and <code>llm_ping</code>. Extraction, Gate 1 and the Change Log work without it.</p>
 <h3>Kaggle (main option, larger model)</h3>
 <ol>
@@ -241,6 +258,12 @@ LLM_MODEL=qwen3:8b</code></pre>
 <p>Qwen3 models "think" before answering, which made each section take 1–2 minutes. The client turns it off on every request: it sends <code>"reasoning_effort": "none"</code> (Ollama) and <code>"chat_template_kwargs": {"enable_thinking": false}</code> (vLLM), and retries without them if a server answers 400. To check by hand:</p>
 <pre><code>curl http://localhost:11434/v1/chat/completions -H "Content-Type: application/json" -d '{"model":"qwen3:8b","messages":[{"role":"user","content":"Say hi"}],"reasoning_effort":"none"}'</code></pre>
 <p>The <code>usage.completion_tokens</code> should be a handful, not hundreds.</p>
+<h3>Vision model (Phase 5)</h3>
+<pre><code>ollama pull qwen2.5vl:7b          # ~6 GB; fits a 6 GB GPU with some CPU offload
+# .env
+VLM_BASE_URL=http://localhost:11434/v1
+VLM_MODEL=qwen2.5vl:7b</code></pre>
+<p>On Kaggle, serve <code>Qwen/Qwen2.5-VL-7B-Instruct</code> (or the AWQ build) with vLLM in a second session or on the second T4, and point <code>VLM_BASE_URL</code> at its tunnel. <code>VLM_API_KEY</code> falls back to <code>LLM_API_KEY</code>. The header shows both models; vision jobs wait only for the vision model.</p>
 <h3>Embeddings (optional)</h3>
 <pre><code>ollama pull nomic-embed-text
 # .env
@@ -248,9 +271,9 @@ EMBED_BASE_URL=http://localhost:11434/v1
 EMBED_MODEL=nomic-embed-text</code></pre>
 <p>With embeddings set, source search adds pgvector similarity to full-text search. Without them, full-text search alone is used. Changing <code>EMBED_MODEL</code> re-embeds chunks on the next generation.</p>
 
-<h2>14. Database and migrations</h2>
+<h2>15. Database and migrations</h2>
 <pre><code>cd backend
-uv run alembic upgrade head                         # apply all migrations
+uv run alembic upgrade head                         # apply all migrations (latest: 0005_image_analyses)
 uv run alembic current                              # show current revision
 uv run alembic revision --autogenerate -m "add x"   # after changing models; review the file!
 uv run alembic downgrade -1                         # undo the last one</code></pre>
@@ -259,14 +282,16 @@ uv run alembic downgrade -1                         # undo the last one</code></
 SELECT project_id, version, status, approved_by, approved_at FROM profile_versions ORDER BY created_at DESC;
 SELECT field_key, action, input, decided_by, carried_from FROM field_decisions ORDER BY decided_at DESC LIMIT 20;
 SELECT kind, version, status, profile_version, errors, warnings, seconds FROM documents ORDER BY created_at DESC;
-SELECT file_name, locator, left(text, 60), embedding_model FROM source_chunks LIMIT 10;</code></pre>
+SELECT file_name, locator, left(text, 60), embedding_model FROM source_chunks LIMIT 10;
+SELECT file_id, model, prompt_version, status, seconds, error FROM image_analyses ORDER BY created_at DESC;
+SELECT type, llm_backend, status, message FROM jobs WHERE llm_backend IS NOT NULL ORDER BY created_at DESC LIMIT 10;</code></pre>
 <p><b>Reset everything (deletes all data):</b></p>
 <pre><code>docker compose down -v                 # drops the Postgres volume
 Remove-Item -Recurse -Force data\storage
 docker compose up -d db
 cd backend; uv run alembic upgrade head</code></pre>
 
-<h2 class="newpage">15. API reference</h2>
+<h2 class="newpage">16. API reference</h2>
 <p>All routes are under <code>/api</code> and need <code>Authorization: Bearer &lt;token&gt;</code> except login and health. Interactive docs: <b>http://localhost:8000/docs</b>.</p>
 <table>
   <tr><th style="width:9%">Method</th><th style="width:44%">Path</th><th>Purpose</th></tr>
@@ -288,30 +313,32 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>GET</td><td>/projects/{id}/profile</td><td>Latest profile version</td></tr>
   <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}</td><td>A specific version</td></tr>
   <tr><td>GET</td><td>/projects/{id}/profile/versions/{n}/download</td><td>JSON download of the reviewed profile (<code>?extracted=true</code> for the raw extraction)</td></tr>
-  <tr><td>PUT</td><td>/projects/{id}/profile/versions/{n}/decisions/{field_key}</td><td>Gate 1 decision: <code>{"action": "accept|choose|edit|not_applicable", "choice"?, "input"?, "note"?}</code></td></tr>
+  <tr><td>PUT</td><td>/projects/{id}/profile/versions/{n}/decisions/{field_key}</td><td>Gate 1 decision: <code>{"action": "accept|choose|edit|not_applicable|reject", "choice"?, "input"?, "note"?}</code></td></tr>
   <tr><td>DELETE</td><td>/projects/{id}/profile/versions/{n}/decisions/{field_key}</td><td>Undo a decision</td></tr>
   <tr><td>POST</td><td>/projects/{id}/profile/versions/{n}/approve</td><td>Approve (<code>{"note"}</code>); 409 with the open items if blocked</td></tr>
   <tr><td>GET</td><td>/projects/{id}/profile/diff?from=a&amp;to=b</td><td>Diff of two versions</td></tr>
   <tr><td>GET</td><td>/projects/{id}/changelog?unreleased=bool</td><td>Change Log entries and Markdown</td></tr>
   <tr><td>GET</td><td>/projects/{id}/changelog/download</td><td>Change Log as a .md file</td></tr>
   <tr><td>GET / PUT</td><td>/projects/{id}/precedence</td><td>Read / change source precedence (<code>{"overrides": {"power": [...] or null}}</code>)</td></tr>
+  <tr><td>GET</td><td>/projects/{id}/image-analyses</td><td>Vision readings per file: status (ok/failed), current (matches the file, model and prompt), type (image/pages), model, error, seconds</td></tr>
   <tr><td>GET</td><td>/document-kinds</td><td>Document types and their sections</td></tr>
   <tr><td>GET / POST</td><td>/projects/{id}/documents</td><td>List generated documents / start generation (<code>{"kind", "profile_version"?}</code>; 409 without an approved profile)</td></tr>
   <tr><td>GET</td><td>/documents/{id}</td><td>A document: Markdown and per-section checks</td></tr>
   <tr><td>GET</td><td>/documents/{id}/download</td><td>Document as a .md file</td></tr>
 </table>
 
-<h2>16. Job types</h2>
+<h2>17. Job types</h2>
 <table>
   <tr><th style="width:20%">Type</th><th style="width:10%">LLM</th><th>What it does</th></tr>
   <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project (using the project's source precedence) and saves a new draft HardwareProfile version, carrying over unchanged Gate 1 decisions. Result: <code>{"version": n, "stats": {...}, "decisions_carried": k}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
   <tr><td>file_inventory</td><td>no</td><td>Checks every stored file against its SHA-256 and counts files by kind</td></tr>
   <tr><td>generate_document</td><td>yes</td><td>Payload <code>{"kind", "profile_version"?}</code>. Indexes source text, writes each section, validates, saves the next document version. Result: <code>{"document_id", "kind", "version", "status", "errors", "warnings", "profile_version", "chunks"}</code>. Start it from the Documents card or <code>POST /projects/{id}/documents</code>.</td></tr>
+  <tr><td>analyze_images</td><td>vision</td><td>Payload <code>{"force"?}</code>. Reads images and scanned PDFs with the VLM, stores one <code>image_analyses</code> row per file, skips current ones, then queues <code>extract_profile</code>. Result: <code>{"analyzed", "failed", "skipped", "errors", "extract_job_id"}</code>. An unusable reply is recorded as failed, not retried forever.</td></tr>
   <tr><td>llm_ping</td><td>yes</td><td>Sends a test prompt to the LLM; checks the Kaggle tunnel end to end</td></tr>
 </table>
-<p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>. Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
+<p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>; each job waits only for its own backend (text or vision). Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
 
-<h2 class="newpage">17. Configuration (.env)</h2>
+<h2 class="newpage">18. Configuration (.env)</h2>
 <table>
   <tr><th style="width:32%">Variable</th><th>Meaning</th></tr>
   <tr><td>ENVIRONMENT</td><td>development / production</td></tr>
@@ -324,13 +351,14 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>LLM_BASE_URL, LLM_API_KEY, LLM_MODEL</td><td>OpenAI-compatible text model (Kaggle tunnel or Ollama); empty = offline</td></tr>
   <tr><td>LLM_TIMEOUT_SECONDS, LLM_MAX_TOKENS, LLM_TEMPERATURE</td><td>Per-request timeout (180), reply length cap (1200) and temperature (0.3) for generation</td></tr>
   <tr><td>EMBED_BASE_URL, EMBED_API_KEY, EMBED_MODEL</td><td>Optional OpenAI-compatible embeddings endpoint for vector search (default model <code>nomic-embed-text</code>); empty = full-text only</td></tr>
-  <tr><td>VLM_BASE_URL, VLM_MODEL</td><td>Vision model endpoint (used from Phase 5)</td></tr>
+  <tr><td>VLM_BASE_URL, VLM_API_KEY, VLM_MODEL</td><td>OpenAI-compatible vision model (e.g. Ollama <code>qwen2.5vl:7b</code>); key falls back to LLM_API_KEY; empty = images stay pending</td></tr>
+  <tr><td>VLM_TIMEOUT_SECONDS, VLM_MAX_TOKENS</td><td>Per-image timeout (300) and reply cap (1500)</td></tr>
   <tr><td>WORKER_POLL_SECONDS</td><td>How often the worker looks for jobs</td></tr>
   <tr><td>JOB_HEARTBEAT_TIMEOUT_SECONDS</td><td>When a running job counts as stale</td></tr>
   <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
 </table>
 
-<h2>18. Troubleshooting</h2>
+<h2>19. Troubleshooting</h2>
 <table>
   <tr><th style="width:34%">Symptom</th><th>Fix</th></tr>
   <tr><td><code>os error 4551</code> / "Application Control policy has blocked this file"</td><td>Use <code>backend\py.ps1</code> (section 2.3, option B). Delete any half-made <code>backend\.venv</code>.</td></tr>
@@ -351,21 +379,28 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>Generate button disabled / "Approve a hardware profile"</td><td>Documents need an approved profile. Finish Gate 1 first.</td></tr>
   <tr><td>A section says "Left out"</td><td>It failed the value check twice. See its issues in Section checks; regenerate, or fix the profile.</td></tr>
   <tr><td>Generation fails with a timeout</td><td>Raise <code>LLM_TIMEOUT_SECONDS</code>, or use a smaller model. The job retries once.</td></tr>
+  <tr><td>Analyze images stays <i>waiting for vision model</i></td><td>Check <code>VLM_BASE_URL</code>/<code>VLM_MODEL</code> and <code>/api/llm/status</code> (the <code>vlm</code> part). With Ollama, <code>ollama list</code> must show the model and <code>ollama serve</code> must be running (it stops when the PC sleeps).</td></tr>
+  <tr><td>An image analysis shows <i>failed</i> ("No JSON object…")</td><td>The model answered in prose. Click Re-analyze images; if it repeats, try a larger VLM.</td></tr>
+  <tr><td>A suggestion is plainly wrong (e.g. a header listed as a switch)</td><td>Use <b>Reject suggestion</b> at Gate 1. The field is dropped on approval.</td></tr>
+  <tr><td>Boxes are offset on the image</td><td>Expected: VLM positions are approximate. Use the list next to the image.</td></tr>
+  <tr><td>A test fails only on your machine with your model name</td><td>Tests pin their own LLM settings in <code>tests/conftest.py</code>; pull the latest code.</td></tr>
+  <tr><td>Alembic hangs</td><td>Docker Desktop isn't running. Start it, <code>docker compose up -d db</code>, re-run.</td></tr>
   <tr><td>pytest can't import <code>app</code></td><td>Run pytest from <code>backend/</code>; <code>pythonpath = ["."]</code> is set in <code>pyproject.toml</code>.</td></tr>
 </table>
 
-<h2 class="newpage">19. Project layout</h2>
+<h2 class="newpage">20. Project layout</h2>
 <pre><code>hw-doc-agent/
 ├─ backend/
 │  ├─ app/
 │  │  ├─ api/          routes: auth, projects, files, jobs, profile (Gate 1, diff,
-│  │  │                change log), precedence, documents, system
+│  │  │                change log), precedence, documents, vision, system
 │  │  ├─ core/         config, db, security (JWT), storage
-│  │  ├─ models/       project, file, job, profile, document (SQLAlchemy)
+│  │  ├─ models/       project, file, job, profile, document, vision (SQLAlchemy)
 │  │  ├─ schemas/      API Pydantic models
 │  │  ├─ services/     file kind detection, profile loading (decisions applied)
 │  │  ├─ jobs/         registry, context, queue, handlers
-│  │  ├─ llm/          health check, OpenAI-compatible client (chat, embeddings)
+│  │  ├─ llm/          health check, OpenAI-compatible client (chat, vision, embeddings)
+│  │  ├─ vision/       schema, prompts, reader (images, scanned pages), findings
 │  │  ├─ docs/         facts, slots (validator), tables, templates, prompts, generator
 │  │  ├─ retrieval/    chunking, store (index + hybrid search)
 │  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
@@ -373,28 +408,27 @@ cd backend; uv run alembic upgrade head</code></pre>
 │  │  │                review (Gate 1), diff, changelog
 │  │  ├─ eval/         score.py (golden-set scorer + CLI)
 │  │  ├─ main.py       FastAPI app      worker.py   worker loop
-│  ├─ alembic/         0001_initial … 0003_gate1_review, 0004_documents
-│  ├─ tests/           132 tests
+│  ├─ alembic/         0001_initial … 0004_documents, 0005_image_analyses
+│  ├─ tests/           155 tests
 │  ├─ py.ps1           Windows helper (no venv)
 │  └─ pyproject.toml, uv.lock
 ├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
 │                      Precedence, Document), components (DocumentsCard,
-│                      Markdown, ...), lib (api, types, format)
+│                      ImageView, Markdown, ...), lib (api, types, format)
 ├─ samples/            make_samples.py, rs485-gateway/
 ├─ eval/               golden/, results/
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
 
-<h2>20. Regenerating these PDFs</h2>
+<h2>21. Regenerating these PDFs</h2>
 <p>The sources are HTML in <code>docs/guides/src/</code> with a shared stylesheet. Edit them, then run:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File docs\guides\build.ps1</code></pre>
 <p>It prints each page with headless Microsoft Edge into <code>docs/guides/*.pdf</code>.</p>
 
-<h2>21. What's next (Phase 5)</h2>
+<h2>22. What's next (Phase 6)</h2>
 <ul>
-  <li>Vision: send product and PCB photos to the VLM for suggestions (connector labels, LEDs, dimensions), shown at Gate 1 as <i>AI suggested</i> with the lowest precedence.</li>
-  <li>Use the VLM on scanned or image-only PDFs marked <i>pending_ai</i>.</li>
-  <li>Then Phase 6: Gate 2 document review, regenerate one section, DOCX/PDF export.</li>
+  <li><b>Phase 6</b>: Gate 2 document review (approve documents before export), regenerate one section, DOCX/PDF export, product images in generated documents.</li>
+  <li>A real-world golden set (public open-hardware files), including real board photos for the vision checks.</li>
 </ul>
 
 </body>

@@ -107,7 +107,7 @@ export interface Provenance {
   file_kind: string;
   locator: string;
   raw_text: string;
-  method: "deterministic" | "text_pattern" | "ocr" | "llm" | "manual";
+  method: "deterministic" | "text_pattern" | "ocr" | "llm" | "vision" | "manual";
   confidence: number;
 }
 
@@ -175,7 +175,7 @@ export interface SourceFile {
   name: string;
   kind: string;
   sha256: string;
-  status: "parsed" | "pending_ai" | "skipped" | "failed";
+  status: "parsed" | "pending_ai" | "ai_read" | "skipped" | "failed";
   role: string | null;
   message: string | null;
 }
@@ -201,6 +201,9 @@ export interface ProfileStats {
   interfaces: number;
   files_parsed: number;
   files_pending_ai: number;
+  files_ai_read?: number;
+  fields_ai_suggested?: number;
+  image_mismatches?: number;
   warnings: number;
 }
 
@@ -212,8 +215,43 @@ export interface HardwareProfile {
   pins: Pin[];
   interfaces: Interface[];
   files: SourceFile[];
+  images?: ImageFindings[]; // schema 1.1+
   warnings: ExtractionWarning[];
   stats: ProfileStats;
+}
+
+export type ImageCheck = "match" | "mismatch" | "only_image" | "info";
+
+export interface ImageItem {
+  kind: "connector" | "marking" | "component" | "led" | "button" | "switch" | "other";
+  label: string;
+  text: string | null;
+  bbox: [number, number, number, number] | null; // fractions of width / height
+  check: ImageCheck;
+  note: string | null;
+}
+
+export interface ImageFindings {
+  file_id: string;
+  file_name: string;
+  kind: string;
+  model: string;
+  width: number;
+  height: number;
+  items: ImageItem[];
+  summary: string | null;
+}
+
+export interface ImageAnalysis {
+  file_id: string;
+  file_name: string;
+  status: "ok" | "failed";
+  current: boolean;
+  type: "image" | "pages" | null;
+  model: string;
+  error: string | null;
+  seconds: number;
+  created_at: string;
 }
 
 export type ProfileVersionStatus = "draft" | "approved" | "superseded";
@@ -229,7 +267,7 @@ export interface ProfileVersionSummary {
   approval_note: string | null;
 }
 
-export type DecisionAction = "accept" | "choose" | "edit" | "not_applicable";
+export type DecisionAction = "accept" | "choose" | "edit" | "not_applicable" | "reject";
 
 export interface ObservationRef {
   file_id: string | null;

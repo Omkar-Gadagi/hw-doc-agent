@@ -3,6 +3,7 @@
 Works the same against the Kaggle vLLM tunnel, local Ollama, or a hosted endpoint.
 """
 
+import base64
 import re
 from dataclasses import dataclass
 
@@ -66,6 +67,42 @@ def chat_completion(
     return ChatResult(
         text=strip_thinking(data["choices"][0]["message"]["content"] or ""),
         model=data.get("model") or settings.llm_model,
+        prompt_tokens=usage.get("prompt_tokens", 0),
+        completion_tokens=usage.get("completion_tokens", 0),
+    )
+
+
+def vision_completion(settings: Settings, prompt: str, png: bytes) -> ChatResult:
+    """One image + one instruction to the vision model (OpenAI image_url content part)."""
+    if not settings.vlm_base_url:
+        raise LlmNotConfiguredError("VLM_BASE_URL is not set")
+    image_url = "data:image/png;base64," + base64.b64encode(png).decode()
+    body = {
+        "model": settings.vlm_model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": image_url}},
+                    {"type": "text", "text": prompt},
+                ],
+            }
+        ],
+        "max_tokens": settings.vlm_max_tokens,
+        "temperature": 0.0,
+    }
+    resp = httpx.post(
+        settings.vlm_base_url.rstrip("/") + "/chat/completions",
+        headers=auth_headers(settings.vlm_api_key or settings.llm_api_key),
+        json=body,
+        timeout=settings.vlm_timeout_seconds,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    usage = data.get("usage") or {}
+    return ChatResult(
+        text=strip_thinking(data["choices"][0]["message"]["content"] or ""),
+        model=data.get("model") or settings.vlm_model,
         prompt_tokens=usage.get("prompt_tokens", 0),
         completion_tokens=usage.get("completion_tokens", 0),
     )

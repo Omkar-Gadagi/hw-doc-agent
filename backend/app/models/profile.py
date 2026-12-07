@@ -58,7 +58,7 @@ class ProfileVersion(UUIDPkMixin, Base):
 class FieldDecision(UUIDPkMixin, Base):
     """An engineer's Gate 1 decision on one field of one draft profile version.
 
-    action: accept | choose | edit | not_applicable
+    action: accept | choose | edit | not_applicable | reject
     choice: for "choose", the chosen observation's {file_id, locator, display}
     input:  for "edit", what the engineer typed (parsed again when applied)
     """

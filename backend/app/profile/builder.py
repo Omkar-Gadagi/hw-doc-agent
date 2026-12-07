@@ -15,6 +15,7 @@ from app.profile.catalog import CATALOG
 from app.profile.interfaces import derive_interfaces
 from app.profile.precedence import Overrides, rank
 from app.profile.schema import (
+    AI_METHODS,
     BomLine,
     ExtractionWarning,
     FieldStatus,
@@ -30,6 +31,8 @@ from app.profile.schema import (
     count_stats,
 )
 from app.profile.units import measures_equal
+from app.vision.findings import apply_vision
+from app.vision.schema import VisionAnalysis
 
 SPREADSHEET_EXT = {".csv", ".tsv", ".xlsx", ".xlsm"}
 CONFIG_EXT = {".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".h", ".hpp", ".dts"}
@@ -101,21 +104,38 @@ def agree(a: Value, b: Value) -> bool:
 # ------------------------------------------------------------------ extraction dispatch
 
 
-def _extract(file: InputFile, role: str) -> tuple[ExtractionResult, SourceFileStatus, str | None]:
+def _from_transcript(file: InputFile, analysis: VisionAnalysis) -> ExtractionResult:
+    """Fields from the vision model's transcript of a scanned PDF. Only labelled values
+    are kept (not pins or BOM lines), and every one is an AI reading to confirm."""
+    res = ExtractionResult()
+    for page in analysis.pages:
+        part = extract_markdown(file, page.text, method=Method.VISION)
+        for f in part.fields:
+            f.source.locator = f"page={page.page};{f.source.locator}"
+            f.source.confidence = min(f.source.confidence, 0.5)
+        res.fields += part.fields
+    return res
+
+
+def _extract(
+    file: InputFile, role: str, analysis: VisionAnalysis | None = None
+) -> tuple[ExtractionResult, SourceFileStatus, str | None]:
     ext = file.path.suffix.lower()
     is_component = role.startswith("component:")
 
     if file.kind in IMAGE_KINDS:
+        if analysis is not None and analysis.type == "image":
+            return ExtractionResult(), SourceFileStatus.AI_READ, f"Read by {analysis.model}"
         return (
             ExtractionResult(),
             SourceFileStatus.PENDING_AI,
-            "Images are read by the vision model (Phase 4)",
+            "Not read yet: run Analyze images",
         )
     if ext in {".kicad_sch", ".kicad_pcb", ".net", ".sch"}:
         return (
             ExtractionResult(),
-            SourceFileStatus.PENDING_AI,
-            "Schematic parsing is planned for Phase 4",
+            SourceFileStatus.SKIPPED,
+            "Schematic parsing is not supported yet",
         )
     if ext in SPREADSHEET_EXT:
         return extract_spreadsheet(file), SourceFileStatus.PARSED, None
@@ -127,13 +147,17 @@ def _extract(file: InputFile, role: str) -> tuple[ExtractionResult, SourceFileSt
         if file.kind == "schematic":
             return (
                 ExtractionResult(),
-                SourceFileStatus.PENDING_AI,
-                "Schematics are read by the vision model (Phase 4)",
+                SourceFileStatus.SKIPPED,
+                "Schematic PDFs are not read yet",
             )
         # A component's pinout / ordering table is not the product's pin map or BOM.
         res, has_text = extract_pdf(file, allow_pins=not is_component, allow_bom=not is_component)
         if not has_text:
-            return res, SourceFileStatus.PENDING_AI, "No text layer: needs OCR / vision (Phase 4)"
+            if analysis is not None and analysis.type == "pages":
+                n = len(analysis.pages)
+                msg = f"Scanned: {n} page(s) transcribed by {analysis.model}"
+                return _from_transcript(file, analysis), SourceFileStatus.AI_READ, msg
+            return res, SourceFileStatus.PENDING_AI, "Scanned (no text layer): run Analyze images"
         return res, SourceFileStatus.PARSED, None
     if ext == ".xls":
         return ExtractionResult(), SourceFileStatus.SKIPPED, "Legacy .xls: re-save as .xlsx"
@@ -149,9 +173,16 @@ def _extract(file: InputFile, role: str) -> tuple[ExtractionResult, SourceFileSt
 
 def _sort_key(
     obs: Observation, category: str, overrides: Overrides | None
-) -> tuple[int, int, float]:
+) -> tuple[bool, int, int, float]:
+    # Model readings (vision, OCR) never outrank a parsed value, whatever the file kind.
+    is_ai = obs.source.method in AI_METHODS
     method_rank = 0 if obs.source.method == Method.DETERMINISTIC else 1
-    return (rank(category, obs.source.file_kind, overrides), method_rank, -obs.source.confidence)
+    return (
+        is_ai,
+        rank(category, obs.source.file_kind, overrides),
+        method_rank,
+        -obs.source.confidence,
+    )
 
 
 def _merge_fields(
@@ -180,16 +211,21 @@ def _merge_fields(
         winner = unique[0]
         disagree = [o for o in unique[1:] if not agree(winner.value, o.value)]
         note = None
+        status = FieldStatus.CONFLICT if disagree else FieldStatus.EXTRACTED
         if disagree:
             names = sorted({o.source.file_name for o in disagree})
             note = f"{len(disagree)} other reading(s) disagree ({', '.join(names)})"
+        elif all(o.source.method in AI_METHODS for o in unique):
+            status = FieldStatus.AI_SUGGESTED
+            names = sorted({o.source.file_name for o in unique})
+            note = f"Read by the vision model from {', '.join(names)}: confirm at Gate 1"
         fields[key] = ProfileField(
             key=key,
             label=first.label,
             category=first.category,
             value=winner.value,
             display=winner.display,
-            status=FieldStatus.CONFLICT if disagree else FieldStatus.EXTRACTED,
+            status=status,
             required=any(f.required for f in items),
             observations=unique,
             note=note,
@@ -246,9 +282,14 @@ def build_profile(
     files: list[InputFile],
     on_file: Callable[[int, int, str], None] | None = None,
     precedence: Overrides | None = None,
+    vision: dict[str, VisionAnalysis] | None = None,
 ) -> HardwareProfile:
     """on_file(index, total, name) is called before each file (progress reporting).
-    precedence: per-project overrides of the source order, {category: [file kinds]}."""
+    precedence: per-project overrides of the source order, {category: [file kinds]}.
+    vision: stored vision-model analyses by file id (str); only used if the file's
+    SHA-256 still matches."""
+    vision = vision or {}
+    analyzed: list[tuple[InputFile, VisionAnalysis]] = []
     warnings: list[ExtractionWarning] = []
     sources: list[SourceFile] = []
     raw_fields: list[RawField] = []
@@ -266,8 +307,13 @@ def build_profile(
             mpn = component_for(file, mpns)
             if mpn:
                 role = f"component:{mpn}"
+        analysis = vision.get(str(file.file_id))
+        if analysis is not None and analysis.sha256 != file.sha256:
+            analysis = None
+        if analysis is not None and analysis.type == "image" and file.kind in IMAGE_KINDS:
+            analyzed.append((file, analysis))
         try:
-            res, status, message = _extract(file, role)
+            res, status, message = _extract(file, role, analysis)
         except Exception as exc:  # one bad file must not sink the whole profile
             res, status, message = ExtractionResult(), SourceFileStatus.FAILED, str(exc)[:300]
             warnings.append(
@@ -298,6 +344,11 @@ def build_profile(
             )
         )
 
+    pins = _dedupe_pins(pins, warnings, precedence)
+    vision_fields, images, vision_warnings = apply_vision(analyzed, pins, bom, raw_fields)
+    raw_fields += vision_fields
+    warnings += vision_warnings
+
     fields = _merge_fields(raw_fields, precedence)
     for fd in CATALOG:
         if fd.required and fd.key not in fields:
@@ -310,7 +361,6 @@ def build_profile(
                 note="Not found in any file: fill at Gate 1 or via AI-assisted extraction",
             )
 
-    pins = _dedupe_pins(pins, warnings, precedence)
     _check_bom(bom, warnings)
     interfaces = derive_interfaces(pins)
 
@@ -321,6 +371,7 @@ def build_profile(
         pins=pins,
         interfaces=interfaces,
         files=sources,
+        images=images,
         warnings=warnings,
     )
     profile.stats = count_stats(profile)

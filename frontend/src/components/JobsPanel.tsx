@@ -6,7 +6,7 @@ import { ACTIVE_JOB_STATUSES, type Job, type JobStatus } from "../lib/types";
 import { Button, ErrorText, Spinner } from "./ui";
 
 // Started from their own UI (they need a payload), not from the generic buttons.
-const PAYLOAD_JOBS = ["generate_document"];
+const PAYLOAD_JOBS = ["generate_document", "analyze_images"];
 
 const STATUS_STYLE: Record<JobStatus, string> = {
   queued: "bg-slate-100 text-slate-700",
@@ -98,6 +98,8 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (lastExtract && lastExtract !== seenExtract.current) {
       queryClient.invalidateQueries({ queryKey: ["profile-versions", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["profile-version", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["image-analyses", projectId] });
       queryClient.invalidateQueries({ queryKey: ["changelog", projectId] });
     }
     seenExtract.current = lastExtract;

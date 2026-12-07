@@ -147,7 +147,14 @@ QUICK_START = DocTemplate(
             "connect power, connect each interface, connect the console or PC, power on, and "
             "check it works. One or two sentences per "
             "step. Use connector and signal names from the PIN LIST.",
-            facts=("power.", "interface.", "connector.", "firmware.version", "mechanical.mounting"),
+            facts=(
+                "power.",
+                "interface.",
+                "connector.",
+                "firmware.version",
+                "mechanical.mounting",
+                "ui.",
+            ),
             must_mention=("power.input_voltage",),
             length="6-9 steps",
             retrieval="setup install mount connect power console",
@@ -158,8 +165,8 @@ QUICK_START = DocTemplate(
             "Troubleshooting",
             "prose",
             "Write a bulleted list of 4 to 6 common problems, each as "
-            "'**Problem**: what to check'.",
-            facts=("power.", "interface.", "firmware.version", "connectors.list"),
+            "'**Problem**: what to check'. If FACTS list LED indicators, say which LED to look at.",
+            facts=("power.", "interface.", "firmware.version", "connectors.list", "ui."),
             length="4-6 bullets",
             retrieval="troubleshooting problem error led",
         ),

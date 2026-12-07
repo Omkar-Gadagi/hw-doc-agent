@@ -10,6 +10,8 @@ Actions:
   edit            type a value; it is parsed like a source value and becomes a
                   "manual" observation that outranks every file
   not_applicable  a required field that does not apply to this product
+  reject          an AI suggestion (only model readings) that is wrong: the field is
+                  left out of the approved profile
 """
 
 from datetime import datetime
@@ -20,6 +22,7 @@ from pydantic import BaseModel
 from app.extractors.fields import value_from_text
 from app.profile.catalog import BY_KEY, FieldDef
 from app.profile.schema import (
+    AI_METHODS,
     OPEN_STATUSES,
     FieldStatus,
     HardwareProfile,
@@ -32,7 +35,8 @@ from app.profile.schema import (
 )
 from app.profile.units import CANONICAL
 
-Action = Literal["accept", "choose", "edit", "not_applicable"]
+Action = Literal["accept", "choose", "edit", "not_applicable", "reject"]
+REJECTED = "Rejected (AI suggestion)"
 
 
 class DecisionError(ValueError):
@@ -122,6 +126,10 @@ def validate(profile: HardwareProfile, d: Decision) -> None:
         parse_manual(d.field_key, f, d.input or "")
     elif d.action == "not_applicable" and not f.required:
         raise DecisionError("Only required fields can be marked not applicable")
+    elif d.action == "reject" and (
+        not f.observations or any(o.source.method not in AI_METHODS for o in f.observations)
+    ):
+        raise DecisionError("Only AI suggestions can be rejected; edit the value instead")
 
 
 # ------------------------------------------------------------------ apply
@@ -161,6 +169,10 @@ def _apply_one(f: ProfileField, d: Decision) -> ProfileField:
         f.value, f.display = None, "Not applicable"
         f.status = FieldStatus.APPROVED
         f.note = f"Marked not applicable by {who}"
+    elif d.action == "reject":
+        f.value, f.display = None, REJECTED
+        f.status = FieldStatus.APPROVED
+        f.note = f"AI suggestion rejected by {who}"
     if d.note:
         f.note = f"{f.note}: {d.note}"
     return f
@@ -194,6 +206,9 @@ def finalize(reviewed: HardwareProfile) -> HardwareProfile:
     if open_items(reviewed):
         raise DecisionError("Profile still has open items")
     out = reviewed.model_copy(deep=True)
+    # Rejected AI suggestions are not part of the approved product (the decision is
+    # still in the audit trail).
+    out.fields = {k: f for k, f in out.fields.items() if f.display != REJECTED}
     for f in out.fields.values():
         if f.status == FieldStatus.EXTRACTED:
             f.status = FieldStatus.APPROVED

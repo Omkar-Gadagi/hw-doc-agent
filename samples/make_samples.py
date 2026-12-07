@@ -217,9 +217,63 @@ def component_datasheet() -> None:
 
 
 def board_photo() -> None:
-    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 64, 40), False)
-    pix.set_rect(pix.irect, (20, 110, 60))
-    pix.save(OUT / "PCB_top.png")
+    """A drawn top view of the board with silkscreen, for the vision model to read.
+
+    Planted for the image checks: every pin-map connector is visible (J1-J4), plus a
+    J5 debug header that is NOT in the pin map; U3 is marked TJA1051T although the BOM
+    says TCAN1042 (a substituted part); LEDs PWR/RUN/ERR and a RESET button exist only
+    on the board, so they become AI suggestions.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=800, height=500)
+    green, gold, white, black = (0.05, 0.36, 0.2), (0.85, 0.68, 0.25), (1, 1, 1), (0.08, 0.08, 0.08)
+    page.draw_rect(pymupdf.Rect(0, 0, 800, 500), color=None, fill=(0.15, 0.15, 0.15))
+    page.draw_rect(pymupdf.Rect(30, 30, 770, 470), color=gold, fill=green, width=2, radius=0.03)
+    for x, y in ((50, 50), (750, 50), (50, 450), (750, 450)):  # mounting holes
+        page.draw_circle((x, y), 9, color=gold, fill=(0.15, 0.15, 0.15), width=3)
+
+    def label(x: float, y: float, text: str, size: float = 13) -> None:
+        page.insert_text((x, y), text, fontsize=size, fontname="hebo", color=white)
+
+    def chip(r: pymupdf.Rect, ref: str, marking: str, pins: int) -> None:
+        page.draw_rect(r, color=None, fill=black)
+        step = r.width / (pins + 1)
+        for i in range(1, pins + 1):
+            x = r.x0 + i * step
+            page.draw_line((x, r.y0 - 6), (x, r.y0), color=gold, width=2)
+            page.draw_line((x, r.y1), (x, r.y1 + 6), color=gold, width=2)
+        page.insert_text((r.x0 + 6, r.y0 + r.height / 2 + 4), marking, fontsize=10, color=white)
+        label(r.x0, r.y0 - 12, ref, 12)
+
+    def terminal(x: float, y: float, n: int, ref: str, names: list[str]) -> None:
+        page.draw_rect(pymupdf.Rect(x, y, x + 34, y + 30 * n), color=None, fill=(0.1, 0.45, 0.2))
+        for i in range(n):
+            page.draw_circle((x + 17, y + 15 + 30 * i), 8, color=(0.7, 0.7, 0.7), width=3)
+            label(x + 40, y + 20 + 30 * i, names[i], 10)
+        label(x, y - 8, ref)
+
+    terminal(60, 90, 2, "J1", ["VIN", "GND"])
+    terminal(60, 230, 3, "J2", ["A", "B", "GND_ISO"])
+    terminal(60, 360, 3, "J3", ["CAN_H", "CAN_L", "GND"])
+    page.draw_rect(pymupdf.Rect(712, 220, 770, 262), color=(0.6, 0.6, 0.6), fill=(0.75, 0.75, 0.78), radius=0.3)
+    label(690, 210, "J4 USB-C")
+    for i in range(4):  # unpopulated SWD header
+        page.draw_circle((600 + 18 * i, 440), 5, color=gold, fill=black, width=2)
+    label(592, 425, "J5 SWD")
+
+    chip(pymupdf.Rect(330, 150, 470, 290), "U1", "STM32F407VGT6", 10)
+    chip(pymupdf.Rect(200, 230, 280, 270), "U2", "MAX3485", 4)
+    chip(pymupdf.Rect(200, 370, 280, 410), "U3", "TJA1051T", 4)
+    chip(pymupdf.Rect(200, 90, 280, 130), "U4", "LMR36015", 4)
+    for i, (name, col) in enumerate((("PWR", (0.1, 0.9, 0.2)), ("RUN", (0.1, 0.6, 1)), ("ERR", (1, 0.2, 0.1)))):
+        x = 560 + 50 * i
+        page.draw_rect(pymupdf.Rect(x, 90, x + 16, 100), color=None, fill=col)
+        label(x - 4, 120, name, 11)
+    page.draw_rect(pymupdf.Rect(560, 330, 590, 360), color=(0.6, 0.6, 0.6), fill=(0.3, 0.3, 0.3))
+    page.draw_circle((575, 345), 9, color=None, fill=(0.85, 0.2, 0.2))
+    label(545, 380, "RESET", 11)
+    label(500, 465, "IGW-485C  REV B  (c) 2026", 14)
+    page.get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5)).save(OUT / "PCB_top.png")
 
 
 def main() -> None:

@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1: images (vision findings)
 
 
 class Method(StrEnum):
@@ -19,7 +19,13 @@ class Method(StrEnum):
     TEXT_PATTERN = "text_pattern"  # matched in free text (README, PDF text lines)
     OCR = "ocr"
     LLM = "llm"
+    VISION = "vision"  # read from an image (or a scanned page) by the vision model
     MANUAL = "manual"
+
+
+# Readings made by a model. They never win over a parsed value, and a field supported
+# only by them is ai_suggested until an engineer accepts it at Gate 1.
+AI_METHODS = frozenset({Method.OCR, Method.LLM, Method.VISION})
 
 
 class Provenance(BaseModel):
@@ -59,7 +65,7 @@ class FieldStatus(StrEnum):
     EXTRACTED = "extracted"  # found, all sources agree
     CONFLICT = "conflict"  # sources disagree: engineer must resolve at Gate 1
     MISSING = "missing"  # required but not found: AI-assisted fill (Phase 4) or manual
-    AI_SUGGESTED = "ai_suggested"  # Phase 4
+    AI_SUGGESTED = "ai_suggested"  # only model readings (vision / OCR): confirm at Gate 1
     APPROVED = "approved"  # confirmed by an engineer at Gate 1
     EDITED = "edited"  # value typed by an engineer at Gate 1
 
@@ -111,7 +117,8 @@ class Interface(BaseModel):
 
 class SourceFileStatus(StrEnum):
     PARSED = "parsed"
-    PENDING_AI = "pending_ai"  # images / scanned schematics: read by the VLM in Phase 4
+    PENDING_AI = "pending_ai"  # images / scanned pages not yet read by the vision model
+    AI_READ = "ai_read"  # read by the vision model; its readings are suggestions
     SKIPPED = "skipped"
     FAILED = "failed"
 
@@ -124,6 +131,32 @@ class SourceFile(BaseModel):
     status: SourceFileStatus
     role: str | None = None  # "product", "component:MAX3485"
     message: str | None = None
+
+
+ImageItemKind = Literal["connector", "marking", "component", "led", "button", "switch", "other"]
+CheckResult = Literal["match", "mismatch", "only_image", "info"]
+
+
+class ImageItem(BaseModel):
+    """Something the vision model saw, and what the checks made of it."""
+
+    kind: ImageItemKind
+    label: str  # "J2", "U3", "PWR", "IGW-485C"
+    text: str | None = None  # marking / extra text read on the part
+    bbox: list[float] | None = None  # x0, y0, x1, y1 as fractions of width / height
+    check: CheckResult = "info"
+    note: str | None = None
+
+
+class ImageFindings(BaseModel):
+    file_id: uuid.UUID
+    file_name: str
+    kind: str
+    model: str
+    width: int
+    height: int
+    items: list[ImageItem] = Field(default_factory=list)
+    summary: str | None = None  # model's one-line description
 
 
 class ExtractionWarning(BaseModel):
@@ -147,6 +180,9 @@ class ProfileStats(BaseModel):
     interfaces: int = 0
     files_parsed: int = 0
     files_pending_ai: int = 0
+    files_ai_read: int = 0
+    fields_ai_suggested: int = 0
+    image_mismatches: int = 0
     warnings: int = 0
 
 
@@ -158,6 +194,7 @@ class HardwareProfile(BaseModel):
     pins: list[Pin] = Field(default_factory=list)
     interfaces: list[Interface] = Field(default_factory=list)
     files: list[SourceFile] = Field(default_factory=list)
+    images: list[ImageFindings] = Field(default_factory=list)
     warnings: list[ExtractionWarning] = Field(default_factory=list)
     stats: ProfileStats = Field(default_factory=ProfileStats)
 
@@ -185,5 +222,10 @@ def count_stats(profile: HardwareProfile) -> ProfileStats:
         interfaces=len(profile.interfaces),
         files_parsed=sum(s.status == SourceFileStatus.PARSED for s in profile.files),
         files_pending_ai=sum(s.status == SourceFileStatus.PENDING_AI for s in profile.files),
+        files_ai_read=sum(s.status == SourceFileStatus.AI_READ for s in profile.files),
+        fields_ai_suggested=n(FieldStatus.AI_SUGGESTED),
+        image_mismatches=sum(
+            i.check in ("mismatch", "only_image") for img in profile.images for i in img.items
+        ),
         warnings=len(profile.warnings),
     )
