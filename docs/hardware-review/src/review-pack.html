@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>hw-doc-agent: Review Pack for the Hardware Team</title>
+<link rel="stylesheet" href="../../guides/src/guide.css">
+<style>
+  .flow { display: flex; align-items: stretch; gap: 4px; margin: 8px 0 12px; break-inside: avoid; }
+  .flow .step { flex: 1; border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 5px; padding: 5px 6px; background: #f8fafc; font-size: 8.5pt; line-height: 1.3; }
+  .flow .step b { display: block; font-size: 9pt; margin-bottom: 2px; }
+  .flow .step.human { border-top-color: #d97706; background: var(--warn-soft); }
+  .flow .arrow { align-self: center; color: var(--muted); font-size: 12pt; }
+  .board { position: relative; width: 100%; break-inside: avoid; margin: 6px 0 4px; }
+  .board img { width: 100%; display: block; border-radius: 4px; }
+  .board .bx { position: absolute; border: 2px solid #0f766e; border-radius: 2px; }
+  .board .bx span { position: absolute; top: -15px; left: -2px; background: #0f766e; color: #fff; font-size: 7pt; padding: 0 3px; white-space: nowrap; border-radius: 2px; }
+  .board .bx.bad { border-color: #dc2626; } .board .bx.bad span { background: #dc2626; }
+  .board .bx.warn { border-color: #d97706; } .board .bx.warn span { background: #d97706; }
+  .board .bx.info { border-color: #7c3aed; } .board .bx.info span { background: #7c3aed; }
+  .check { table-layout: fixed; }
+  .check th:nth-child(1) { width: 7mm; } .check th:nth-child(2) { width: 52%; } .check th:nth-child(3), .check th:nth-child(4) { width: 13mm; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 600; padding: 0 5px; border-radius: 3px; }
+  .tag.ok { background: var(--accent-soft); color: var(--accent); }
+  .tag.w { background: var(--warn-soft); color: var(--warn); }
+  .tag.b { background: #fee2e2; color: var(--bad); }
+  td.win { font-weight: 600; }
+  .lose { color: var(--muted); text-decoration: line-through; }
+  .twocol { columns: 2; column-gap: 8mm; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="kicker">hw-doc-agent · Review pack</div>
+  <h1>Please check what our documentation tool produced</h1>
+  <p class="sub">A request to the hardware team: look at the engineering files we gave the tool and the three documents it wrote from them, and tell us what is wrong, missing or misleading.</p>
+  <div class="meta">
+    <span class="badge">Sample board: IGW-485C rev B</span><span class="badge">About 45 minutes</span>
+    <p>Inside: what the tool does (1 page) · the input files · how the tool handled disagreements and the board photo · a checklist to fill in · the three generated documents (Appendices A to C).</p>
+  </div>
+</section>
+
+<h2>1. What the tool does</h2>
+<p><b>hw-doc-agent</b> turns a board's engineering files (BOM, pin map, spec sheet, datasheets, firmware config, README, board photos) into customer-facing documents: a <b>Datasheet / Technical Specification</b>, a <b>Pin &amp; Wiring Guide</b> and a <b>Quick Start Guide</b>, exported as PDF or Word.</p>
+
+<div class="flow">
+  <div class="step"><b>1 · Upload</b>The engineering files for one board.</div><div class="arrow">→</div>
+  <div class="step"><b>2 · Read</b>Values are read from tables, text and config files, each with its file and row.</div><div class="arrow">→</div>
+  <div class="step"><b>3 · Compare</b>When files disagree, the field is flagged. The board photo is checked against the BOM and pin map.</div><div class="arrow">→</div>
+  <div class="step human"><b>4 · Engineer review</b>A person accepts, corrects or rejects every flagged value, then approves the fact sheet.</div><div class="arrow">→</div>
+  <div class="step"><b>5 · Write</b>The AI writes the documents using only the approved values.</div><div class="arrow">→</div>
+  <div class="step human"><b>6 · Document review</b>A person edits or rewrites sections, approves, then exports PDF or Word.</div>
+</div>
+
+<h3>The rules that matter for you</h3>
+<ul>
+  <li><b>The AI does not supply numbers.</b> Voltages, currents, temperatures, pin assignments, part numbers and baud rates come only from the uploaded files. The AI writes the sentences around them. Every number in a sentence is checked against the approved values, and a section that mentions a value that isn't there is blocked.</li>
+  <li><b>Every value can be traced.</b> For each value the tool knows the file and location it came from, for example <i>electrical_specs.xlsx, sheet Electrical, row 2</i>.</li>
+  <li><b>Disagreements are never hidden.</b> If two files give different values, the tool picks one by a fixed source ranking (the spec sheet outranks the README, for example) but marks the field for a person to decide.</li>
+  <li><b>Photos give suggestions only.</b> Anything read from a board photo (LEDs, buttons, chip markings) must be confirmed by a person before it can appear in a document.</li>
+</ul>
+<div class="box warn"><h4>Why we need you</h4>The person who did the reviews (steps 4 and 6) is a software engineer. The tool shows that every value matches a source file. It cannot tell whether the source files are right, or whether the wording makes engineering sense. That's the part we need you for.</div>
+
+<h2 class="newpage">2. The sample board and what we are asking</h2>
+<div class="box warn"><h4>This is a test board, not a real product</h4>The <b>IGW-485C RS485 Industrial Gateway</b> and its files were created to test the tool. It is an STM32F407 board with RS485 (Modbus RTU), CAN and a USB-C console, 9–36 V input, mounted on a DIN rail. Some sample files were written to disagree on purpose. The MAX3485 file is a short made-up excerpt, not the real vendor datasheet.</div>
+<p>Please judge two things:</p>
+<ol>
+  <li><b>Faithfulness:</b> does each document say what the input files say, without inventing, dropping or twisting anything?</li>
+  <li><b>Engineering sense:</b> would you publish this? Look for values that cannot all be true together, wiring advice that is wrong or dangerous, conditions that were dropped (for example "on RS485 lines only"), and missing information a customer needs.</li>
+</ol>
+<p>Then, if you're willing: <b>give us the real files for one of your own boards</b> (BOM, pinout, spec sheet, a photo). Testing on a real board is the next step.</p>
+
+<h3>How to review (about 45 minutes)</h3>
+<ol>
+  <li>Skim the inputs in section 3 (10 minutes).</li>
+  <li>Read sections 4 and 5: the disagreements between files and what the tool read from the photo (5 minutes).</li>
+  <li>Read the three documents in Appendices A to C (20 minutes).</li>
+  <li>Fill in the checklist in section 6, and add anything else you notice (10 minutes).</li>
+</ol>
+
+<h2 class="newpage">3. The inputs: 9 files</h2>
+<table>
+  <tr><th>File</th><th>Type</th><th>What the tool takes from it</th></tr>
+  <tr><td>electrical_specs.xlsx</td><td>Spec sheet</td><td>Electrical ratings (Min/Typ/Max), environment, mechanical, product identity</td></tr>
+  <tr><td>connector_pinout.xlsx</td><td>Pin map</td><td>Connectors, pins, signals, direction, voltage</td></tr>
+  <tr><td>Gateway_BOM_revB.csv</td><td>BOM</td><td>Parts, manufacturer part numbers, quantities, not-fitted parts</td></tr>
+  <tr><td>IGW-485C_Datasheet.pdf</td><td>Product datasheet (old)</td><td>Ratings table and product facts, compared with the spec sheet</td></tr>
+  <tr><td>MAX3485.pdf</td><td>Component datasheet</td><td>RS485 transceiver limits</td></tr>
+  <tr><td>board_config.h, config.yaml</td><td>Firmware config</td><td>Firmware version, default baud rates, bitrate, Modbus address, watchdog</td></tr>
+  <tr><td>README.md</td><td>README</td><td>Short description and key specs, the lowest-ranked source</td></tr>
+  <tr><td>PCB_top.png</td><td>Board photo</td><td>Read by a vision model: connectors, chip markings, LEDs, buttons</td></tr>
+</table>
+
+<h3>electrical_specs.xlsx: sheet "Electrical"</h3>
+<table>
+  <tr><th>Parameter</th><th>Min</th><th>Typ</th><th>Max</th><th>Unit</th><th>Conditions</th></tr>
+  <tr><td>Input voltage</td><td>9</td><td>24</td><td>36</td><td>VDC</td><td>Reverse-polarity protected</td></tr>
+  <tr><td>Input current</td><td></td><td>85</td><td>160</td><td>mA</td><td>at 24 V</td></tr>
+  <tr><td>Power consumption</td><td></td><td></td><td>2</td><td>W</td><td></td></tr>
+  <tr><td>RS485 baud rate</td><td>1200</td><td></td><td>921600</td><td>bps</td><td></td></tr>
+  <tr><td>CAN bitrate</td><td></td><td>500</td><td>1000</td><td>kbps</td><td></td></tr>
+  <tr><td>ESD protection</td><td></td><td></td><td>15</td><td>kV</td><td>IEC 61000-4-2 contact, RS485 lines</td></tr>
+  <tr><td>Operating temperature</td><td>-40</td><td></td><td>85</td><td>°C</td><td></td></tr>
+  <tr><td>Storage temperature</td><td>-40</td><td></td><td>105</td><td>°C</td><td></td></tr>
+  <tr><td>Humidity</td><td>5</td><td></td><td>95</td><td>%RH</td><td>non-condensing</td></tr>
+</table>
+<p class="small">Sheet "General": product name RS485 Industrial Gateway · model IGW-485C · hardware revision B · 100 × 60 × 25 mm · 120 g · IP20 · DIN rail (TS35) · STM32F407 Cortex-M4 · MTBF 250 000 h.</p>
+
+<h3>connector_pinout.xlsx</h3>
+<table>
+  <tr><th>Connector</th><th>Pin</th><th>Signal</th><th>Direction</th><th>Voltage (V)</th><th>Description</th></tr>
+  <tr><td>J1</td><td>1</td><td>VIN</td><td>Power</td><td>9–36</td><td>Supply input +</td></tr>
+  <tr><td></td><td>2</td><td>GND</td><td>Ground</td><td></td><td>Supply return</td></tr>
+  <tr><td>J2</td><td>1</td><td>RS485_A</td><td>I/O</td><td></td><td>RS485 non-inverting</td></tr>
+  <tr><td></td><td>2</td><td>RS485_B</td><td>I/O</td><td></td><td>RS485 inverting</td></tr>
+  <tr><td></td><td>3</td><td>GND_ISO</td><td>Ground</td><td></td><td>RS485 reference</td></tr>
+  <tr><td>J3</td><td>1</td><td>CAN_H</td><td>I/O</td><td></td><td>CAN high</td></tr>
+  <tr><td></td><td>2</td><td>CAN_L</td><td>I/O</td><td></td><td>CAN low</td></tr>
+  <tr><td></td><td>3</td><td>GND</td><td>Ground</td><td></td><td>CAN reference</td></tr>
+  <tr><td>J4 (USB-C)</td><td>A6</td><td>USB_DP</td><td>I/O</td><td>3.3</td><td>USB data +</td></tr>
+  <tr><td></td><td>A7</td><td>USB_DM</td><td>I/O</td><td>3.3</td><td>USB data −</td></tr>
+  <tr><td></td><td>A4</td><td>VBUS</td><td>Power</td><td>5</td><td>USB bus power</td></tr>
+</table>
+
+<h3>Gateway_BOM_revB.csv</h3>
+<table>
+  <tr><th>Ref</th><th>Qty</th><th>Part</th><th>Manufacturer</th><th>Description</th></tr>
+  <tr><td>U1</td><td>1</td><td>STM32F407VGT6</td><td>STMicroelectronics</td><td>MCU ARM Cortex-M4 168 MHz, LQFP-100</td></tr>
+  <tr><td>U2</td><td>1</td><td>MAX3485ESA+</td><td>Analog Devices</td><td>RS485 transceiver 3.3 V</td></tr>
+  <tr><td>U3</td><td>1</td><td>TCAN1042HGVDRQ1</td><td>Texas Instruments</td><td>CAN FD transceiver</td></tr>
+  <tr><td>U4</td><td>1</td><td>LMR36015FSCRNXR</td><td>Texas Instruments</td><td>Buck 4.2–60 V to 3.3 V</td></tr>
+  <tr><td>R1–R4</td><td>4</td><td>10k 1%</td><td>Yageo</td><td>Resistor</td></tr>
+  <tr><td>R5, R6</td><td>2</td><td>120R</td><td>Yageo</td><td>RS485/CAN termination</td></tr>
+  <tr><td>C1–C6</td><td>6</td><td>100 nF</td><td>Murata</td><td>Decoupling</td></tr>
+  <tr><td>D1</td><td>1</td><td>SMBJ36A</td><td>Littelfuse</td><td>TVS input protection</td></tr>
+  <tr><td>J1</td><td>1</td><td>2-pin 5.08 mm</td><td>Phoenix Contact</td><td>Power input terminal</td></tr>
+  <tr><td>J2, J3</td><td>2</td><td>3-pin 5.08 mm</td><td>Phoenix Contact</td><td>RS485 terminal, CAN terminal</td></tr>
+  <tr><td>J4</td><td>1</td><td>USB4105-GF-A</td><td>GCT</td><td>USB-C debug/console</td></tr>
+  <tr><td>R7</td><td>1</td><td>0R</td><td>Yageo</td><td>Option jumper, <b>not fitted</b></td></tr>
+</table>
+
+<div class="grid2">
+<div>
+<h3>IGW-485C_Datasheet.pdf (old datasheet)</h3>
+<p class="small">Model IGW-485C, hardware rev B · power max 2 W · 100 × 60 × 25 mm · CE, FCC Part 15 Class A, RoHS · input 9 / 24 / 36 V · operating −40 to 85 °C · isolation 2500 V.</p>
+<h3>MAX3485.pdf (excerpt)</h3>
+<p class="small">3.3 V RS-485/RS-422 transceiver · VCC 3.0–3.6 V · ICC 1.1 typ / 2.2 max mA · 10 Mbps · −40 to 85 °C · pins RO, RE, A, B…</p>
+<h3>README.md</h3>
+<p class="small">"DIN-rail gateway bridging RS485 (Modbus RTU) and CAN to USB" · input 9–36 VDC · operating <b>−20 to 70 °C</b> · firmware 1.4.2 · RS485 2-wire, <b>isolated</b> · CAN FD capable · USB-C console.</p>
+</div>
+<div>
+<h3>board_config.h and config.yaml</h3>
+<pre>HW_REVISION   "B"
+FW_VERSION    "1.4.2"
+RS485_BAUD    115200
+CAN_BITRATE   500000
+LED_BLINK_MS  500
+
+firmware.build      2026-11-28
+rs485.parity        none
+rs485.modbus_address 1
+console.baud        115200
+watchdog_ms         2000</pre>
+</div>
+</div>
+
+<h2 class="newpage">4. Where the files disagreed, and what was used</h2>
+<p>These fields had more than one source. The <b>bold</b> value is what the documents use. Values with different meanings (a supported range and a firmware default, for example) were kept apart.</p>
+<table>
+  <tr><th>Field</th><th>Sources and values</th><th>Used in documents</th><th>Why</th></tr>
+  <tr><td>Input voltage</td><td>spec sheet 9 / 24 / 36 V · old datasheet 9 / 24 / 36 V · README 9–36 V · pin map 9–36 V</td><td class="win">9–36 V (typ 24 V)</td><td>All sources agree</td></tr>
+  <tr><td>Operating temperature</td><td>spec sheet −40 to 85 °C · old datasheet −40 to 85 °C · README <span class="lose">−20 to 70 °C</span></td><td class="win">−40 to 85 °C</td><td>The spec sheet outranks the README; the reviewer accepted it</td></tr>
+  <tr><td>RS485 baud rate</td><td>spec sheet 1200–921 600 bps · firmware default 115 200</td><td class="win">1.2–921.6 kbps supported; 115 200 default</td><td>Range from the spec sheet, default from the firmware</td></tr>
+  <tr><td>CAN bitrate</td><td>spec sheet 500 typ / 1000 max kbps · firmware 500 000</td><td class="win">500 kbps (max 1000)</td><td>Agree</td></tr>
+  <tr><td>Firmware version</td><td>board_config.h · config.yaml · README: all 1.4.2</td><td class="win">1.4.2</td><td>Agree</td></tr>
+  <tr><td>Model, revision</td><td>spec sheet · board_config.h · old datasheet · photo silkscreen: IGW-485C rev B</td><td class="win">IGW-485C, rev B</td><td>Agree</td></tr>
+</table>
+<div class="box"><h4>Note on an earlier run</h4>An earlier version of these documents said <b>9–48 V</b>. That was a value typed in while testing the review screen, and it wasn't in any file. It has been removed and these documents use the sourced 9–36 V. Typed corrections like that are recorded in the tool's audit trail and are always shown as "edited", so they can't slip through unnoticed.</div>
+
+<h2 class="newpage">5. What the tool read from the board photo</h2>
+<p>A vision model looked at <code>PCB_top.png</code> and compared what it saw with the BOM and pin map. Boxes are approximate. <span class="tag ok">match</span> agrees with the BOM or pin map, <span class="tag b">mismatch</span> disagrees, <span class="tag w">not in pin map</span> is on the board but in no file, and purple items (LEDs, button) come only from the photo. They were confirmed by the reviewer and then used in the Quick Start Guide.</p>
+<div class="board">
+  <img src="../../../samples/rs485-gateway/PCB_top.png" alt="PCB_top.png">
+  <div class="bx" style="left:4.17%;top:13.33%;width:4.16%;height:6.67%"><span>J1</span></div>
+  <div class="bx" style="left:4.17%;top:33.33%;width:4.16%;height:6.67%"><span>J2</span></div>
+  <div class="bx" style="left:4.17%;top:46.67%;width:4.16%;height:6.66%"><span>J3</span></div>
+  <div class="bx" style="left:83.33%;top:33.33%;width:12.5%;height:13.34%"><span>J4</span></div>
+  <div class="bx warn" style="left:79.17%;top:73.33%;width:8.33%;height:6.67%"><span>J5 not in pin map</span></div>
+  <div class="bx" style="left:41.67%;top:20%;width:16.66%;height:33.33%"><span>U1 STM32F407VGT6</span></div>
+  <div class="bx" style="left:20.83%;top:33.33%;width:12.5%;height:6.67%"><span>U2 MAX3485</span></div>
+  <div class="bx bad" style="left:20.83%;top:60%;width:12.5%;height:6.67%"><span>U3 TJA1051T ≠ BOM</span></div>
+  <div class="bx" style="left:20.83%;top:6.67%;width:12.5%;height:6.66%"><span>U4 LMR36015</span></div>
+  <div class="bx info" style="left:79.17%;top:13.33%;width:12.5%;height:6.67%"><span>LEDs PWR · RUN · ERR</span></div>
+  <div class="bx info" style="left:70.83%;top:60%;width:4.17%;height:6.67%"><span>RESET</span></div>
+</div>
+<table>
+  <tr><th>Finding</th><th>What the photo shows</th><th>What the files say</th></tr>
+  <tr><td><span class="tag b">mismatch</span> U3</td><td>Marked <b>TJA1051T</b></td><td>BOM: TCAN1042HGVDRQ1 (CAN FD transceiver)</td></tr>
+  <tr><td><span class="tag w">not in pin map</span> J5</td><td>A header next to an "SWD" label</td><td>Not in the pin map or the BOM</td></tr>
+  <tr><td>LEDs</td><td>PWR (green), RUN (blue), ERR (red)</td><td>Nothing; photo only</td></tr>
+  <tr><td>Button</td><td>RESET</td><td>Nothing; photo only</td></tr>
+</table>
+<p class="small">The documents use the BOM part for U3. The mismatch is reported as a warning, not fixed silently, so please tell us which part is really fitted.</p>
+
+<h2 class="newpage">6. Checklist: please fill in</h2>
+<p>For each item, write <b>OK</b>, <b>Wrong</b> (with the right value or wording), or <b>?</b> if it needs the real design files. Items 1–8 are things we already suspect; items 9–14 are general.</p>
+<table class="check">
+  <tr><th>#</th><th>Question</th><th>OK</th><th>Wrong</th><th>Correct value / comment</th></tr>
+  <tr><td>1</td><td><b>Power vs current.</b> The documents say max 2 W, but also 85 mA typ / 160 mA max at 24 V (≈ 2.0 W typ, ≈ 3.8 W max). Can both be true?</td><td></td><td></td><td></td></tr>
+  <tr><td>2</td><td><b>RS485 isolation.</b> The README says "isolated", the pin map has GND_ISO and the old datasheet says 2500 V isolation. The BOM has a non-isolated MAX3485 and no isolator or isolated DC-DC. Is RS485 really isolated? Should the documents claim 2.5 kV?</td><td></td><td></td><td></td></tr>
+  <tr><td>3</td><td><b>CAN transceiver U3.</b> Photo TJA1051T vs BOM TCAN1042 (CAN FD). Which is fitted, and is "CAN FD" correct?</td><td></td><td></td><td></td></tr>
+  <tr><td>4</td><td><b>J5 / SWD header.</b> Should J5 be in the Pin &amp; Wiring Guide (pinout), or is it factory-only?</td><td></td><td></td><td></td></tr>
+  <tr><td>5</td><td><b>ESD condition.</b> The source says 15 kV contact on the <i>RS485 lines</i>; the Datasheet's feature list says "ESD protection up to 15 kV" with no condition. Is that misleading?</td><td></td><td></td><td></td></tr>
+  <tr><td>6</td><td><b>Termination.</b> R5/R6 120 Ω are fitted on the board, but the Pin &amp; Wiring Guide tells users to add termination at the bus ends. Is on-board termination always on, jumpered or optional? What should users do?</td><td></td><td></td><td></td></tr>
+  <tr><td>7</td><td><b>Input protection.</b> 36 V max input with an SMBJ36A TVS (36 V stand-off). Is the 36 V rating and the TVS choice consistent? Anything a user must know (surge, reverse polarity)?</td><td></td><td></td><td></td></tr>
+  <tr><td>8</td><td><b>Operating temperature.</b> −40 to 85 °C (spec sheet) was used over −20 to 70 °C (README). Which is right for the product as built?</td><td></td><td></td><td></td></tr>
+  <tr><td>9</td><td>Is every <b>pin assignment</b> in Appendix B correct and complete (J1–J4)?</td><td></td><td></td><td></td></tr>
+  <tr><td>10</td><td>Are the <b>wiring instructions</b> in Appendix B safe and correct (grounding, GND_ISO, shielding, polarity)?</td><td></td><td></td><td></td></tr>
+  <tr><td>11</td><td>Are the <b>setup steps and troubleshooting</b> in Appendix C right (LED meanings, RESET, default settings)?</td><td></td><td></td><td></td></tr>
+  <tr><td>12</td><td>Is anything <b>stated that no file supports</b>? (We noticed "provided mounting brackets" in the Quick Start Guide.)</td><td></td><td></td><td></td></tr>
+  <tr><td>13</td><td>Is anything <b>important missing</b> that a customer datasheet must have (for example MTBF, which is in the spec sheet but not in the Datasheet)?</td><td></td><td></td><td></td></tr>
+  <tr><td>14</td><td>Overall: would you send these documents to a customer after your fixes? What would you change about the <b>structure or wording</b>?</td><td></td><td></td><td></td></tr>
+</table>
+
+<h3>Known wording issues (no need to report)</h3>
+<ul class="small">
+  <li>Doubled words such as "max max 2 W", and "85 (max 160) mA" written inline: formatting of the approved values, to be fixed in the tool.</li>
+  <li>The Quick Start "Default settings" table lists raw firmware keys (for example <code>rs485_baud</code>) under the readable rows.</li>
+  <li>The text was written by a small local model (qwen3:8b). A larger model will be used for real projects.</li>
+</ul>
+
+<h3>What happens with your answers</h3>
+<ul>
+  <li><b>A wrong input file</b> (for example, a wrong temperature in the README): we fix the file, extract again, and the documents are regenerated from the corrected values.</li>
+  <li><b>A value right in the files but wrong in a document</b>: that's a bug in the tool, and we add a test for it.</li>
+  <li><b>Bad wording or missing content</b>: we change the document templates and the instructions given to the AI.</li>
+</ul>
+
+<h2 class="newpage">Appendices: the generated documents</h2>
+<p>The next pages are the three documents exactly as the tool exported them as PDF, after both review steps:</p>
+<ul>
+  <li><b>Appendix A:</b> Datasheet / Technical Specification</li>
+  <li><b>Appendix B:</b> Pin &amp; Wiring Guide</li>
+  <li><b>Appendix C:</b> Quick Start Guide</li>
+</ul>
+<p>Each one says at the bottom which version of the approved facts it was built from (profile v4). The same documents are also available as Word files if you'd rather mark them up with tracked changes.</p>
+
+</body>
+</html>
