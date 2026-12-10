@@ -37,5 +37,8 @@ step 6 each time. When you're done, stop the session to save GPU quota.
 - **A server stopped:** the cell prints the end of `/kaggle/working/vllm_<name>.log`. Out of
   memory → lower `MAX_LEN_TEXT` to `8192` in the first cell and run again.
 - **"No GPU" / pip errors:** check step 3 (GPU T4 x2 and Internet on).
+- **"No matching distribution found for vllm==0.9.2":** that is the old notebook. Kaggle now
+  runs Python 3.13, so the current notebook installs vLLM into its own Python 3.12 environment
+  with `uv`. Import the latest `hw-doc-agent-models.ipynb` again.
 - **The app keeps "waiting for LLM":** the `.env` URL must end in `/v1`, and the API and worker
   must be restarted after editing `.env`.
