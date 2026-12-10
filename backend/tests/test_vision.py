@@ -294,7 +294,8 @@ def test_close_ups_reread_markings(tmp_path: Path) -> None:
     pix.save(path)
     board = (
         '{"components": [{"ref": "U3", "marking": "TJA1O51", "box": [100, 100, 160, 140]},'
-        ' {"ref": "U9", "marking": "X", "box": null}],'
+        ' {"ref": "U9", "marking": "X", "box": null},'
+        ' {"ref": "U5", "marking": "SHT40", "box": [300, 100, 330, 120]}],'
         ' "connectors": [{"label": "", "type": "header", "box": [400, 300, 480, 330]}]}'
     )
     sizes: list[int] = []
@@ -305,14 +306,17 @@ def test_close_ups_reread_markings(tmp_path: Path) -> None:
         sizes.append(len(data))
         if "board: U3." in prompt:
             return '{"text": "TJA1051T/3", "label": "U3"}'
+        if "board: U5." in prompt:  # read only the silkscreen: keep the first marking
+            return '{"text": "U5", "label": "U5"}'
         return '{"text": "", "label": "J5"}'
 
     reading, _, _ = read_image(path, call)
     u3 = reading.components[0]
     assert u3.marking == "TJA1051T/3" and u3.first_marking == "TJA1O51" and u3.zoomed
     assert reading.components[1].marking == "X" and not reading.components[1].zoomed  # no box
+    assert reading.components[2].marking == "SHT40" and reading.components[2].zoomed
     assert reading.connectors[0].label == "J5"
-    assert len(sizes) == 2
+    assert len(sizes) == 3
 
     plain, _, _ = read_image(path, lambda p, d: board, zoom=False)
     assert plain.components[0].marking == "TJA1O51"

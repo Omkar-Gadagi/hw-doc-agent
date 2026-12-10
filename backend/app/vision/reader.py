@@ -110,6 +110,10 @@ def crop_png(path: Path, box: list[float], w: int, h: int) -> bytes | None:
     return page.get_pixmap(clip=clip, matrix=pymupdf.Matrix(z, z)).tobytes("png")
 
 
+def _norm(s: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", s.upper())
+
+
 def zoom_in(path: Path, reading: VisionReading, w: int, h: int, call: VisionCall) -> int:
     """Re-read component markings and connector labels from close-ups. A close-up that
     reads clearly replaces the first reading; the first one is kept as first_marking.
@@ -131,6 +135,9 @@ def zoom_in(path: Path, reading: VisionReading, w: int, h: int, call: VisionCall
         item.zoomed = True
         text = str(data.get("text") or "").strip()
         label = str(data.get("label") or "").strip()
+        # A close-up that only read the silkscreen label ("U5", "T1") is not a marking.
+        if _norm(text) and _norm(text) in {_norm(given), _norm(label)}:
+            text = ""
         if hasattr(item, "marking") and text:
             if item.marking and item.marking.strip() != text:
                 item.first_marking = item.marking
