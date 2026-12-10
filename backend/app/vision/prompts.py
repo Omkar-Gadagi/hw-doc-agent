@@ -2,7 +2,7 @@
 
 # ruff: noqa: E501  (prompt text is kept exactly as the model sees it)
 
-PROMPT_VERSION = "4"  # 2: headers are connectors, not switches; 3: close-up re-read
+PROMPT_VERSION = "4"  # 2: headers are connectors, not switches; 3: close-up re-read; 4: keep marking
 
 IMAGE = """You are inspecting a photo or render of an electronics product or circuit board.
 The image is {width} x {height} pixels.
