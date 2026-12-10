@@ -17,6 +17,16 @@ export function DocStatus({ doc }: { doc: Pick<DocumentSummary, "status" | "erro
   );
 }
 
+export function ReviewBadge({ doc }: { doc: Pick<DocumentSummary, "review_status"> }) {
+  const style = {
+    draft: "bg-slate-100 text-slate-700",
+    approved: "bg-teal-700 text-white",
+    superseded: "bg-slate-100 text-slate-500",
+  }[doc.review_status];
+  const text = { draft: "draft · Gate 2", approved: "approved", superseded: "superseded" }[doc.review_status];
+  return <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${style}`}>{text}</span>;
+}
+
 export default function DocumentsCard({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const kinds = useQuery({ queryKey: ["document-kinds"], queryFn: api.documentKinds, staleTime: Infinity });
@@ -57,6 +67,7 @@ export default function DocumentsCard({ projectId }: { projectId: string }) {
           <ul className="divide-y divide-slate-100">
             {kinds.data?.map((k) => {
               const latest = docs.data?.find((d) => d.kind === k.kind);
+              const released = docs.data?.find((d) => d.kind === k.kind && d.review_status === "approved");
               const job = pending(k.kind);
               return (
                 <li key={k.kind} className="space-y-1 py-2.5">
@@ -85,6 +96,7 @@ export default function DocumentsCard({ projectId }: { projectId: string }) {
                       >
                         v{latest.version} →
                       </Link>
+                      <ReviewBadge doc={latest} />
                       <DocStatus doc={latest} />
                       <span>
                         profile v{latest.profile_version} · {timeAgo(latest.created_at)}
@@ -93,6 +105,17 @@ export default function DocumentsCard({ projectId }: { projectId: string }) {
                         <span className="text-amber-700">profile changed since</span>
                       )}
                     </div>
+                  )}
+                  {released && released.id !== latest?.id && (
+                    <p className="text-xs text-slate-500">
+                      Released:{" "}
+                      <Link
+                        to={`/projects/${projectId}/documents/${released.id}`}
+                        className="font-medium text-teal-800 hover:underline"
+                      >
+                        v{released.version} →
+                      </Link>
+                    </p>
                   )}
                 </li>
               );

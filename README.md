@@ -58,7 +58,18 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and 12-week road
 - Scanned PDFs are transcribed page by page; facts from the transcript are suggestions, never pins or BOM
 - The queue gates jobs per backend: vision jobs wait for the vision model, text jobs for the text model
 
-Next: Phase 6, Gate 2 document review, DOCX/PDF export and per-section regeneration.
+**Phase 6 (Gate 2 and export) — done**
+- Gate 2 review of each generated document: edit a prose section (the reviewer's text goes through the
+  same value check as the model's), regenerate one section with an optional request, leave sections out;
+  approval is blocked while a section fails the check or the document is older than the latest approved
+  profile; approved documents are frozen and the previous one is superseded; every change is logged
+- Exports from one intermediate block format: Markdown, standalone HTML, PDF (PyMuPDF, no browser) and
+  Word (python-docx); drafts are marked DRAFT in every format
+- Product / PCB images in the Datasheet and the Pin & Wiring Guide
+- Review metrics on approval: sections changed, edits, regenerations, character edit distance
+
+All six planned phases are done. Possible next steps: a real-world golden set with an eval table here,
+the Kaggle serving notebook, and a demo video.
 
 Guides (PDF): [Complete Project & Interview Guide](docs/guides/hw-doc-agent%20Complete%20Project%20%26%20Interview%20Guide.pdf) ·
 [Hands-on Run Book](docs/guides/hw-doc-agent%20Hands-on%20Run%20Book.pdf)
@@ -70,6 +81,7 @@ The README in that folder deliberately disagrees on operating temperature, so yo
 Resolve it in the Gate 1 banner's open items, approve, then open the Change Log.
 With a vision model configured, click **Analyze images**: `PCB_top.png` gives LED and button suggestions
 and two planted image checks (U3 marked TJA1051T vs the BOM, and a J5 SWD header missing from the pin map).
+Then generate the Datasheet, review it at Gate 2 (edit or regenerate a section), approve it and export PDF or Word.
 
 Score extraction against the golden set:
 

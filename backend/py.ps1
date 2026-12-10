@@ -36,7 +36,10 @@ if ($args.Count -ge 1 -and $args[0] -eq "sync") {
     Pop-Location
     if ($code -ne 0) { exit $code }
     if (Test-Path $deps) { Remove-Item -Recurse -Force $deps }
-    uv pip install --python $python --target $deps -r $req
+    # SQLAlchemy's optional compiled speed-ups (*.pyd) can also be blocked by the policy, so
+    # install its pure-Python build (an official SQLAlchemy build option; same behaviour).
+    $env:DISABLE_SQLALCHEMY_CEXT = "1"
+    uv pip install --python $python --target $deps --no-binary sqlalchemy -r $req
     exit $LASTEXITCODE
 }
 

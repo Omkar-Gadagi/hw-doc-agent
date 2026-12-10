@@ -6,6 +6,7 @@ import type {
   DocumentKind,
   DocumentOut,
   DocumentSummary,
+  ExportFormat,
   FileKind,
   Job,
   JobType,
@@ -58,6 +59,11 @@ async function errorFrom(resp: Response): Promise<ApiError> {
   try {
     const body = await resp.json();
     if (typeof body.detail === "string") message = body.detail;
+    else if (body.detail && typeof body.detail.message === "string") {
+      message = body.detail.message;
+      if (Array.isArray(body.detail.open_items) && body.detail.open_items.length)
+        message += `: ${body.detail.open_items.join(", ")}`;
+    }
     else if (Array.isArray(body.detail)) message = body.detail.map((d: { msg: string }) => d.msg).join("; ");
   } catch {
     /* not JSON */
@@ -142,6 +148,24 @@ export const api = {
   document: (documentId: string) => request<DocumentOut>(`/documents/${documentId}`),
   generateDocument: (projectId: string, kind: string) =>
     request<Job>(`/projects/${projectId}/documents`, { method: "POST", body: json({ kind }) }),
+  // Gate 2
+  editSection: (documentId: string, sectionId: string, text: string, note?: string) =>
+    request<DocumentOut>(`/documents/${documentId}/sections/${sectionId}`, {
+      method: "PUT",
+      body: json({ text, note: note || null }),
+    }),
+  omitSection: (documentId: string, sectionId: string, omit: boolean) =>
+    request<DocumentOut>(`/documents/${documentId}/sections/${sectionId}/omit`, {
+      method: "POST",
+      body: json({ omit }),
+    }),
+  regenerateSection: (documentId: string, sectionId: string, instructions: string) =>
+    request<Job>(`/documents/${documentId}/sections/${sectionId}/regenerate`, {
+      method: "POST",
+      body: json({ instructions }),
+    }),
+  approveDocument: (documentId: string, note: string) =>
+    request<DocumentOut>(`/documents/${documentId}/approve`, { method: "POST", body: json({ note: note || null }) }),
 };
 
 /** Fetch an authenticated download and save it under the server's filename. */
@@ -164,6 +188,9 @@ export const downloadProfile = (projectId: string, version: number, extracted = 
 
 export const downloadDocument = (documentId: string) =>
   download(`/documents/${documentId}/download`, "document.md");
+
+export const exportDocument = (documentId: string, format: ExportFormat) =>
+  download(`/documents/${documentId}/export?format=${format}`, `document.${format}`);
 
 function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);

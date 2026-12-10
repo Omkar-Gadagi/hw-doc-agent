@@ -214,4 +214,4 @@ def test_pin_list_is_given_to_wiring_sections(profile) -> None:
 def test_every_template_table_exists() -> None:
     for t in TEMPLATES.values():
         for s in t.sections:
-            assert s.kind == "prose" or s.table in TABLES
+            assert s.kind != "table" or s.table in TABLES

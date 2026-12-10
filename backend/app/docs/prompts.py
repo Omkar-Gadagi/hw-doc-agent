@@ -41,6 +41,7 @@ def section_prompt(
     facts: dict[str, Fact],
     profile: HardwareProfile,
     context: list[str],
+    reviewer_note: str = "",
 ) -> str:
     parts = [
         f"Document: {template.title} for {product}, written for {template.audience}.",
@@ -63,6 +64,12 @@ def section_prompt(
             "CONTEXT from the product's own files, for understanding only. Do not copy numbers "
             "from it; use FACTS placeholders instead:",
             *[f"---\n{c}" for c in context],
+        ]
+    if reviewer_note.strip():
+        parts += [
+            "",
+            "REVIEWER REQUEST (follow it, but the rules above still apply):",
+            reviewer_note.strip()[:600],
         ]
     parts += ["", "Write the section now."]
     return "\n".join(parts)

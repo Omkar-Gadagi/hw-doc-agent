@@ -10,9 +10,9 @@
 <section class="cover">
   <div class="kicker">hw-doc-agent · Run book</div>
   <h1>Hands-on Run Book</h1>
-  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile, image checks, generated documents and the Change Log.</p>
+  <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile, image checks, reviewed documents exported as PDF or Word, and the Change Log.</p>
   <div class="meta">
-    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span>
+    <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span><span class="badge">Phase 6 ✓</span>
     <p>Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
@@ -31,6 +31,7 @@
     <li>Source precedence</li>
     <li>Generate documents</li>
     <li>Analyze images and scanned PDFs</li>
+    <li>Gate 2: review, approve and export documents</li>
     <li>Tests, lint and build</li>
     <li>Evaluation harness</li>
     <li>Regenerating the samples</li>
@@ -214,18 +215,35 @@ GET  /api/documents/{doc_id}/download                        → .md file</code>
 <pre><code>POST /api/projects/{id}/jobs  {"type": "analyze_images"}                       # or {"payload": {"force": true}}
 GET  /api/projects/{id}/image-analyses                                        # per file: status, current, model, error, seconds</code></pre>
 
-<h2 class="newpage">11. Tests, lint and build</h2>
+<h2 class="newpage">11. Gate 2: review, approve and export documents</h2>
+<p>Every generated document starts as a <b>draft</b> (badge "draft · Gate 2"). Open it from the Documents card.</p>
+<ol>
+  <li>Read it. The right side lists every section with its checks. Tables and images come from the profile and uploads; AI text sections have <b>Edit</b>, <b>Regenerate</b> and <b>Leave out</b>.</li>
+  <li><b>Edit</b> shows the draft with placeholders such as <code>{{power.input_voltage}}</code>. Keep values as placeholders. A typed value is accepted only if it equals an approved one (it is linked automatically); anything else is refused with the reason, e.g. <i>'99 V' is typed as text</i>. Add an optional note and <b>Save section</b>.</li>
+  <li><b>Regenerate</b> asks the LLM to write that section again; type what to change (e.g. "mention DIN rail mounting first"). It shows <i>Rewriting…</i> or <i>Waiting for the LLM</i>. The result still has to pass the value check.</li>
+  <li><b>Leave out</b> removes a section (e.g. a weak "Typical applications"); <b>Put back</b> restores it.</li>
+  <li>When the banner allows it, add a note and click <b>Approve vN</b>. Approval is blocked while a section failed the check, or if a newer profile was approved since (generate again). The approved document is frozen; an older approved version becomes <i>superseded</i>. The banner then shows the review effort: sections changed, edits, regenerations and edit distance.</li>
+  <li><b>Export</b>: PDF, Word, HTML or Markdown. Drafts are marked "DRAFT: not approved at Gate 2" in every format and get <code>_DRAFT</code> in the file name.</li>
+</ol>
+<div class="box"><h4>Try it on the sample</h4>Generate the Datasheet. It includes a "Product views" section with <code>PCB_top.png</code>. Regenerate the Overview with "start with the DIN rail mounting", try editing Features with "Works up to 99 V" (refused), then approve and export the PDF and Word files. With qwen3:8b one section takes about 10–20 s.</div>
+<pre><code>PUT  /api/documents/{id}/sections/{section}             {"text": "...", "note"?}
+POST /api/documents/{id}/sections/{section}/regenerate  {"instructions"?}    → regenerate_section job
+POST /api/documents/{id}/sections/{section}/omit        {"omit": true|false}
+POST /api/documents/{id}/approve                        {"note"?}
+GET  /api/documents/{id}/export?format=pdf|docx|html|md</code></pre>
+
+<h2 class="newpage">12. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
-uv run pytest                  # or: .\py.ps1 -m pytest      → 155 passed
+uv run pytest                  # or: .\py.ps1 -m pytest      → 169 passed
 uv run ruff check .            # or: .\py.ps1 -m ruff check .
 uv run ruff format --check .   # use "ruff format ." to fix
 cd ..\frontend
 npm run build                  # type check + production build</code></pre>
-<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end). Vision: <code>tests/test_vision.py</code> (no model) and <code>tests/test_vision_api.py</code> (job with a fake VLM).</p>
+<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end). Vision: <code>tests/test_vision.py</code> (no model) and <code>tests/test_vision_api.py</code> (job with a fake VLM). Gate 2 and export: <code>tests/test_gate2.py</code> and <code>tests/test_gate2_api.py</code>.</p>
 <p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
 
-<h2>12. Evaluation harness</h2>
+<h2>13. Evaluation harness</h2>
 <pre><code>cd backend
 uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/rs485-gateway.json `
     --out ../eval/results/rs485-gateway.json
@@ -233,12 +251,12 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <p>It prints P/R/F1 for fields, pins, BOM and interfaces, numeric fidelity, conflict detection and DNP accuracy, and writes the full JSON report. Current baseline: all 1.00, numeric fidelity 16/16, conflicts 1/1.</p>
 <p><b>Adding a golden set:</b> put the files in <code>samples/&lt;name&gt;/</code>, write <code>eval/golden/&lt;name&gt;.json</code> in the same shape as the existing one (fields with min/typ/max/unit or text, pins, bom, dnp, interfaces, conflicts), and run the scorer.</p>
 
-<h2>13. Regenerating the samples</h2>
+<h2>14. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
 <p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
-<h2 class="newpage">14. Connecting the LLM (Kaggle or Ollama)</h2>
+<h2 class="newpage">15. Connecting the LLM (Kaggle or Ollama)</h2>
 <p>The LLM is used by <code>generate_document</code> and <code>llm_ping</code>. Extraction, Gate 1 and the Change Log work without it.</p>
 <h3>Kaggle (main option, larger model)</h3>
 <ol>
@@ -271,9 +289,9 @@ EMBED_BASE_URL=http://localhost:11434/v1
 EMBED_MODEL=nomic-embed-text</code></pre>
 <p>With embeddings set, source search adds pgvector similarity to full-text search. Without them, full-text search alone is used. Changing <code>EMBED_MODEL</code> re-embeds chunks on the next generation.</p>
 
-<h2>15. Database and migrations</h2>
+<h2>16. Database and migrations</h2>
 <pre><code>cd backend
-uv run alembic upgrade head                         # apply all migrations (latest: 0005_image_analyses)
+uv run alembic upgrade head                         # apply all migrations (latest: 0006_gate2_review)
 uv run alembic current                              # show current revision
 uv run alembic revision --autogenerate -m "add x"   # after changing models; review the file!
 uv run alembic downgrade -1                         # undo the last one</code></pre>
@@ -284,14 +302,16 @@ SELECT field_key, action, input, decided_by, carried_from FROM field_decisions O
 SELECT kind, version, status, profile_version, errors, warnings, seconds FROM documents ORDER BY created_at DESC;
 SELECT file_name, locator, left(text, 60), embedding_model FROM source_chunks LIMIT 10;
 SELECT file_id, model, prompt_version, status, seconds, error FROM image_analyses ORDER BY created_at DESC;
-SELECT type, llm_backend, status, message FROM jobs WHERE llm_backend IS NOT NULL ORDER BY created_at DESC LIMIT 10;</code></pre>
+SELECT type, llm_backend, status, message FROM jobs WHERE llm_backend IS NOT NULL ORDER BY created_at DESC LIMIT 10;
+SELECT kind, version, review_status, approved_by, review_stats FROM documents ORDER BY created_at DESC;
+SELECT section_id, action, by, note, created_at FROM document_revisions ORDER BY created_at DESC LIMIT 20;</code></pre>
 <p><b>Reset everything (deletes all data):</b></p>
 <pre><code>docker compose down -v                 # drops the Postgres volume
 Remove-Item -Recurse -Force data\storage
 docker compose up -d db
 cd backend; uv run alembic upgrade head</code></pre>
 
-<h2 class="newpage">16. API reference</h2>
+<h2 class="newpage">17. API reference</h2>
 <p>All routes are under <code>/api</code> and need <code>Authorization: Bearer &lt;token&gt;</code> except login and health. Interactive docs: <b>http://localhost:8000/docs</b>.</p>
 <table>
   <tr><th style="width:9%">Method</th><th style="width:44%">Path</th><th>Purpose</th></tr>
@@ -324,21 +344,27 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>GET</td><td>/document-kinds</td><td>Document types and their sections</td></tr>
   <tr><td>GET / POST</td><td>/projects/{id}/documents</td><td>List generated documents / start generation (<code>{"kind", "profile_version"?}</code>; 409 without an approved profile)</td></tr>
   <tr><td>GET</td><td>/documents/{id}</td><td>A document: Markdown and per-section checks</td></tr>
-  <tr><td>GET</td><td>/documents/{id}/download</td><td>Document as a .md file</td></tr>
+  <tr><td>GET</td><td>/documents/{id}/download</td><td>Stored Markdown as a .md file</td></tr>
+  <tr><td>PUT</td><td>/documents/{id}/sections/{section}</td><td>Gate 2 edit of a prose section (<code>{"text", "note"?}</code>); 422 with the issues if the value check fails; 409 if not a draft</td></tr>
+  <tr><td>POST</td><td>/documents/{id}/sections/{section}/regenerate</td><td>Queue <code>regenerate_section</code> (<code>{"instructions"?}</code>)</td></tr>
+  <tr><td>POST</td><td>/documents/{id}/sections/{section}/omit</td><td>Leave a section out or put it back (<code>{"omit"}</code>)</td></tr>
+  <tr><td>POST</td><td>/documents/{id}/approve</td><td>Gate 2 approval (<code>{"note"?}</code>); 409 with the failed sections, or if a newer profile is approved</td></tr>
+  <tr><td>GET</td><td>/documents/{id}/export?format=</td><td><code>md</code>, <code>html</code>, <code>pdf</code> or <code>docx</code>; drafts marked DRAFT</td></tr>
 </table>
 
-<h2>17. Job types</h2>
+<h2>18. Job types</h2>
 <table>
   <tr><th style="width:20%">Type</th><th style="width:10%">LLM</th><th>What it does</th></tr>
   <tr><td>extract_profile</td><td>no</td><td>Reads every file of the project (using the project's source precedence) and saves a new draft HardwareProfile version, carrying over unchanged Gate 1 decisions. Result: <code>{"version": n, "stats": {...}, "decisions_carried": k}</code>. Fails with "Upload files before extracting a profile" if there are no files.</td></tr>
   <tr><td>file_inventory</td><td>no</td><td>Checks every stored file against its SHA-256 and counts files by kind</td></tr>
   <tr><td>generate_document</td><td>yes</td><td>Payload <code>{"kind", "profile_version"?}</code>. Indexes source text, writes each section, validates, saves the next document version. Result: <code>{"document_id", "kind", "version", "status", "errors", "warnings", "profile_version", "chunks"}</code>. Start it from the Documents card or <code>POST /projects/{id}/documents</code>.</td></tr>
   <tr><td>analyze_images</td><td>vision</td><td>Payload <code>{"force"?}</code>. Reads images and scanned PDFs with the VLM, stores one <code>image_analyses</code> row per file, skips current ones, then queues <code>extract_profile</code>. Result: <code>{"analyzed", "failed", "skipped", "errors", "extract_job_id"}</code>. An unusable reply is recorded as failed, not retried forever.</td></tr>
+  <tr><td>regenerate_section</td><td>yes</td><td>Payload <code>{"document_id", "section_id", "instructions", "base_revisions"}</code>. Rewrites one prose section of a draft document; fails without changing anything if the section was edited meanwhile or the document was approved. Result: <code>{"status", "attempts", "document_status"}</code>.</td></tr>
   <tr><td>llm_ping</td><td>yes</td><td>Sends a test prompt to the LLM; checks the Kaggle tunnel end to end</td></tr>
 </table>
 <p><b>Job states:</b> queued → running → succeeded | failed | cancelled. LLM jobs can also be <i>waiting_for_llm</i>; each job waits only for its own backend (text or vision). Failed attempts are retried with exponential backoff up to the type's max attempts.</p>
 
-<h2 class="newpage">18. Configuration (.env)</h2>
+<h2 class="newpage">19. Configuration (.env)</h2>
 <table>
   <tr><th style="width:32%">Variable</th><th>Meaning</th></tr>
   <tr><td>ENVIRONMENT</td><td>development / production</td></tr>
@@ -358,7 +384,7 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
 </table>
 
-<h2>19. Troubleshooting</h2>
+<h2>20. Troubleshooting</h2>
 <table>
   <tr><th style="width:34%">Symptom</th><th>Fix</th></tr>
   <tr><td><code>os error 4551</code> / "Application Control policy has blocked this file"</td><td>Use <code>backend\py.ps1</code> (section 2.3, option B). Delete any half-made <code>backend\.venv</code>.</td></tr>
@@ -385,10 +411,15 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>Boxes are offset on the image</td><td>Expected: VLM positions are approximate. Use the list next to the image.</td></tr>
   <tr><td>A test fails only on your machine with your model name</td><td>Tests pin their own LLM settings in <code>tests/conftest.py</code>; pull the latest code.</td></tr>
   <tr><td>Alembic hangs</td><td>Docker Desktop isn't running. Start it, <code>docker compose up -d db</code>, re-run.</td></tr>
+  <tr><td>"An Application Control policy has blocked this file" for <code>_util_cy</code> (SQLAlchemy)</td><td>Run <code>.\py.ps1 sync</code> again: it now installs SQLAlchemy's pure-Python build. Nothing in Windows needs changing.</td></tr>
+  <tr><td>An edit is refused: "'99 V' is typed as text"</td><td>Use the placeholder for an approved value, or add the value to the source files, approve a new profile and generate again.</td></tr>
+  <tr><td>"The section was changed while it was being rewritten"</td><td>You edited a section while it was being regenerated. Your edit was kept; regenerate again if you still want a new version.</td></tr>
+  <tr><td>Approve is disabled on a document</td><td>A section failed the check (edit, regenerate or leave it out), or a newer profile was approved: generate the document again.</td></tr>
+  <tr><td>Exports say DRAFT</td><td>The document isn't approved at Gate 2 yet.</td></tr>
   <tr><td>pytest can't import <code>app</code></td><td>Run pytest from <code>backend/</code>; <code>pythonpath = ["."]</code> is set in <code>pyproject.toml</code>.</td></tr>
 </table>
 
-<h2 class="newpage">20. Project layout</h2>
+<h2 class="newpage">21. Project layout</h2>
 <pre><code>hw-doc-agent/
 ├─ backend/
 │  ├─ app/
@@ -397,19 +428,21 @@ cd backend; uv run alembic upgrade head</code></pre>
 │  │  ├─ core/         config, db, security (JWT), storage
 │  │  ├─ models/       project, file, job, profile, document, vision (SQLAlchemy)
 │  │  ├─ schemas/      API Pydantic models
-│  │  ├─ services/     file kind detection, profile loading (decisions applied)
+│  │  ├─ services/     file kind detection, profile loading, document load/lock/save/log
 │  │  ├─ jobs/         registry, context, queue, handlers
 │  │  ├─ llm/          health check, OpenAI-compatible client (chat, vision, embeddings)
 │  │  ├─ vision/       schema, prompts, reader (images, scanned pages), findings
-│  │  ├─ docs/         facts, slots (validator), tables, templates, prompts, generator
+│  │  ├─ docs/         facts, slots (validator), tables, templates, prompts, generator,
+│  │  │                review (Gate 2)
+│  │  ├─ export/       blocks (intermediate format), render (md, html, pdf, docx)
 │  │  ├─ retrieval/    chunking, store (index + hybrid search)
 │  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
 │  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder,
 │  │  │                review (Gate 1), diff, changelog
 │  │  ├─ eval/         score.py (golden-set scorer + CLI)
 │  │  ├─ main.py       FastAPI app      worker.py   worker loop
-│  ├─ alembic/         0001_initial … 0004_documents, 0005_image_analyses
-│  ├─ tests/           155 tests
+│  ├─ alembic/         0001_initial … 0005_image_analyses, 0006_gate2_review
+│  ├─ tests/           169 tests
 │  ├─ py.ps1           Windows helper (no venv)
 │  └─ pyproject.toml, uv.lock
 ├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
@@ -420,15 +453,15 @@ cd backend; uv run alembic upgrade head</code></pre>
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
 
-<h2>21. Regenerating these PDFs</h2>
+<h2>22. Regenerating these PDFs</h2>
 <p>The sources are HTML in <code>docs/guides/src/</code> with a shared stylesheet. Edit them, then run:</p>
 <pre><code>powershell -ExecutionPolicy Bypass -File docs\guides\build.ps1</code></pre>
 <p>It prints each page with headless Microsoft Edge into <code>docs/guides/*.pdf</code>.</p>
 
-<h2>22. What's next (Phase 6)</h2>
+<h2>23. What's next</h2>
 <ul>
-  <li><b>Phase 6</b>: Gate 2 document review (approve documents before export), regenerate one section, DOCX/PDF export, product images in generated documents.</li>
-  <li>A real-world golden set (public open-hardware files), including real board photos for the vision checks.</li>
+  <li>All six planned phases are done.</li>
+  <li>Optional next steps: a real-world golden set (public open-hardware files, real board photos) with an eval table in the README; the Kaggle serving notebook (<code>kaggle/serve.ipynb</code>); a demo video; multi-user auth and object storage before any deployment.</li>
 </ul>
 
 </body>

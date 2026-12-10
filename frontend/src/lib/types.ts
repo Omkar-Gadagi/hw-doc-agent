@@ -384,11 +384,12 @@ export interface DocumentKind {
   kind: string;
   title: string;
   audience: string;
-  sections: { id: string; title: string; kind: "prose" | "table" }[];
+  sections: { id: string; title: string; kind: "prose" | "table" | "figure" }[];
 }
 
 export interface DocumentSummary {
   id: string;
+  project_id: string;
   kind: string;
   version: number;
   title: string;
@@ -399,6 +400,9 @@ export interface DocumentSummary {
   warnings: number;
   seconds: number;
   created_at: string;
+  review_status: "draft" | "approved" | "superseded";
+  approved_at: string | null;
+  approved_by: string | null;
 }
 
 export interface SectionIssue {
@@ -410,9 +414,12 @@ export interface SectionIssue {
 export interface DocSection {
   id: string;
   title: string;
-  kind: "prose" | "table";
+  kind: "prose" | "table" | "figure";
   status: "ok" | "warning" | "error";
   markdown: string;
+  omitted: boolean;
+  original_markdown: string | null;
+  revisions: number;
   draft: string | null;
   used_keys: string[];
   issues: SectionIssue[];
@@ -422,8 +429,35 @@ export interface DocSection {
   completion_tokens: number;
 }
 
+export interface DocRevision {
+  section_id: string | null;
+  action: "edit" | "regenerate" | "omit" | "include" | "approve";
+  before_markdown: string | null;
+  after_markdown: string | null;
+  note: string | null;
+  by: string;
+  created_at: string;
+}
+
+export interface ReviewStats {
+  prose_sections: number;
+  changed_sections: number;
+  omitted_sections: number;
+  edit_distance_pct: number;
+  edits: number;
+  regenerations: number;
+}
+
 export interface DocumentOut extends DocumentSummary {
   markdown: string;
   sections: DocSection[];
   prompt_version: string;
+  approval_note: string | null;
+  review_stats: ReviewStats | null;
+  updated_at: string | null;
+  open_items: string[];
+  latest_approved_profile: number | null;
+  revisions: DocRevision[];
 }
+
+export type ExportFormat = "md" | "html" | "pdf" | "docx";

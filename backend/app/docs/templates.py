@@ -12,13 +12,14 @@ from typing import Literal
 class SectionSpec:
     id: str
     title: str
-    kind: Literal["prose", "table"]
+    kind: Literal["prose", "table", "figure"]
     instructions: str = ""
     facts: tuple[str, ...] = ()  # fact key prefixes shown to the LLM ("*" = all)
     must_mention: tuple[str, ...] = ()
     table: str | None = None
     length: str = "80-150 words"
     retrieval: str = ""  # extra words for the source-text search
+    figure_kinds: tuple[str, ...] = ("product_image", "pcb_image")  # figure sections
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ DATASHEET = DocTemplate(
             length="5-8 bullets",
             retrieval="features interfaces protection",
         ),
+        SectionSpec("views", "Product views", "figure"),
         SectionSpec(
             "electrical", "Electrical characteristics", "table", table="ratings_electrical"
         ),
@@ -96,6 +98,7 @@ PIN_WIRING = DocTemplate(
             length="60-110 words",
         ),
         SectionSpec("connectors", "Connector overview", "table", table="connectors"),
+        SectionSpec("board", "Board view", "figure", figure_kinds=("pcb_image",)),
         SectionSpec("pins", "Pin assignments", "table", table="pins_by_connector"),
         SectionSpec(
             "wiring",

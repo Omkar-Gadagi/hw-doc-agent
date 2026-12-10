@@ -1,12 +1,14 @@
 """Job handlers: extraction, image analysis, document generation, and utility jobs."""
 
 import time
+import uuid
 from collections import Counter
 from typing import Any
 
 from sqlalchemy import func, select
 
-from app.docs.generator import Snippet, generate
+from app.docs import review as doc_review
+from app.docs.generator import Figure, Snippet, generate, write_section
 from app.docs.templates import TEMPLATES
 from app.extractors.base import InputFile
 from app.jobs import queue
@@ -19,6 +21,7 @@ from app.profile.builder import build_profile
 from app.profile.review import carry_forward
 from app.profile.schema import HardwareProfile
 from app.retrieval.store import IndexedFile, index_project, search
+from app.services import documents as docsvc
 from app.services.profiles import decisions_of, extracted_profile, save_decisions
 from app.vision import prompts as vision_prompts
 from app.vision.reader import VisionParseError, has_text_layer, read_image, read_pages
@@ -306,9 +309,17 @@ def generate_document(ctx: JobContext) -> dict[str, Any]:
         v = _approved_version(s, ctx.project_id, ctx.payload.get("profile_version"))
         profile = HardwareProfile.model_validate(v.approved_profile)
         pv_id, pv_number = v.id, v.version
+        rows = s.scalars(
+            select(ProjectFile)
+            .where(ProjectFile.project_id == ctx.project_id)
+            .order_by(ProjectFile.created_at)
+        ).all()
         files = [
             IndexedFile(f.id, f.original_name, f.sha256, ctx.storage.path(f.storage_key))
-            for f in s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id))
+            for f in rows
+        ]
+        figures = [
+            Figure(f.id, f.original_name, str(f.kind)) for f in rows if f.kind in IMAGE_KINDS
         ]
         ctx.progress(3, "Indexing source text")
         indexed = index_project(s, ctx.project_id, files, ctx.settings)
@@ -334,6 +345,7 @@ def generate_document(ctx: JobContext) -> dict[str, Any]:
             retriever=retriever,
             model=ctx.settings.llm_model,
             on_section=on_section,
+            figures=figures,
         )
 
     with ctx.session() as s:
@@ -371,4 +383,75 @@ def generate_document(ctx: JobContext) -> dict[str, Any]:
             "warnings": doc.warnings,
             "profile_version": pv_number,
             "chunks": indexed["chunks"],
+        }
+
+
+@register(
+    "regenerate_section",
+    requires_llm=True,
+    max_attempts=2,
+    description="Gate 2: write one section of a draft document again (optional reviewer request)",
+)
+def regenerate_section(ctx: JobContext) -> dict[str, Any]:
+    doc_id = uuid.UUID(str(ctx.payload.get("document_id")))
+    section_id = str(ctx.payload.get("section_id"))
+    note = str(ctx.payload.get("instructions") or "")
+
+    with ctx.session() as s:
+        doc = s.get(Document, doc_id)
+        if doc is None:
+            raise ValueError("Document not found")
+        spec = docsvc.spec_of(doc, section_id)
+        if spec is None or spec.kind != "prose":
+            raise ValueError(f"'{section_id}' is not an AI text section")
+        template = docsvc.template_of(doc)
+        profile = docsvc.profile_of(s, doc)
+        project_id = doc.project_id
+    ctx.progress(10, f"Writing: {spec.title}")
+
+    with ctx.session() as s:
+
+        def retriever(query: str) -> list[Snippet]:
+            hits = search(s, project_id, query, k=3, settings=ctx.settings)
+            return [Snippet(h.file_name, h.locator, h.text) for h in hits]
+
+        new = write_section(
+            template,
+            spec,
+            profile,
+            lambda messages: chat_completion(ctx.settings, messages),
+            retriever=retriever,
+            reviewer_note=note,
+        )
+
+    with ctx.session() as s:
+        doc = docsvc.lock_draft(s, doc_id)  # still a draft? (raises if approved meanwhile)
+        sections = docsvc.sections_of(doc)
+        i = next(n for n, x in enumerate(sections) if x.id == section_id)
+        base = ctx.payload.get("base_revisions")
+        if base is not None and sections[i].revisions != base:
+            raise ValueError(
+                "The section was changed while it was being rewritten; regenerate it again"
+            )
+        before = sections[i].markdown
+        sections[i] = doc_review.replace_section(sections[i], new)
+        docsvc.save_sections(s, doc, sections, profile)
+        docsvc.log(
+            s,
+            doc,
+            "regenerate",
+            "ai",
+            section_id=section_id,
+            before=before,
+            after=sections[i].markdown,
+            note=note or None,
+            job_id=ctx.job_id,
+        )
+        s.commit()
+        return {
+            "document_id": str(doc_id),
+            "section_id": section_id,
+            "status": sections[i].status,
+            "attempts": new.attempts,
+            "document_status": doc.status,
         }

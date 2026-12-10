@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { useFileUrl } from "./ImageView";
 
 /**
  * A small Markdown renderer for the documents this app generates: headings, paragraphs,
- * bullet and numbered lists, pipe tables, block quotes, rules, **bold**, _italic_ and `code`.
+ * bullet and numbered lists, pipe tables, block quotes, rules, figures (![caption](file:<id>),
+ * an uploaded image), **bold**, _italic_ and `code`.
  * It builds React elements (never innerHTML), so model text cannot inject markup.
  */
 
@@ -27,6 +29,22 @@ function inline(text: string, key = 0): ReactNode[] {
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
+}
+
+const FIGURE = /^!\[([^\]]*)\]\(file:([0-9a-fA-F-]{36})\)\s*$/;
+
+function Figure({ fileId, caption }: { fileId: string; caption: string }) {
+  const url = useFileUrl(fileId);
+  return (
+    <figure className="my-2 text-center">
+      {url.data ? (
+        <img src={url.data} alt={caption} className="mx-auto max-h-80 max-w-full rounded ring-1 ring-slate-200" />
+      ) : (
+        <div className="mx-auto h-40 max-w-md rounded bg-slate-100" />
+      )}
+      <figcaption className="mt-1 text-xs text-slate-500">{caption}</figcaption>
+    </figure>
+  );
 }
 
 const cells = (line: string) =>
@@ -58,6 +76,12 @@ export default function Markdown({ source }: { source: string }) {
           {inline(h[2])}
         </Tag>,
       );
+      i++;
+      continue;
+    }
+    const fig = FIGURE.exec(line.trim());
+    if (fig) {
+      blocks.push(<Figure key={k++} fileId={fig[2]} caption={fig[1]} />);
       i++;
       continue;
     }
@@ -130,7 +154,7 @@ export default function Markdown({ source }: { source: string }) {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,6}\s|>|---+\s*$|\s*[-*+]\s|\s*\d+[.)]\s|\s*\|)/.test(lines[i])
+      !/^(#{1,6}\s|>|---+\s*$|\s*[-*+]\s|\s*\d+[.)]\s|\s*\||!\[)/.test(lines[i])
     )
       para.push(lines[i++].trim());
     if (para.length === 0) para.push(lines[i++].trim());

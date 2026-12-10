@@ -2,6 +2,7 @@
 
 For each section of the template:
   table  -> rendered by code from the profile
+  figure -> the project's product / PCB images, referenced as ![caption](file:<id>)
   prose  -> LLM writes under the slot contract; slots.check() validates it; on errors the
             LLM gets one retry with the problems listed; placeholders are then rendered.
 
@@ -11,9 +12,10 @@ kept for review and the document is marked needs_attention. Unchecked numbers ne
 
 import re
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -45,10 +47,21 @@ class IssueOut(BaseModel):
     message: str
 
 
+@dataclass
+class Figure:
+    file_id: uuid.UUID
+    file_name: str
+    kind: str  # product_image | pcb_image
+
+
+FIGURE_CAPTION = {"product_image": "Product view", "pcb_image": "Board view"}
+MAX_FIGURES = 3
+
+
 class SectionOut(BaseModel):
     id: str
     title: str
-    kind: Literal["prose", "table"]
+    kind: Literal["prose", "table", "figure"]
     status: Literal["ok", "warning", "error"]
     markdown: str  # what goes in the document
     draft: str | None = None  # the LLM's raw text with placeholders (prose only)
@@ -58,6 +71,10 @@ class SectionOut(BaseModel):
     sources: list[str] = Field(default_factory=list)  # retrieved context, "file · locator"
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    # Gate 2
+    omitted: bool = False  # left out of the document by the reviewer (or: nothing to show)
+    original_markdown: str | None = None  # as first generated, for the edit-distance metric
+    revisions: int = 0  # reviewer edits + regenerations
 
 
 class GeneratedDoc(BaseModel):
@@ -85,11 +102,11 @@ def clean(text: str) -> str:
     return text.strip()
 
 
-def _issues(items: list[Issue]) -> list[IssueOut]:
+def issues_out(items: list[Issue]) -> list[IssueOut]:
     return [IssueOut(level=i.level, code=i.code, message=i.message) for i in items]
 
 
-def _status(issues: list[Issue] | list[IssueOut]) -> Literal["ok", "warning", "error"]:
+def section_status(issues: list[Issue] | list[IssueOut]) -> Literal["ok", "warning", "error"]:
     if any(i.level == "error" for i in issues):
         return "error"
     return "warning" if issues else "ok"
@@ -103,9 +120,58 @@ def _table_section(spec: SectionSpec, profile: HardwareProfile) -> SectionOut:
         id=spec.id,
         title=spec.title,
         kind="table",
-        status=_status(issues),
+        status=section_status(issues),
         markdown=md,
-        issues=_issues(issues),
+        issues=issues_out(issues),
+    )
+
+
+def figure_markdown(figures: list[Figure]) -> str:
+    return "\n\n".join(
+        f"![{FIGURE_CAPTION.get(f.kind, 'Figure')} · {f.file_name}](file:{f.file_id})"
+        for f in figures[:MAX_FIGURES]
+    )
+
+
+def _figure_section(spec: SectionSpec, figures: list[Figure]) -> SectionOut:
+    """Product / PCB images. With none uploaded the section is simply not shown."""
+    shown = [f for f in figures if f.kind in spec.figure_kinds]
+    return SectionOut(
+        id=spec.id,
+        title=spec.title,
+        kind="figure",
+        status="ok",
+        markdown=figure_markdown(shown),
+        omitted=not shown,
+    )
+
+
+def product_name(facts: dict[str, Fact]) -> str:
+    return facts["product.name"].display if "product.name" in facts else "the product"
+
+
+def write_section(
+    template: DocTemplate,
+    spec: SectionSpec,
+    profile: HardwareProfile,
+    writer: Writer,
+    *,
+    retriever: Retriever | None = None,
+    reviewer_note: str = "",
+    max_attempts: int = 2,
+) -> SectionOut:
+    """Write one prose section (also used by Gate 2 'regenerate section')."""
+    facts = build_facts(profile)
+    return _prose_section(
+        template,
+        spec,
+        profile,
+        facts,
+        product_name(facts),
+        writer,
+        retriever,
+        max_attempts,
+        reviewer_note,
     )
 
 
@@ -118,6 +184,7 @@ def _prose_section(
     writer: Writer,
     retriever: Retriever | None,
     max_attempts: int,
+    reviewer_note: str = "",
 ) -> SectionOut:
     shown = select(all_facts, spec.facts)
     snippets: list[Snippet] = []
@@ -129,7 +196,9 @@ def _prose_section(
         {"role": "system", "content": prompts.SYSTEM},
         {
             "role": "user",
-            "content": prompts.section_prompt(template, spec, product, shown, profile, context),
+            "content": prompts.section_prompt(
+                template, spec, product, shown, profile, context, reviewer_note
+            ),
         },
     ]
     best: tuple[str, list[Issue], list[str]] | None = None
@@ -158,14 +227,8 @@ def _prose_section(
 
     assert best is not None
     draft, issues, used = best
-    status = _status(issues)
-    if status == "error":
-        md = (
-            "> **Left out:** this section did not pass the consistency check, so it is not "
-            "included. Its draft and the problems are kept for review."
-        )
-    else:
-        md = render(draft, all_facts)
+    status = section_status(issues)
+    md = LEFT_OUT if status == "error" else render(draft, all_facts)
     return SectionOut(
         id=spec.id,
         title=spec.title,
@@ -174,12 +237,18 @@ def _prose_section(
         markdown=md,
         draft=draft,
         used_keys=used,
-        issues=_issues(issues),
+        issues=issues_out(issues),
         attempts=attempts,
         sources=[f"{s.file_name} · {s.locator}" for s in snippets],
         prompt_tokens=p_tok,
         completion_tokens=c_tok,
     )
+
+
+LEFT_OUT = (
+    "> **Left out:** this section did not pass the consistency check, so it is not "
+    "included. Its draft and the problems are kept for review."
+)
 
 
 def _errs(issues: list[Issue]) -> list[Issue]:
@@ -196,6 +265,38 @@ def _header(template: DocTemplate, facts: dict[str, Fact], product: str, version
     return f"# {product} — {template.title}\n\n_{' · '.join(meta)}_"
 
 
+def assemble(
+    template: DocTemplate,
+    profile: HardwareProfile,
+    profile_version: int,
+    sections: list[SectionOut],
+    model: str | None,
+    generated_on: date,
+    *,
+    approved: bool = False,
+) -> tuple[str, str, int, int]:
+    """Markdown of the whole document from its sections -> (markdown, status, errors, warnings).
+    Run again after every Gate 2 change so the stored Markdown always matches the sections."""
+    facts = build_facts(profile)
+    body = [_header(template, facts, product_name(facts), profile_version)]
+    for s in sections:
+        if not s.omitted:
+            body.append(f"## {s.title}\n\n{s.markdown}")
+    footer = (
+        f"_Generated {generated_on:%Y-%m-%d} by hw-doc-agent from approved hardware "
+        f"profile v{profile_version}. Every value comes from that profile"
+        + (f"; prose drafted by {model} and checked against it" if model else "")
+        + ("; reviewed and approved at Gate 2" if approved else "")
+        + "._"
+    )
+    body.append("---\n\n" + footer)
+    live = [s for s in sections if not s.omitted]
+    errors = sum(1 for s in live for i in s.issues if i.level == "error")
+    warnings = sum(1 for s in live for i in s.issues if i.level == "warning")
+    status = "needs_attention" if any(s.status == "error" for s in live) else "ready"
+    return "\n\n".join(body) + "\n", status, errors, warnings
+
+
 def generate(
     template: DocTemplate,
     profile: HardwareProfile,
@@ -206,42 +307,35 @@ def generate(
     model: str | None = None,
     on_section: Callable[[int, int, str], None] | None = None,
     max_attempts: int = 2,
+    figures: list[Figure] | None = None,
 ) -> GeneratedDoc:
     started = time.monotonic()
     facts = build_facts(profile)
-    product = facts["product.name"].display if "product.name" in facts else "the product"
+    product = product_name(facts)
 
     sections: list[SectionOut] = []
     for i, spec in enumerate(template.sections):
         if on_section:
             on_section(i, len(template.sections), spec.title)
         if spec.kind == "table":
-            sections.append(_table_section(spec, profile))
+            sec = _table_section(spec, profile)
+        elif spec.kind == "figure":
+            sec = _figure_section(spec, figures or [])
         else:
-            sections.append(
-                _prose_section(
-                    template, spec, profile, facts, product, writer, retriever, max_attempts
-                )
+            sec = _prose_section(
+                template, spec, profile, facts, product, writer, retriever, max_attempts
             )
+        sec.original_markdown = sec.markdown
+        sections.append(sec)
 
-    body = [_header(template, facts, product, profile_version)]
-    for s in sections:
-        body.append(f"## {s.title}\n\n{s.markdown}")
-    footer = (
-        f"_Generated {datetime.now(UTC):%Y-%m-%d} by hw-doc-agent from approved hardware "
-        f"profile v{profile_version}. Every value comes from that profile"
-        + (f"; prose drafted by {model} and checked against it" if model else "")
-        + "._"
+    markdown, status, errors, warnings = assemble(
+        template, profile, profile_version, sections, model, datetime.now(UTC).date()
     )
-    body.append("---\n\n" + footer)
-
-    errors = sum(1 for s in sections for i in s.issues if i.level == "error")
-    warnings = sum(1 for s in sections for i in s.issues if i.level == "warning")
     return GeneratedDoc(
         kind=template.kind,
         title=template.title,
-        status="needs_attention" if any(s.status == "error" for s in sections) else "ready",
-        markdown="\n\n".join(body) + "\n",
+        status=status,  # type: ignore[arg-type]
+        markdown=markdown,
         sections=sections,
         model=model,
         seconds=round(time.monotonic() - started, 1),
