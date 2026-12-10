@@ -11,7 +11,16 @@ from app.api.deps import CurrentUser, DbSession, get_project_or_404
 from app.models import FieldDecision, ProfileVersion, ProfileVersionStatus, Project
 from app.profile.changelog import ApprovedVersion, ChangeLog, build_changelog
 from app.profile.diff import ProfileDiff, diff_profiles
-from app.profile.review import Action, Decision, DecisionError, finalize, open_items, validate
+from app.profile.questions import Question, questions
+from app.profile.review import (
+    CHECK_PREFIX,
+    Action,
+    Decision,
+    DecisionError,
+    finalize,
+    open_items,
+    validate,
+)
 from app.profile.schema import HardwareProfile
 from app.services.profiles import (
     approved_versions,
@@ -210,8 +219,11 @@ def decide(
     v = _get_version(db, project_id, number)
     _require_draft(v)
     d = Decision(field_key=field_key, decided_by=user, **body.model_dump())
+    # Checks are judged as the reviewer sees them (after value decisions); values against
+    # what the files gave.
+    against = reviewed_profile(v) if field_key.startswith(CHECK_PREFIX) else extracted_profile(v)
     try:
-        validate(extracted_profile(v), d)
+        validate(against, d)
     except DecisionError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -353,4 +365,24 @@ def download_changelog(
         log.markdown,
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{safe}_Change_Log.md"'},
+    )
+
+
+class QuestionsOut(BaseModel):
+    project: str
+    version: int
+    status: str
+    questions: list[Question]
+
+
+@router.get("/projects/{project_id}/questions", response_model=QuestionsOut)
+def hardware_questions(project_id: uuid.UUID, db: DbSession, _: CurrentUser) -> QuestionsOut:
+    """Everything sent to the hardware team in the latest profile version."""
+    project = get_project_or_404(db, project_id)
+    v = _get_version(db, project_id, None)
+    return QuestionsOut(
+        project=project.name,
+        version=v.version,
+        status=str(v.status),
+        questions=questions(reviewed_profile(v)),
     )

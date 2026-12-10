@@ -10,6 +10,7 @@ import PrecedencePage from "./pages/PrecedencePage";
 import ProfilePage from "./pages/ProfilePage";
 import ProjectPage from "./pages/ProjectPage";
 import ProjectsPage from "./pages/ProjectsPage";
+import QuestionsPage from "./pages/QuestionsPage";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { token } = useAuth();
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="projects/:projectId/compare" element={<ComparePage />} />
         <Route path="projects/:projectId/changelog" element={<ChangeLogPage />} />
         <Route path="projects/:projectId/precedence" element={<PrecedencePage />} />
+        <Route path="projects/:projectId/questions" element={<QuestionsPage />} />
         <Route path="projects/:projectId/documents/:documentId" element={<DocumentPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

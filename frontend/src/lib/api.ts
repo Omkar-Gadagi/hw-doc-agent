@@ -13,6 +13,7 @@ import type {
   LlmStatus,
   Precedence,
   ProfileVersion,
+  QuestionsOut,
   ProfileVersionSummary,
   Project,
   ProjectFile,
@@ -130,6 +131,7 @@ export const api = {
       `/projects/${projectId}/profile/versions/${version}/decisions/${encodeURIComponent(fieldKey)}`,
       { method: "DELETE" },
     ),
+  questions: (projectId: string) => request<QuestionsOut>(`/projects/${projectId}/questions`),
   approve: (projectId: string, version: number, note: string) =>
     request<ProfileVersion>(`/projects/${projectId}/profile/versions/${version}/approve`, {
       method: "POST",

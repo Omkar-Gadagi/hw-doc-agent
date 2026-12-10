@@ -22,7 +22,16 @@ export default function WorkflowGuide({ projectId }: { projectId: string }) {
   const kinds = useQuery({ queryKey: ["document-kinds"], queryFn: api.documentKinds, staleTime: Infinity });
   const jobs = useQuery({ queryKey: ["jobs", projectId], queryFn: () => api.listJobs(projectId) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["jobs", projectId] });
-  const extract = useMutation({ mutationFn: () => api.createJob(projectId, "extract_profile"), onSuccess: refresh });
+  // One click reads everything: the files now, then the photos with the vision model
+  // (which reads the files again with what the photos show).
+  const extract = useMutation({
+    mutationFn: async () => {
+      await api.createJob(projectId, "extract_profile");
+      const photos = files.data?.some((f) => ["product_image", "pcb_image"].includes(f.kind));
+      if (photos) await api.createJob(projectId, "analyze_images");
+    },
+    onSuccess: refresh,
+  });
   const analyze = useMutation({ mutationFn: () => api.createJob(projectId, "analyze_images"), onSuccess: refresh });
   const generateAll = useMutation({
     mutationFn: async (list: string[]) => {
@@ -55,7 +64,7 @@ export default function WorkflowGuide({ projectId }: { projectId: string }) {
   const steps: Step[] = [
     { title: "Upload files", hint: "BOM, pin map, spec sheet, datasheets, firmware config, photos" },
     { title: "Read files", hint: "Extract every value with its source; photos go to the vision model" },
-    { title: "Check facts", hint: "Gate 1: resolve conflicts and engineering checks, then approve" },
+    { title: "Check facts", hint: "Gate 1: answer the open items and engineering questions once, then approve" },
     { title: "Write documents", hint: "The AI drafts Datasheet, Pin & Wiring, Quick Start" },
     { title: "Check documents", hint: "Gate 2: edit or regenerate sections, then approve" },
     { title: "Export", hint: "PDF, Word or HTML" },
@@ -74,7 +83,7 @@ export default function WorkflowGuide({ projectId }: { projectId: string }) {
       say = `${pendingImages} image or scanned file${pendingImages === 1 ? " is" : "s are"} waiting for the vision model.`;
       action = <Button onClick={() => analyze.mutate()}>Read images</Button>;
     } else {
-      say = "Read all files into one fact sheet. Every value keeps its file and row.";
+      say = "Read all files and photos into one fact sheet. Every value keeps the file and row it came from.";
       action = <Button onClick={() => extract.mutate()}>Read files</Button>;
     }
   } else if (at === 2) {

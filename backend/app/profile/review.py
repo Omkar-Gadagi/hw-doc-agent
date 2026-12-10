@@ -12,6 +12,15 @@ Actions:
   not_applicable  a required field that does not apply to this product
   reject          an AI suggestion (only model readings) that is wrong: the field is
                   left out of the approved profile
+  remove          any value that is wrong or must not be published: left out of every
+                  document (the decision and the file value stay in the audit trail)
+  ask             a value the hardware team must confirm: held out of every document and
+                  listed on the question sheet until someone answers
+
+Engineering checks are answered with decisions too, on the key "check:<id>":
+  ok              the engineer confirms the finding is not a problem
+  ask             a question for the hardware team; the values it is about are held out
+                  of documents until it is answered
 """
 
 from datetime import datetime
@@ -27,6 +36,7 @@ from app.profile.schema import (
     OPEN_STATUSES,
     FieldStatus,
     HardwareProfile,
+    LeftOut,
     Measure,
     Method,
     Observation,
@@ -36,8 +46,12 @@ from app.profile.schema import (
 )
 from app.profile.units import CANONICAL
 
-Action = Literal["accept", "choose", "edit", "not_applicable", "reject"]
+Action = Literal["accept", "choose", "edit", "not_applicable", "reject", "remove", "ask", "ok"]
 REJECTED = "Rejected (AI suggestion)"
+REMOVED = "Left out of documents"
+ASKED = "Waiting for the hardware team"
+CHECK_PREFIX = "check:"
+_LEFT_OUT = {REJECTED: "rejected", REMOVED: "removed", ASKED: "ask"}
 
 
 class DecisionError(ValueError):
@@ -114,6 +128,15 @@ def parse_manual(key: str, field: ProfileField | None, text: str) -> tuple[objec
 
 def validate(profile: HardwareProfile, d: Decision) -> None:
     """Raise DecisionError if the decision can't apply to this profile."""
+    if d.field_key.startswith(CHECK_PREFIX):
+        if d.action not in ("ok", "ask"):
+            raise DecisionError("A check can only be confirmed or sent to the hardware team")
+        wid = d.field_key.removeprefix(CHECK_PREFIX)
+        if not any(w.id == wid for w in profile.warnings):
+            raise DecisionError("That check is no longer in this profile")
+        return
+    if d.action == "ok":
+        raise DecisionError("'ok' is for checks; use accept for a value")
     f = profile.fields.get(d.field_key)
     if f is None:
         raise DecisionError(f"No field '{d.field_key}' in this profile")
@@ -131,6 +154,8 @@ def validate(profile: HardwareProfile, d: Decision) -> None:
         not f.observations or any(o.source.method not in AI_METHODS for o in f.observations)
     ):
         raise DecisionError("Only AI suggestions can be rejected; edit the value instead")
+    elif d.action in ("remove", "ask") and not f.observations and f.value is None:
+        raise DecisionError("There is no value to leave out")
 
 
 # ------------------------------------------------------------------ apply
@@ -175,6 +200,14 @@ def _apply_one(f: ProfileField, d: Decision) -> ProfileField:
         f.value, f.display = None, REJECTED
         f.status = FieldStatus.APPROVED
         f.note = f"AI suggestion rejected by {who}"
+    elif d.action == "remove":
+        f.value, f.display = None, REMOVED
+        f.status = FieldStatus.APPROVED
+        f.note = f"Left out of documents by {who}"
+    elif d.action == "ask":
+        f.value, f.display = None, ASKED
+        f.status = FieldStatus.APPROVED
+        f.note = f"Sent to the hardware team by {who}"
     if d.note:
         f.note = f"{f.note}: {d.note}"
     return f
@@ -184,6 +217,7 @@ def apply_decisions(profile: HardwareProfile, decisions: list[Decision]) -> Hard
     """The profile as the engineer has reviewed it so far. Decisions that no longer fit
     (e.g. the chosen observation disappeared) are skipped, leaving the field open."""
     out = profile.model_copy(deep=True)
+    checks = [d for d in decisions if d.field_key.startswith(CHECK_PREFIX)]
     for d in decisions:
         f = out.fields.get(d.field_key)
         if f is None:
@@ -194,6 +228,21 @@ def apply_decisions(profile: HardwareProfile, decisions: list[Decision]) -> Hard
             continue
         out.fields[d.field_key] = _apply_one(f, d)
     refresh_checks(out)
+    # Answers to checks apply to the checks as they stand after the value decisions
+    # (an edit can change or clear a finding, and with it the answer's id).
+    answers = {d.field_key.removeprefix(CHECK_PREFIX): d for d in checks}
+    for w in out.warnings:
+        d = answers.get(w.id)
+        if d is None:
+            continue
+        w.resolution = "ok" if d.action == "ok" else "ask"
+        w.resolved_by = d.decided_by
+        if d.action == "ask":
+            for key in w.fields:
+                f = out.fields.get(key)
+                if f is not None and f.value is not None:
+                    hold = Decision(field_key=key, action="ask", decided_by=d.decided_by)
+                    out.fields[key] = _apply_one(f, hold)
     out.stats = count_stats(out)
     return out
 
@@ -209,9 +258,21 @@ def finalize(reviewed: HardwareProfile) -> HardwareProfile:
     if open_items(reviewed):
         raise DecisionError("Profile still has open items")
     out = reviewed.model_copy(deep=True)
-    # Rejected AI suggestions are not part of the approved product (the decision is
-    # still in the audit trail).
-    out.fields = {k: f for k, f in out.fields.items() if f.display != REJECTED}
+    # Rejected, removed and held values are not part of the approved product: no
+    # document may print them. The decisions stay in the audit trail.
+    left = [f for f in out.fields.values() if f.value is None and f.display in _LEFT_OUT]
+    out.left_out = [
+        LeftOut(
+            key=f.key,
+            label=f.label,
+            reason=_LEFT_OUT[f.display or ""],  # type: ignore[arg-type]
+            was=f.observations[0].display if f.observations else None,
+            note=f.note,
+        )
+        for f in left
+    ]
+    gone = {f.key for f in left}
+    out.fields = {k: f for k, f in out.fields.items() if k not in gone}
     for f in out.fields.values():
         if f.status == FieldStatus.EXTRACTED:
             f.status = FieldStatus.APPROVED
@@ -235,6 +296,10 @@ def carry_forward(
     from the same files. Anything that changed has to be reviewed again."""
     carried = []
     for d in old_decisions:
+        if d.field_key.startswith(CHECK_PREFIX):
+            # Applied only if the same finding (same id) shows up again.
+            carried.append(d.model_copy(update={"carried_from": d.carried_from or old_version}))
+            continue
         a, b = old.fields.get(d.field_key), new.fields.get(d.field_key)
         if a is None or b is None or _fingerprint(a) != _fingerprint(b):
             continue

@@ -4,14 +4,15 @@ Every value carries provenance (which file, where in it, the raw text, how it wa
 so an engineer can verify it at Gate 1 and the renderer never has to trust the LLM.
 """
 
+import hashlib
 import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
-SCHEMA_VERSION = "1.1"  # 1.1: images (vision findings)
+SCHEMA_VERSION = "1.2"  # 1.1: images (vision findings); 1.2: check resolutions, left_out
 
 
 class Method(StrEnum):
@@ -167,6 +168,27 @@ class ExtractionWarning(BaseModel):
     file_name: str | None = None
     locator: str | None = None
     fields: list[str] = Field(default_factory=list)  # profile fields it is about (checks)
+    # Gate 1 answer to a check: "ok" (confirmed correct) or "ask" (question for the
+    # hardware team; its fields are held out of documents until answered).
+    resolution: Literal["ok", "ask"] | None = None
+    resolved_by: str | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def id(self) -> str:
+        """Stable while the finding is the same; changes when the values in it change, so
+        an old answer never covers a new problem."""
+        return hashlib.sha1(f"{self.code}|{self.message}".encode()).hexdigest()[:12]
+
+
+class LeftOut(BaseModel):
+    """A field kept out of the approved profile, so out of every document."""
+
+    key: str
+    label: str
+    reason: Literal["removed", "ask", "rejected"]
+    was: str | None = None  # the value the files gave
+    note: str | None = None
 
 
 class ProfileStats(BaseModel):
@@ -199,6 +221,7 @@ class HardwareProfile(BaseModel):
     files: list[SourceFile] = Field(default_factory=list)
     images: list[ImageFindings] = Field(default_factory=list)
     warnings: list[ExtractionWarning] = Field(default_factory=list)
+    left_out: list[LeftOut] = Field(default_factory=list)
     stats: ProfileStats = Field(default_factory=ProfileStats)
 
 

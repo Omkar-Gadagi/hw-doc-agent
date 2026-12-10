@@ -53,8 +53,10 @@ def test_analyze_images_flow(
     calls: list[str] = []
 
     def fake_vision(_settings, prompt: str, png: bytes) -> ChatResult:
-        calls.append(prompt)
         assert png.startswith(b"\x89PNG")
+        if "close-up" in prompt:  # the zoom pass re-reads each part; not counted here
+            return ChatResult('{"text": "", "label": ""}', "fake-vl")
+        calls.append(prompt)
         return ChatResult("Here you go:\n" + json.dumps(BOARD), "fake-vl")
 
     monkeypatch.setattr(handlers, "vision_completion", fake_vision)

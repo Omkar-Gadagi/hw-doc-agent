@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     vlm_model: str = "qwen2.5-vl-7b"
     vlm_timeout_seconds: float = 300.0
     vlm_max_tokens: int = 1500
+    vlm_max_side: int = 1280  # px of the whole-board image sent to the vision model
+    vlm_zoom: bool = True  # re-read every part from a full-resolution close-up
     llm_timeout_seconds: float = 180.0
     llm_max_tokens: int = 1200
     llm_temperature: float = 0.3

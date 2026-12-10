@@ -1,0 +1,6 @@
+{
+  "firmware": {"version": "2.1.0", "build": "2026-12-01"},
+  "rs485": {"baudrate": 19200, "parity": "even", "modbus_address": 10},
+  "network": {"dhcp": true, "modbus_tcp_port": 502, "mqtt_enabled": false},
+  "sampling": {"interval_s": 10}
+}

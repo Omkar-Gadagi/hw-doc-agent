@@ -17,6 +17,16 @@ const STATUS_STYLE: Record<JobStatus, string> = {
   cancelled: "bg-slate-100 text-slate-500",
 };
 
+// What each job is, in the words of the step bar.
+const JOB_NAME: Record<string, string> = {
+  extract_profile: "Read files",
+  analyze_images: "Read images",
+  generate_document: "Write document",
+  regenerate_section: "Rewrite a section",
+  file_inventory: "List files",
+  llm_ping: "Test the AI model",
+};
+
 const STATUS_LABEL: Record<JobStatus, string> = {
   queued: "queued",
   waiting_for_llm: "waiting for LLM",
@@ -41,7 +51,7 @@ function JobRow({ job }: { job: Job }) {
         <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${STATUS_STYLE[job.status]}`}>
           {STATUS_LABEL[job.status]}
         </span>
-        <span className="font-mono text-sm">{job.type}</span>
+        <span className="text-sm">{JOB_NAME[job.type] ?? job.type}</span>
         <span className="ml-auto text-xs text-slate-500">{timeAgo(job.created_at)}</span>
         {active && (
           <Button variant="ghost" className="text-xs" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
@@ -105,9 +115,24 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
     seenExtract.current = lastExtract;
   }, [lastExtract, projectId, queryClient]);
 
+  const [all, setAll] = useState(false);
+  const shown = all ? jobs.data : jobs.data?.slice(0, 5);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      <ErrorText error={start.error ?? jobs.error} />
+      {jobs.isPending && <Spinner />}
+      {jobs.data?.length === 0 && <p className="text-sm text-slate-500">Nothing has run yet.</p>}
+      <ul className="divide-y divide-slate-100">
+        {shown?.map((j) => <JobRow key={j.id} job={j} />)}
+      </ul>
+      {(jobs.data?.length ?? 0) > 5 && (
+        <button className="text-xs text-slate-500 underline" onClick={() => setAll((a) => !a)}>
+          {all ? "Show fewer" : `Show all ${jobs.data?.length}`}
+        </button>
+      )}
+      <details className="text-xs text-slate-500">
+        <summary className="cursor-pointer">Developer tools</summary>
+      <div className="mt-2 flex flex-wrap gap-2">
         {jobTypes.data?.filter((t) => !PAYLOAD_JOBS.includes(t.type)).map((t) => (
           <Button
             key={t.type}
@@ -121,12 +146,7 @@ export default function JobsPanel({ projectId }: { projectId: string }) {
           </Button>
         ))}
       </div>
-      <ErrorText error={start.error ?? jobs.error} />
-      {jobs.isPending && <Spinner />}
-      {jobs.data?.length === 0 && <p className="text-sm text-slate-500">No jobs yet.</p>}
-      <ul className="divide-y divide-slate-100">
-        {jobs.data?.map((j) => <JobRow key={j.id} job={j} />)}
-      </ul>
+      </details>
     </div>
   );
 }

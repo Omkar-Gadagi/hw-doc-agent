@@ -57,7 +57,7 @@ def test_extract_profile_job_creates_versions(
     dl = client.get(f"/api/projects/{pid}/profile/versions/2/download", headers=auth)
     assert dl.status_code == 200
     assert "Hardware_Profile_v2.json" in dl.headers["content-disposition"]
-    assert dl.json()["schema_version"] == "1.1"
+    assert dl.json()["schema_version"] == "1.2"
 
 
 def test_extract_without_files_fails_cleanly(

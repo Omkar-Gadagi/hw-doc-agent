@@ -1,33 +1,64 @@
-import json, sys
+"""Writes hw-doc-agent-models.ipynb. Run: python make_notebook.py hw-doc-agent-models.ipynb
+
+Inside the cell strings below, a notebook "\n" is written as "\\n" (this file is Python too).
+"""
+
+import json
+import sys
+
 cells = []
-def md(s): cells.append({"cell_type": "markdown", "metadata": {}, "source": s.strip("\n").splitlines(True)})
-def code(s): cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": s.strip("\n").splitlines(True)})
+
+
+def md(s):
+    cells.append({"cell_type": "markdown", "metadata": {}, "source": s.strip("\n").splitlines(True)})
+
+
+def code(s):
+    cells.append(
+        {
+            "cell_type": "code",
+            "metadata": {},
+            "execution_count": None,
+            "outputs": [],
+            "source": s.strip("\n").splitlines(True),
+        }
+    )
+
 
 md("""
 # hw-doc-agent: model server on Kaggle (2 × T4)
 
-Runs the two models the app needs, each on its own T4 GPU, behind an OpenAI-compatible API:
+Runs the AI models the app needs behind an OpenAI-compatible API. Pick a mode in the first cell:
 
-| GPU | Model | Used for | Name in `.env` |
+| MODE | GPUs | Model(s) | Use it for |
 |---|---|---|---|
-| 0 | Qwen3-14B-AWQ | writing document text | `LLM_MODEL=qwen3-14b` |
-| 1 | Qwen2.5-VL-7B-Instruct-AWQ | reading board photos and scanned PDFs | `VLM_MODEL=qwen2.5-vl-7b` |
+| `"best"` (default) | both T4s together | **Qwen2.5-VL-32B-Instruct-AWQ** reads the board photos *and* writes the documents | best accuracy: reads small chip markings far better than 7B |
+| `"fast"` | one model per T4 | Qwen3-14B-AWQ (text) + Qwen2.5-VL-7B-AWQ (vision) | quicker answers; fallback if `"best"` fails |
 
 **Before you run:** Settings → Accelerator **GPU T4 x2**, Internet **On**. Optional: Add-ons → Secrets → `HWDOC_API_KEY`
 (any long random string). Without it, a key is generated and printed below.
 
-Then **Run all**. The first run takes about 10–15 minutes (install + model download). At the end, the notebook prints the lines to paste into the app's `.env`.
+Then **Run all**. The first run takes about 15–20 minutes (install + model download). At the end, the notebook prints the lines to paste into the app's `.env`.
 Keep this notebook running while you use the app. Kaggle stops idle sessions, and the weekly GPU quota is about 30 hours.
 """)
 
 code("""
-# Settings. Change the models here if you like (they must fit one 16 GB T4 each).
-TEXT_MODEL   = "Qwen/Qwen3-14B-AWQ"                  # best quality that fits a T4
-TEXT_NAME    = "qwen3-14b"
-VISION_MODEL = "Qwen/Qwen2.5-VL-7B-Instruct-AWQ"
-VISION_NAME  = "qwen2.5-vl-7b"
-TEXT_PORT, VISION_PORT = 8000, 8001
-MAX_LEN_TEXT, MAX_LEN_VISION = 12288, 8192
+# Settings
+MODE = "best"   # "best": one 32B vision model on both GPUs. "fast": 14B text + 7B vision, one per GPU.
+
+if MODE == "best":
+    # One model for everything: the app's text and vision settings both point to it.
+    SERVERS = [dict(name="qwen2.5-vl-32b", model="Qwen/Qwen2.5-VL-32B-Instruct-AWQ", gpus="0,1",
+                    port=8000, max_len=12288, vision=True)]
+    TEXT_NAME = VISION_NAME = "qwen2.5-vl-32b"
+    IMAGE_SIDE = 2048   # the app may send bigger photos to the bigger model
+else:
+    SERVERS = [dict(name="qwen3-14b", model="Qwen/Qwen3-14B-AWQ", gpus="0", port=8000, max_len=12288, vision=False),
+               dict(name="qwen2.5-vl-7b", model="Qwen/Qwen2.5-VL-7B-Instruct-AWQ", gpus="1", port=8001,
+                    max_len=8192, vision=True)]
+    TEXT_NAME, VISION_NAME = "qwen3-14b", "qwen2.5-vl-7b"
+    IMAGE_SIDE = 1600
+
 # T4 = compute capability 7.5: no bfloat16 and no vLLM V1 engine, so use a vLLM
 # release that still has the V0 engine and run in float16.
 VLLM_VERSION = "0.9.2"
@@ -89,24 +120,27 @@ time.sleep(5)
 env_base = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
 env_base.update(VLLM_USE_V1="0", VLLM_WORKER_MULTIPROC_METHOD="spawn", PATH=f"{VENV}/bin:" + os.environ["PATH"])
 
-def serve(gpu, model, name, port, max_len, extra=()):
-    env = dict(env_base, CUDA_VISIBLE_DEVICES=str(gpu))
-    log = open(f"/kaggle/working/vllm_{name}.log", "w")
+def serve(s):
+    env = dict(env_base, CUDA_VISIBLE_DEVICES=s["gpus"])
+    n_gpus = len(s["gpus"].split(","))
+    log = open(f"/kaggle/working/vllm_{s['name']}.log", "w")
     cmd = [VENV_PY, "-m", "vllm.entrypoints.openai.api_server",
-           "--model", model, "--served-model-name", name,
-           "--host", "0.0.0.0", "--port", str(port), "--api-key", API_KEY,
+           "--model", s["model"], "--served-model-name", s["name"],
+           "--host", "0.0.0.0", "--port", str(s["port"]), "--api-key", API_KEY,
            "--dtype", "half", "--quantization", "awq",
-           "--max-model-len", str(max_len), "--gpu-memory-utilization", "0.92",
-           "--enforce-eager", *extra]
+           "--max-model-len", str(s["max_len"]), "--gpu-memory-utilization", "0.92",
+           "--enforce-eager"]
+    if n_gpus > 1:
+        # Split the model over both T4s. Kaggle's T4s have no NVLink: use plain NCCL.
+        cmd += ["--tensor-parallel-size", str(n_gpus), "--disable-custom-all-reduce"]
+    if s["vision"]:
+        # No --mm-processor-kwargs: this vLLM/transformers pair rejects min/max_pixels
+        # overrides. The app sizes the photos itself (VLM_MAX_SIDE).
+        cmd += ["--limit-mm-per-prompt", "image=1"]
     return subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT)
 
-
-text_proc = serve(0, TEXT_MODEL, TEXT_NAME, TEXT_PORT, MAX_LEN_TEXT)
-# No --mm-processor-kwargs: the image processor in this vLLM/transformers pair rejects
-# min/max_pixels overrides. The app already sends images at most 1280 px on the long side.
-vision_proc = serve(1, VISION_MODEL, VISION_NAME, VISION_PORT, MAX_LEN_VISION,
-                    extra=("--limit-mm-per-prompt", "image=1"))
-print("Starting… logs in /kaggle/working/vllm_*.log")
+procs = {s["name"]: serve(s) for s in SERVERS}
+print("Starting", ", ".join(procs), "… logs in /kaggle/working/vllm_*.log")
 """)
 
 code("""
@@ -127,20 +161,21 @@ def show_log(name):
 VISION_OK = True
 start = time.time()
 while True:
-    if text_proc.poll() is not None:
-        show_log(TEXT_NAME)
-        raise RuntimeError(f"{TEXT_NAME} server stopped: see the log above")
-    if VISION_OK and vision_proc.poll() is not None:
-        show_log(VISION_NAME)
-        print(f"\\n{VISION_NAME} failed. Carrying on with the text model only; keep reading images with local Ollama.")
-        VISION_OK = False
-    t = ready(TEXT_PORT)
-    v = ready(VISION_PORT) if VISION_OK else None
-    if t and (v or not VISION_OK):
-        print(f"Ready after {time.time() - start:.0f} s:", t, v or "(no vision model)")
+    for s in SERVERS:
+        if procs[s["name"]].poll() is not None:
+            show_log(s["name"])
+            if s["name"] == TEXT_NAME:
+                hint = ' Set MODE = "fast" in the first cell and Run all again.' if MODE == "best" else ""
+                raise RuntimeError(f"{s['name']} server stopped: see the log above.{hint}")
+            if VISION_OK:
+                print(f"\\n{s['name']} failed. Carrying on with the text model only; keep reading images with local Ollama.")
+                VISION_OK = False
+    up = {s["name"]: ready(s["port"]) for s in SERVERS if s["name"] == TEXT_NAME or VISION_OK}
+    if all(up.values()):
+        print(f"Ready after {time.time() - start:.0f} s:", ", ".join(up))
         break
-    if time.time() - start > 1800:
-        raise RuntimeError("Not ready after 30 minutes: see /kaggle/working/vllm_*.log")
+    if time.time() - start > 2400:
+        raise RuntimeError("Not ready after 40 minutes: see /kaggle/working/vllm_*.log")
     time.sleep(15)
 """)
 
@@ -156,29 +191,35 @@ def tunnel(port):
             return p, m.group(0)
     raise RuntimeError("cloudflared did not print a URL")
 
-text_tunnel, TEXT_URL = tunnel(TEXT_PORT)
-vision_tunnel, VISION_URL = tunnel(VISION_PORT) if VISION_OK else (None, None)
+port_of = {s["name"]: s["port"] for s in SERVERS}
+tunnels, URL = {}, {}
+for name in dict.fromkeys([TEXT_NAME] + ([VISION_NAME] if VISION_OK else [])):
+    tunnels[name], URL[name] = tunnel(port_of[name])
+TEXT_URL = URL[TEXT_NAME]
+VISION_URL = URL.get(VISION_NAME)
 time.sleep(5)
 print("Paste these lines into hw-doc-agent/.env, then restart the API and the worker:\\n")
 print(f"LLM_BASE_URL={TEXT_URL}/v1")
 print(f"LLM_MODEL={TEXT_NAME}")
 print(f"LLM_API_KEY={API_KEY}")
-print("LLM_TIMEOUT_SECONDS=300")
+print("LLM_TIMEOUT_SECONDS=600")
 if VISION_OK:
     print(f"VLM_BASE_URL={VISION_URL}/v1")
     print(f"VLM_MODEL={VISION_NAME}")
     print(f"VLM_API_KEY={API_KEY}")
-    print("VLM_TIMEOUT_SECONDS=300")
+    print("VLM_TIMEOUT_SECONDS=600")
+    print(f"VLM_MAX_SIDE={IMAGE_SIDE}")
 else:
     print("VLM_BASE_URL=http://localhost:11434/v1")
     print("VLM_MODEL=qwen2.5vl:7b")
     print("VLM_API_KEY=ollama")
+    print("VLM_MAX_SIDE=1280")
     print("# vision stays on your laptop (Ollama must be running)")
 """)
 
 code("""
 # Quick test of the models through the public URLs.
-import json, urllib.request
+import json, time, urllib.error, urllib.request
 
 def chat(url, model, content):
     body = json.dumps({"model": model, "max_tokens": 60, "temperature": 0,
@@ -195,18 +236,15 @@ def chat(url, model, content):
             print(f"  {url} not reachable yet ({exc.reason}); retrying in 10 s")
             time.sleep(10)
 
-import time, urllib.error
 print("text  :", chat(TEXT_URL, TEXT_NAME, "Say 'text model OK' and nothing else. /no_think"))
-if VISION_OK:
+if VISION_OK and VISION_NAME != TEXT_NAME:
     print("vision:", chat(VISION_URL, VISION_NAME, "Say 'vision model OK' and nothing else."))
 """)
 
 code("""
 # Keep the session alive and show if a server dies. Stop this cell (or the session) when done.
 import time
-watch = [(text_proc, TEXT_NAME), (text_tunnel, "text tunnel")]
-if VISION_OK:
-    watch += [(vision_proc, VISION_NAME), (vision_tunnel, "vision tunnel")]
+watch = [(p, name) for name, p in procs.items()] + [(t, f"tunnel for {name}") for name, t in tunnels.items()]
 while True:
     for p, name in watch:
         if p.poll() is not None:
@@ -214,7 +252,15 @@ while True:
     time.sleep(60)
 """)
 
-nb = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
-      "language_info": {"name": "python"}, "kaggle": {"accelerator": "nvidiaTeslaT4", "isInternetEnabled": True}},
-      "nbformat": 4, "nbformat_minor": 5}
-json.dump(nb, open(sys.argv[1], "w"), indent=1)
+nb = {
+    "cells": cells,
+    "metadata": {
+        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        "language_info": {"name": "python"},
+        "kaggle": {"accelerator": "nvidiaTeslaT4", "isInternetEnabled": True},
+    },
+    "nbformat": 4,
+    "nbformat_minor": 5,
+}
+with open(sys.argv[1], "w", encoding="utf-8", newline="\n") as fh:
+    json.dump(nb, fh, indent=1)

@@ -4,7 +4,7 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "4"  # 4: full keys only, names as plain text
+PROMPT_VERSION = "5"  # 5: left-out fields, practical-steps rule
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -25,7 +25,11 @@ You write ONE section of a document, in Markdown, following these rules exactly:
    for the whole unit.
 7. A ".default" key is the firmware setting out of the box; the key without it is the
    supported range. Never call the range a default.
-8. Reply with the section text only: no preamble, no notes, no code fences.
+8. Write what a technician really does, in the order they do it. A USB-C or USB port takes
+   a cable: never tell anyone to wire its pins. RESET restarts the unit and nothing else.
+   If termination resistors are fitted on the board, say the unit must sit at the end of
+   the bus. Never invent steps, buttons, LEDs or tools that FACTS and the PIN LIST don't show.
+9. Reply with the section text only: no preamble, no notes, no code fences.
 /no_think"""
 
 
@@ -71,6 +75,13 @@ def section_prompt(
         keys = ", ".join(f"{{{{{k}}}}}" for k in section.must_mention if k in facts)
         if keys:
             parts += ["", f"Mention these: {keys}"]
+    if profile.left_out:
+        names = "; ".join(sorted({x.label for x in profile.left_out}))
+        parts += [
+            "",
+            "LEFT OUT by the reviewer (unconfirmed or wrong). Never mention these, not even "
+            f"in words, even if CONTEXT does: {names}",
+        ]
     if context:
         parts += [
             "",

@@ -74,7 +74,7 @@ export default function ProjectPage() {
         <div className="space-y-6">
           <ProfileCard projectId={projectId} hasFiles={(files.data?.length ?? 0) > 0} />
           <DocumentsCard projectId={projectId} />
-          <Card title="Jobs">
+          <Card title="Activity">
             <JobsPanel projectId={projectId} />
           </Card>
         </div>

@@ -157,6 +157,9 @@ const ACTION_TEXT: Record<Decision["action"], string> = {
   edit: "edited",
   not_applicable: "marked not applicable",
   reject: "rejected the AI suggestion",
+  remove: "left it out of all documents",
+  ask: "sent it to the hardware team",
+  ok: "confirmed it",
 };
 
 function obsRef(o: Observation) {
@@ -222,6 +225,28 @@ function DecisionPanel({ f, review }: { f: ProfileField; review: Review }) {
             <Button variant="secondary" className="text-xs" disabled={busy} onClick={() => run(review.decide(f.key, { action: "not_applicable", note: n }))}>
               Not applicable
             </Button>
+          )}
+          {f.value != null && f.status !== "ai_suggested" && (
+            <>
+              <Button
+                variant="secondary"
+                className="text-xs"
+                disabled={busy}
+                title="Not sure it's right: put it on the question sheet; documents leave it out until answered"
+                onClick={() => run(review.decide(f.key, { action: "ask", note: n }))}
+              >
+                ? Ask hardware team
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-xs text-red-700"
+                disabled={busy}
+                title="Wrong or must not be published: no document will mention it"
+                onClick={() => run(review.decide(f.key, { action: "remove", note: n }))}
+              >
+                Leave out of documents
+              </Button>
+            </>
           )}
           {d && (
             <Button variant="ghost" className="text-xs" disabled={busy} onClick={() => run(review.undo(f.key))}>
@@ -525,9 +550,120 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | React.Rea
 
 /** Cross-file problems a hardware reviewer would catch: each value is sourced, but
  *  together they cannot all be true (or the BOM does not support them). */
-function EngineeringChecks({ warnings }: { warnings: ExtractionWarning[] }) {
-  const checks = warnings.filter((w) => w.code === "engineering_check" || w.code === "image_check");
-  if (checks.length === 0) {
+const CHECK = "check:";
+
+function CheckCard({
+  w,
+  n,
+  profile,
+  review,
+}: {
+  w: ExtractionWarning;
+  n: number;
+  profile: HardwareProfile;
+  review: Review;
+}) {
+  const key = CHECK + (w.id ?? "");
+  const busy = review.busyKey === key;
+  const [error, setError] = useState<unknown>(null);
+  const run = (p: Promise<unknown>) => {
+    setError(null);
+    p.catch(setError);
+  };
+  const fields = (w.fields ?? []).map((k) => profile.fields[k]).filter(Boolean);
+  // Offer "leave it out" only for an optional claim (isolation, ESD...): a core spec such as
+  // the input voltage is fixed with Edit value, not dropped from the documents.
+  const only = fields.length === 1 && !fields[0].required ? fields[0] : null;
+  const canAnswer = review.editable && !!w.id;
+
+  if (w.resolution) {
+    return (
+      <li className="flex flex-wrap items-baseline gap-2 text-sm text-slate-600">
+        <span className={w.resolution === "ok" ? "text-emerald-700" : "text-sky-800"}>
+          {w.resolution === "ok" ? "✓ Correct" : "? Sent to hardware team"}
+        </span>
+        <span className="min-w-0 flex-1 truncate" title={w.message}>
+          {w.message}
+        </span>
+        {w.resolved_by && <span className="text-xs text-slate-400">by {w.resolved_by}</span>}
+        {canAnswer && (
+          <button className="text-xs text-slate-500 underline hover:text-slate-800" onClick={() => run(review.undo(key))}>
+            Change answer
+          </button>
+        )}
+        <ErrorText error={error} />
+      </li>
+    );
+  }
+  return (
+    <li className="rounded-md bg-white p-3 ring-1 ring-amber-200">
+      <p className="text-sm text-slate-900">
+        <span className="mr-1 font-semibold text-amber-800">{n}.</span>
+        {w.message}
+        {w.code === "image_check" && <span className="ml-1 text-xs text-slate-500">(board photo)</span>}
+      </p>
+      {fields.length > 0 && (
+        <p className="mt-1 text-xs text-slate-500">
+          Values involved: {fields.map((f) => `${f.label} = ${f.display ?? "—"}`).join(" · ")}
+        </p>
+      )}
+      {canAnswer && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button className="text-xs" disabled={busy} onClick={() => run(review.decide(key, { action: "ok" }))}>
+            ✓ It's correct
+          </Button>
+          {only && only.value != null && (
+            <Button
+              variant="danger"
+              className="text-xs"
+              disabled={busy}
+              title="This value is wrong or not confirmed: no document will mention it"
+              onClick={() => run(review.decide(only.key, { action: "remove" }))}
+            >
+              ✗ Wrong: leave “{only.label}” out of all documents
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            className="text-xs"
+            disabled={busy}
+            title="Adds it to the question sheet; the values involved stay out of documents until answered"
+            onClick={() => run(review.decide(key, { action: "ask" }))}
+          >
+            ? Ask hardware team
+          </Button>
+          {fields.length > 1 && (
+            <span className="text-xs text-slate-500">or fix one of the values in the list below (Edit value)</span>
+          )}
+          {busy && <Spinner className="h-3.5 w-3.5" />}
+        </div>
+      )}
+      <ErrorText error={error} />
+    </li>
+  );
+}
+
+function EngineeringChecks({
+  profile,
+  review,
+  projectId,
+}: {
+  profile: HardwareProfile;
+  review: Review;
+  projectId: string;
+}) {
+  const checks = profile.warnings.filter((w) => w.code === "engineering_check" || w.code === "image_check");
+  const open = checks.filter((w) => !w.resolution);
+  const done = checks.filter((w) => w.resolution);
+  // One question per asked check, plus values sent on their own (not held by an asked check).
+  const askedChecks = done.filter((w) => w.resolution === "ask");
+  const covered = new Set(askedChecks.flatMap((w) => w.fields ?? []));
+  const asked =
+    askedChecks.length +
+    Object.values(profile.fields).filter((f) => f.display === "Waiting for the hardware team" && !covered.has(f.key))
+      .length;
+  const leftOut = Object.values(profile.fields).filter((f) => f.display === "Left out of documents");
+  if (checks.length === 0 && leftOut.length === 0) {
     return (
       <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200">
         ✓ Engineering checks: power budget, input protection, isolation, temperature ranges, component limits
@@ -536,22 +672,59 @@ function EngineeringChecks({ warnings }: { warnings: ExtractionWarning[] }) {
     );
   }
   return (
-    <div className="rounded-lg bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
-      <p className="text-sm font-semibold text-amber-900">
-        ⚠ {checks.length} engineering check{checks.length === 1 ? "" : "s"} to look at before approving
-      </p>
-      <p className="mb-2 text-xs text-amber-800">
-        Every value below matches a file, but these don't add up across files. Fix the source file, or decide
-        which value is right; ask a hardware engineer if unsure. They don't block approval.
-      </p>
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-800">
-        {checks.map((w, i) => (
-          <li key={i}>
-            {w.message}
-            {w.code === "image_check" && <span className="ml-1 text-xs text-slate-500">(board photo)</span>}
-          </li>
+    <div className={`rounded-lg px-4 py-3 ring-1 ${open.length ? "bg-amber-50 ring-amber-200" : "bg-emerald-50 ring-emerald-200"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className={`text-sm font-semibold ${open.length ? "text-amber-900" : "text-emerald-900"}`}>
+          {open.length
+            ? review.editable
+              ? `⚠ ${open.length} engineering question${open.length === 1 ? "" : "s"}: answer each one once`
+              : `⚠ ${open.length} engineering finding${open.length === 1 ? "" : "s"} not answered in this version`
+            : "✓ All engineering checks answered"}
+        </p>
+        {asked > 0 && (
+          <Link className="text-sm font-medium text-sky-800 hover:underline" to={`/projects/${projectId}/questions`}>
+            Question sheet for the hardware team ({asked}) →
+          </Link>
+        )}
+      </div>
+      {open.length > 0 && !review.editable && (
+        <p className="mb-2 text-xs text-amber-800">
+          This version is approved and frozen. To answer them, click “Read files again” on the project page: the new
+          draft keeps your earlier answers.
+        </p>
+      )}
+      {open.length > 0 && review.editable && (
+        <p className="mb-2 text-xs text-amber-800">
+          The files don't agree with each other here. Your answer applies to every document, so you never fix the
+          same thing twice. Not sure? Ask the hardware team: the values stay out of the documents until they reply.
+        </p>
+      )}
+      <ol className="space-y-2">
+        {open.map((w, i) => (
+          <CheckCard key={w.id ?? i} w={w} n={i + 1} profile={profile} review={review} />
         ))}
       </ol>
+      {(done.length > 0 || leftOut.length > 0) && (
+        <ul className="mt-2 space-y-1 border-t border-slate-200 pt-2">
+          {done.map((w, i) => (
+            <CheckCard key={w.id ?? i} w={w} n={0} profile={profile} review={review} />
+          ))}
+          {leftOut.map((f) => (
+            <li key={f.key} className="flex flex-wrap items-baseline gap-2 text-sm text-slate-600">
+              <span className="text-red-700">✗ Left out of documents</span>
+              <span className="flex-1">{f.label}</span>
+              {review.editable && review.decisions[f.key] && (
+                <button
+                  className="text-xs text-slate-500 underline hover:text-slate-800"
+                  onClick={() => review.undo(f.key).catch(() => {})}
+                >
+                  Change answer
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -607,7 +780,7 @@ function Gate1Banner({
           )}
           {v.status === "superseded" && <span className="text-slate-600"> · a newer version is the approved one</span>}
           {v.approval_note && <p className="mt-0.5 text-slate-600 italic">“{v.approval_note}”</p>}
-          <p className="text-xs text-slate-500">Frozen. Re-extract to start a new draft; unchanged decisions carry over.</p>
+          <p className="text-xs text-slate-500">Frozen. To change anything, click “Read files again” on the project page: that starts a new draft and keeps your earlier answers.</p>
         </div>
         {links}
       </div>
@@ -715,7 +888,7 @@ export default function ProfilePage() {
         <Link to={`/projects/${projectId}`} className="text-xs text-slate-500 hover:text-slate-800">
           ← {project.data?.name ?? "Project"}
         </Link>
-        <p className="text-sm text-slate-600">No profile yet. Run the extract_profile job from the project page.</p>
+        <p className="text-sm text-slate-600">No facts yet. Go back to the project page and click “Read files”.</p>
       </div>
     );
 
@@ -779,7 +952,7 @@ export default function ProfilePage() {
             }}
             onShowImages={() => setTab("images")}
           />
-          <EngineeringChecks warnings={p.warnings} />
+          <EngineeringChecks profile={p} review={review} projectId={projectId} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Fields" value={s.fields_total} />
             <Stat label="Open items" value={s.open_items} tone={s.open_items ? "text-red-700" : ""} />

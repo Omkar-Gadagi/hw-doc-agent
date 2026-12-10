@@ -247,7 +247,7 @@ def test_large_images_are_scaled_and_prompted_with_size(tmp_path: Path) -> None:
     path = tmp_path / "big.png"
     pix.save(path)
     png, w, h = image_png(path)
-    assert (w, h) == (MAX_SIDE, 800) and png.startswith(b"\x89PNG")
+    assert (w, h) == (MAX_SIDE, MAX_SIDE * 1600 // 2560) and png.startswith(b"\x89PNG")
 
     seen: list[str] = []
 
@@ -257,7 +257,7 @@ def test_large_images_are_scaled_and_prompted_with_size(tmp_path: Path) -> None:
 
     reading, w2, h2 = read_image(path, call)
     assert reading.summary == "a board" and (w2, h2) == (w, h)
-    assert f"{MAX_SIDE} x 800 pixels" in seen[0]
+    assert f"{MAX_SIDE} x {h} pixels" in seen[0]
 
 
 def test_wrong_ai_suggestions_can_be_rejected(files) -> None:
@@ -285,3 +285,34 @@ def test_wrong_ai_suggestions_can_be_rejected(files) -> None:
     approved = finalize(reviewed)
     assert "ui.switches" not in approved.fields
     assert approved.fields["ui.leds"].status == FieldStatus.APPROVED
+
+
+def test_close_ups_reread_markings(tmp_path: Path) -> None:
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 800, 500), False)
+    pix.set_rect(pix.irect, (20, 90, 40))
+    path = tmp_path / "board.png"
+    pix.save(path)
+    board = (
+        '{"components": [{"ref": "U3", "marking": "TJA1O51", "box": [100, 100, 160, 140]},'
+        ' {"ref": "U9", "marking": "X", "box": null}],'
+        ' "connectors": [{"label": "", "type": "header", "box": [400, 300, 480, 330]}]}'
+    )
+    sizes: list[int] = []
+
+    def call(prompt: str, data: bytes) -> str:
+        if "close-up" not in prompt:
+            return board
+        sizes.append(len(data))
+        if "board: U3." in prompt:
+            return '{"text": "TJA1051T/3", "label": "U3"}'
+        return '{"text": "", "label": "J5"}'
+
+    reading, _, _ = read_image(path, call)
+    u3 = reading.components[0]
+    assert u3.marking == "TJA1051T/3" and u3.first_marking == "TJA1O51" and u3.zoomed
+    assert reading.components[1].marking == "X" and not reading.components[1].zoomed  # no box
+    assert reading.connectors[0].label == "J5"
+    assert len(sizes) == 2
+
+    plain, _, _ = read_image(path, lambda p, d: board, zoom=False)
+    assert plain.components[0].marking == "TJA1O51"

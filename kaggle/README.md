@@ -3,11 +3,19 @@
 The app works with small local models (Ollama, `qwen3:8b`), but larger models on Kaggle write
 better text and read board photos more accurately. Kaggle gives about 30 free GPU hours a week.
 
-| | Local (Ollama) | Kaggle (this notebook) |
-|---|---|---|
-| Text model | qwen3:8b | **Qwen3-14B-AWQ** (GPU 0) |
-| Vision model | qwen2.5vl:7b (resized images) | **Qwen2.5-VL-7B-AWQ** at full 1280 px (GPU 1) |
-| Speed per document | 3–6 min | about 1 min |
+The first cell has a `MODE` switch:
+
+| | Local (Ollama) | Kaggle `MODE = "best"` (default) | Kaggle `MODE = "fast"` |
+|---|---|---|---|
+| Text model | qwen3:8b | **Qwen2.5-VL-32B-AWQ** (both GPUs) | Qwen3-14B-AWQ (GPU 0) |
+| Vision model | qwen2.5vl:7b | the same 32B model, photos at 2048 px | Qwen2.5-VL-7B-AWQ (GPU 1) |
+| First start | – | 20–30 min (downloads ~20 GB) | 10–15 min |
+
+"best" uses one 32B model for both writing and reading photos, so it reads the small chip
+markings that a 7B model misses. Each component is also re-read in a close-up crop. Use "fast"
+when you are short on GPU hours or "best" fails to start.
+
+(Qwen3-VL would be newer, but it needs a newer GPU than Kaggle's free T4s.)
 
 ## Steps
 
@@ -16,29 +24,34 @@ better text and read board photos more accurately. Kaggle gives about 30 free GP
 3. Open the right panel → **Session options**: Accelerator **GPU T4 x2**, Internet **On**.
 4. Optional, recommended: **Add-ons → Secrets → Add secret** with the name `HWDOC_API_KEY` and a
    long random value, then tick it for this notebook. The key then stays the same every session.
-5. **Run all**. Wait for the cell that prints `Both models ready` (10–15 minutes the first time).
-6. Copy the printed lines into the project's `.env`, replacing the old `LLM_*` / `VLM_*` lines:
+5. **Run all**. Wait for the line `Ready after ... s` and the printed `.env` lines.
+6. Copy the printed lines into the project's `.env`, replacing the old `LLM_*` / `VLM_*` lines.
+   In "best" mode they look like:
    ```
    LLM_BASE_URL=https://....trycloudflare.com/v1
-   LLM_MODEL=qwen3-14b
+   LLM_MODEL=qwen2.5-vl-32b
    LLM_API_KEY=...
+   LLM_TIMEOUT_SECONDS=600
    VLM_BASE_URL=https://....trycloudflare.com/v1
-   VLM_MODEL=qwen2.5-vl-7b
+   VLM_MODEL=qwen2.5-vl-32b
+   VLM_API_KEY=...
+   VLM_TIMEOUT_SECONDS=600
+   VLM_MAX_SIDE=2048
    ```
-7. Restart the API and the worker. The project page shows the models as online.
-8. In the app: **Re-analyze images** (better photo readings), then **Read files**, then
-   **Write documents** again.
+7. Restart the API and the worker. The top bar shows "LLM: online" and "Vision: online".
+8. In the app: **Read images again**, then **Read files again**, then **Write documents**.
 
 Keep the notebook tab open while you work. The tunnel URLs change every session, so repeat
 step 6 each time. When you're done, stop the session to save GPU quota.
 
 ## If something fails
 
+- **"Not ready after 40 minutes" or the 32B server stopped:** set `MODE = "fast"` in the first
+  cell and **Run all** again.
 - **A server stopped:** the cell prints the end of `/kaggle/working/vllm_<name>.log`. Out of
-  memory → lower `MAX_LEN_TEXT` to `8192` in the first cell and run again.
+  memory → lower `max_len` for that server in the first cell and run again.
 - **"No GPU" / pip errors:** check step 3 (GPU T4 x2 and Internet on).
-- **"No matching distribution found for vllm==0.9.2":** that is the old notebook. Kaggle now
-  runs Python 3.13, so the current notebook installs vLLM into its own Python 3.12 environment
-  with `uv`. Import the latest `hw-doc-agent-models.ipynb` again.
+- **"Name or service not known" in the test cell:** the tunnel address takes a minute to appear;
+  the cell retries by itself. Run it again if it still fails.
 - **The app keeps "waiting for LLM":** the `.env` URL must end in `/v1`, and the API and worker
   must be restarted after editing `.env`.

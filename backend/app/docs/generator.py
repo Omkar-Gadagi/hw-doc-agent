@@ -216,7 +216,8 @@ def _prose_section(
         c_tok += res.completion_tokens
         draft, linked = autolink(clean(res.text), all_facts)
         # Any fact may be referenced, not only the ones shown (e.g. a .max part).
-        result = check(draft, all_facts, spec.must_mention, evidence)
+        left_out = {x.key: x.label for x in profile.left_out}
+        result = check(draft, all_facts, spec.must_mention, evidence, left_out)
         if linked:
             shown_links = ", ".join(f"'{t}' → {{{{{k}}}}}" for t, k in linked[:6])
             msg = f"Typed values matched to the profile: {shown_links}"

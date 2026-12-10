@@ -14,6 +14,7 @@ class _Item(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     box: list[float] | None = None
+    zoomed: bool = False  # read again from a close-up
 
     @field_validator("box", mode="before")
     @classmethod
@@ -34,6 +35,7 @@ class ConnectorReading(_Item):
 class ComponentReading(_Item):
     ref: str = ""
     marking: str | None = None
+    first_marking: str | None = None  # whole-board reading, when the close-up differs
 
 
 class LabelReading(_Item):

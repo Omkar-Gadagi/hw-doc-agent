@@ -178,7 +178,9 @@ def analyze_images(ctx: JobContext) -> dict[str, Any]:
         error: str | None = None
         try:
             if kind == "image":
-                reading, w, h = read_image(path, call)
+                reading, w, h = read_image(
+                    path, call, ctx.settings.vlm_max_side, ctx.settings.vlm_zoom
+                )
                 analysis = VisionAnalysis(
                     file_id=f.id,
                     sha256=f.sha256,

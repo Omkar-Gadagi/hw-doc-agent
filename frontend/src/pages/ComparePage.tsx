@@ -47,7 +47,7 @@ export default function ComparePage() {
       </div>
       {versions.isPending && <Spinner />}
       {list.length < 2 && !versions.isPending && (
-        <p className="text-sm text-slate-600">Only one version so far. Re-extract after changing files to compare.</p>
+        <p className="text-sm text-slate-600">Only one version so far. Use “Read files again” on the project page after changing files, then compare.</p>
       )}
       {list.length >= 2 && (
         <div className="flex flex-wrap items-center gap-4">

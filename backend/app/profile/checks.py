@@ -180,8 +180,10 @@ def isolation(p: HardwareProfile) -> list[ExtractionWarning]:
     if "protection.isolation" in p.fields and p.fields["protection.isolation"].value is not None:
         src = _source(p, "protection.isolation")
         claims.append(f"an isolation rating ({p.fields['protection.isolation'].display}, {src})")
+    # A pin called GND_ISO alone is a name, not a rating: only a rated claim is checked
+    # (once the rating is left out at Gate 1 the finding goes away).
     iso_pins = sorted({f"{x.connector}.{x.signal}" for x in p.pins if "ISO" in x.signal.upper()})
-    if iso_pins:
+    if claims and iso_pins:
         claims.append(f"isolated signals ({', '.join(iso_pins)})")
     if not claims or not p.bom:
         return []

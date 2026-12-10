@@ -115,10 +115,17 @@ curl http://localhost:8000/api/llm/status    # reachable:false is fine without a
 <ol>
   <li>On the Projects page click <b>New project</b>, e.g. "RS485 Gateway".</li>
   <li>Drag all files from <code>samples/rs485-gateway/</code> onto the upload zone. Check each detected <b>kind</b> in the files table; change it from the drop-down if it's wrong.</li>
-  <li>In the <b>Hardware profile</b> card click <b>Extract profile</b>. A job appears in the Jobs panel with a progress bar.</li>
-  <li>When it's done the card shows the version (draft, 1 open item), fields, pins (11), BOM parts and interfaces (4), with links to review, compare, the Change Log and precedence.</li>
-  <li>Click <b>Open profile →</b>.</li>
+  <li>The step bar at the top shows what to do next. Click <b>Read files</b>: it reads every file and, if there are photos, queues the vision model too. The job appears under <b>Activity</b>.</li>
+  <li>When it's done the <b>Facts (hardware profile)</b> card shows the version (draft, open items), fields, pins (11), BOM parts and interfaces (4).</li>
+  <li>Click <b>Check facts →</b>.</li>
 </ol>
+<div class="box"><h4>Second sample: ESH-410 Environmental Sensor Hub</h4><code>samples/env-sensor-hub/</code> is a different product (Ethernet + RS485 + I2C probe) with more planted problems, for testing Gate 1 end to end:
+<ul>
+  <li><b>Conflicts:</b> IP rating (README IP65 vs spec sheet IP54), firmware version (README 2.0.3 vs config 2.1.0), Ethernet text.</li>
+  <li><b>Engineering questions:</b> power does not add up (400 mA × 12 V = 4.8 W vs 3.5 W max); buck regulator U4 is rated 4.5–28 V but the input goes to 30 V; the Ethernet PHY is a 0–70 °C part in a −40 to 85 °C product.</li>
+  <li><b>Photo:</b> U2 is marked KSZ8081RNB but the BOM lists KSZ8081RNACA; PWR/LINK/STAT LEDs, a BOOT button and the SW1 termination switch exist only on the board. The chip markings are small, so this also tests the close-up pass.</li>
+  <li><b>No false alarms:</b> the TVS (SMBJ33A) has margin over 30 V, and the 1500 V isolation is backed by the Ethernet magnetics T1.</li>
+</ul></div>
 <p><b>Same thing from the command line</b> (PowerShell; values come from your <code>.env</code>):</p>
 <pre><code>$env_ = Get-Content .env | ConvertFrom-StringData
 $tok = (Invoke-RestMethod -Method Post http://localhost:8000/api/auth/login `
@@ -143,7 +150,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
   <li><b>Pins</b>: connector, pin, signal, direction, description and source.</li>
   <li><b>BOM</b>: references, value, MPN, manufacturer, footprint, quantity, with DNP lines marked.</li>
   <li><b>Interfaces</b>: derived from pin names, e.g. "J2 · RS485 (A, B, GND)".</li>
-  <li><b>Images</b> (after Analyze images): each picture with the vision model's boxes, and a list of what it saw with a check: matches profile, mismatch, only on image, seen.</li>
+  <li><b>Images</b> (after Read images): each picture with the vision model's boxes, and a list of what it saw with a check: matches profile, mismatch, only on image, seen.</li>
   <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, ai_read, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, <code>image_check</code>, quantity mismatches.</li>
 </ul>
 <div class="box"><h4>Expected result on the sample</h4>Operating temperature shows <b>conflict</b> with three sources: the spec sheet (−40 to 85 °C, used), the product PDF (agrees), and the README (−20 to 70 °C). MAX3485 values appear under <code>component.MAX3485.*</code>, and its pins are not in the Pins tab.</div>
@@ -159,13 +166,24 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
       <li><b>Edit value</b>: type a value. It's parsed like a source value: "12000 mV" is stored as 12 V, and "5 mA" for a voltage is rejected.</li>
       <li><b>Not applicable</b>: for a required field that doesn't apply to this product.</li>
       <li><b>Reject suggestion</b>: only for fields read by the vision model alone (e.g. a header it called a switch). The field is dropped when you approve.</li>
+      <li><b>? Ask hardware team</b>: you don't know. The value goes on the question sheet and stays out of every document until someone answers.</li>
+      <li><b>Leave out of documents</b>: the value is wrong or not confirmed. No document will mention it.</li>
     </ul>
     Add an optional note; it is kept with your name and the time. <b>Undo decision</b> removes it.</li>
   <li>When nothing blocks, the banner turns green. Add an approval note (e.g. "Rev B release") and click <b>Approve vN</b>.</li>
   <li>The version is now <b>approved</b> and frozen; the previously approved one becomes <b>superseded</b>.</li>
 </ol>
-<div class="box"><h4>Try it on the sample</h4>The only open item is <b>Operating temperature</b>. Accept the spec-sheet value (or choose the README reading), approve v1, then click <b>Re-extract</b> on the project page: v2 arrives already "ready to approve" because the decision carried over (the readings didn't change).</div>
-<p><b>Rules:</b> only drafts can be changed; an older draft can't be approved once a newer version is approved; to change an approved profile, re-extract and review the new draft. <b>Download JSON</b> gives the reviewed profile; add <code>?extracted=true</code> to the download URL for the raw extraction.</p>
+<h3>Engineering questions: answer each one once</h3>
+<p>Below the banner, an amber panel lists what the engineering checks found (power that doesn't add up, a regulator or TVS out of range, an isolation claim with no isolator, a part rated for a narrower temperature, a photo that disagrees with the BOM). Each card shows the values involved and their files, and three buttons:</p>
+<ul>
+  <li><b>✓ It's correct</b>: the finding is understood and the values stay as they are.</li>
+  <li><b>✗ Wrong: leave X out of all documents</b> (only for an optional claim such as isolation or ESD): that value is removed from the profile and no document may mention it. The document check refuses any section that does (<code>left_out_claim</code>).</li>
+  <li><b>? Ask hardware team</b>: the values involved are held out of the documents and the question goes on the sheet.</li>
+</ul>
+<p>Or fix one of the values with <b>Edit value</b>. The answer applies to every document and carries over to new versions, so the same doubtful value never has to be fixed twice. Answered checks move to a short list with <b>Change answer</b>.</p>
+<p><b>Question sheet for the hardware team →</b> opens a printable page (<b>Print / save as PDF</b>) with each question, the values and files involved, and tick boxes: correct as written / wrong, correct value ___ / leave it out. When the answers come back, open the facts, set each value (Accept, Edit value or Leave out) and approve.</p>
+<div class="box"><h4>Try it on the sample</h4>The only open item is <b>Operating temperature</b>. Accept the spec-sheet value (or choose the README reading), answer the engineering questions, approve v1, then click <b>Read files again</b> on the project page: v2 arrives already "ready to approve" because the decisions carried over (the readings didn't change).</div>
+<p><b>Rules:</b> only drafts can be changed; an older draft can't be approved once a newer version is approved; to change an approved profile, click <b>Read files again</b> and review the new draft. <b>Download JSON</b> gives the reviewed profile; add <code>?extracted=true</code> to the download URL for the raw extraction.</p>
 
 <h2>7. Compare versions and the Change Log</h2>
 <ul>
@@ -175,7 +193,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 <p>The Change Log is computed from the data only. The same approved versions always produce the same file.</p>
 
 <h2>8. Source precedence</h2>
-<p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click Re-extract afterwards.</p>
+<p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click <b>Read files again</b> afterwards. (The link is under Developer tools on the project page; most teams never need it.)</p>
 
 <h2 class="newpage">9. Generate documents</h2>
 <p>Needs an approved profile (section 6) and a reachable LLM (section 14). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
@@ -191,7 +209,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
   <tr><td>Typed values matched to the profile</td><td>The model typed a value that equals an approved one; it was turned into a placeholder. Nothing to do.</td></tr>
   <tr><td>Numbers not taken from the profile</td><td>A plain number (not a value with a unit) appeared. Read the sentence; usually harmless (e.g. "both ends 2").</td></tr>
   <tr><td>Expected but not mentioned</td><td>The section left out a key fact. Regenerate if it matters.</td></tr>
-  <tr><td>'12 V' is typed as text (error)</td><td>A value that is not in the approved profile. The section was left out. Regenerate, or if the value is real, add it to the source files, re-extract and approve.</td></tr>
+  <tr><td>'12 V' is typed as text (error)</td><td>A value that is not in the approved profile. The section was left out. Regenerate, or if the value is real, add it to the source files, click Read files again and approve.</td></tr>
   <tr><td>{{key}} is not a key (error)</td><td>The model invented a field name. Regenerate.</td></tr>
 </table>
 <p><b>Timing</b> with qwen3:8b on Ollama (RTX-class laptop GPU), sample project: Datasheet ≈ 40 s, Pin &amp; Wiring ≈ 70 s, Quick Start ≈ 45 s. Tables never wait for the model.</p>
@@ -204,13 +222,14 @@ GET  /api/documents/{doc_id}/download                        → .md file</code>
 <h2 class="newpage">10. Analyze images and scanned PDFs</h2>
 <p>Needs a vision model (section 14, "Vision model"). Product and PCB photos, and PDFs without a text layer, are read once by the VLM; the readings become suggestions and checks in the next extraction.</p>
 <ol>
-  <li>On the project page the profile card shows <b>Analyze images</b> when files are waiting for AI. Click it. It shows <i>Reading… N%</i>, or <i>Waiting for vision model</i> while the VLM is offline (it starts by itself when it's back).</li>
-  <li>When it finishes, an extraction runs automatically and a new draft appears. Files already read with the same model and prompt are skipped; <b>Re-analyze images</b> forces a new reading.</li>
+  <li><b>Read files</b> queues the photos by itself. Otherwise the facts card shows <b>Read images</b> when files are waiting for AI. Click it. It shows <i>Reading… N%</i>, or <i>Waiting for vision model</i> while the VLM is offline (it starts by itself when it's back).</li>
+  <li>When it finishes, an extraction runs automatically and a new draft appears. Files already read with the same model and prompt are skipped; <b>Read images again</b> forces a new reading.</li>
   <li>Open the profile. The Gate 1 banner lists the AI suggestions as open items and says how many image checks disagree (these don't block approval). <b>Look at the images</b> opens the Images tab.</li>
   <li>For each suggestion: <b>Accept value</b>, <b>Edit value</b>, or <b>Reject suggestion</b>. The violet panel shows what the model read, with a crop of the image when it gave a position.</li>
   <li>Read the image checks in the Images tab or under Sources &amp; warnings, and fix the BOM or pin map if the board is right.</li>
 </ol>
 <div class="box"><h4>Expected result on the sample (qwen2.5vl:7b)</h4><b>LED indicators</b> "PWR (green), RUN (blue), ERR (red)" and <b>Buttons</b> "RESET" as AI suggestions; model IGW-485C and revision B confirmed as extra evidence; two image checks: <i>U3 is marked 'TJA1051T' … but the BOM lists TCAN1042HGVDRQ1</i> and <i>J5 is on PCB_top.png but not in the pin map</i>. Boxes are approximate. About 77 s for the image on a 6 GB laptop GPU.</div>
+<p><b>Close-up pass:</b> the whole board is sent at up to <code>VLM_MAX_SIDE</code> px (1280 by default for a local GPU, 1600 with the Kaggle 7B model, 2048 with the Kaggle 32B model). Then every component and connector the model found is cropped from the full-resolution file (up to 16 crops, 640 px each, with a 25 % margin) and read again, so small chip markings are read up close. The close-up text replaces the first reading; the image check shows the first reading too when they differ. Turn it off with <code>VLM_ZOOM=false</code>.</p>
 <p><b>What the vision model may change:</b> only model, revision, LEDs, buttons and switches, always as suggestions. It never sets voltages, currents or pins. From scanned PDFs, "Label: value" facts become suggestions (confidence ≤ 0.5, locator <code>page=N</code>); pin tables and BOM lines are ignored.</p>
 <pre><code>POST /api/projects/{id}/jobs  {"type": "analyze_images"}                       # or {"payload": {"force": true}}
 GET  /api/projects/{id}/image-analyses                                        # per file: status, current, model, error, seconds</code></pre>
@@ -235,7 +254,7 @@ GET  /api/documents/{id}/export?format=pdf|docx|html|md</code></pre>
 <h2 class="newpage">12. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
-uv run pytest                  # or: .\py.ps1 -m pytest      → 169 passed
+uv run pytest                  # or: .\py.ps1 -m pytest      → 192 passed
 uv run ruff check .            # or: .\py.ps1 -m ruff check .
 uv run ruff format --check .   # use "ruff format ." to fix
 cd ..\frontend
@@ -254,14 +273,15 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <h2>14. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
-<p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
+<p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). <code>samples/make_sample_sensor_hub.py</code> does the same for <code>samples/env-sensor-hub/</code> (JSON and INI firmware settings instead of YAML and .h). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
 <h2 class="newpage">15. Connecting the LLM (Kaggle or Ollama)</h2>
 <p>The LLM is used by <code>generate_document</code> and <code>llm_ping</code>. Extraction, Gate 1 and the Change Log work without it.</p>
 <h3>Kaggle (main option, larger model)</h3>
+<p>Full steps are in <code>kaggle/README.md</code>. In short:</p>
 <ol>
-  <li>In a Kaggle notebook with a GPU, start vLLM's OpenAI-compatible server (e.g. a 14B-class instruct model) and a tunnel (cloudflared or ngrok) to its port.</li>
-  <li>Copy the tunnel URL into <code>.env</code>: <code>LLM_BASE_URL=https://&lt;tunnel&gt;/v1</code>, set <code>LLM_API_KEY</code> if you started vLLM with <code>--api-key</code>, and <code>LLM_MODEL</code> to the served model name.</li>
+  <li>Import <code>kaggle/hw-doc-agent-models.ipynb</code> into a Kaggle notebook with <b>GPU T4 x2</b> and Internet on. The first cell has <code>MODE = "best"</code> (default: Qwen2.5-VL-32B-AWQ on both GPUs for text and photos) or <code>"fast"</code> (Qwen3-14B-AWQ + Qwen2.5-VL-7B-AWQ, one per GPU). Use "fast" if "best" fails to start or you are short on GPU hours.</li>
+  <li><b>Run all</b>. The first start of "best" takes 20–30 minutes (it downloads about 20 GB). The last cells print the <code>.env</code> lines: <code>LLM_*</code>, <code>VLM_*</code>, <code>VLM_MAX_SIDE</code> and the timeouts. Copy them into <code>.env</code>, replacing the old ones.</li>
   <li>Restart the API and worker.</li>
   <li><code>GET /api/llm/status</code> should show <code>reachable: true</code>. Run the <b>llm_ping</b> job from the Jobs panel; the result should contain "OK".</li>
 </ol>
@@ -281,7 +301,7 @@ LLM_MODEL=qwen3:8b</code></pre>
 # .env
 VLM_BASE_URL=http://localhost:11434/v1
 VLM_MODEL=qwen2.5vl:7b</code></pre>
-<p>On Kaggle, serve <code>Qwen/Qwen2.5-VL-7B-Instruct</code> (or the AWQ build) with vLLM in a second session or on the second T4, and point <code>VLM_BASE_URL</code> at its tunnel. <code>VLM_API_KEY</code> falls back to <code>LLM_API_KEY</code>. The header shows both models; vision jobs wait only for the vision model.</p>
+<p>On Kaggle the notebook serves the vision model for you (the 32B model in "best" mode, the 7B on the second T4 in "fast" mode) and prints <code>VLM_BASE_URL</code>. <code>VLM_API_KEY</code> falls back to <code>LLM_API_KEY</code>. The header shows both models; vision jobs wait only for the vision model.</p>
 <h3>Embeddings (optional)</h3>
 <pre><code>ollama pull nomic-embed-text
 # .env
@@ -379,6 +399,7 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>EMBED_BASE_URL, EMBED_API_KEY, EMBED_MODEL</td><td>Optional OpenAI-compatible embeddings endpoint for vector search (default model <code>nomic-embed-text</code>); empty = full-text only</td></tr>
   <tr><td>VLM_BASE_URL, VLM_API_KEY, VLM_MODEL</td><td>OpenAI-compatible vision model (e.g. Ollama <code>qwen2.5vl:7b</code>); key falls back to LLM_API_KEY; empty = images stay pending</td></tr>
   <tr><td>VLM_TIMEOUT_SECONDS, VLM_MAX_TOKENS</td><td>Per-image timeout (300) and reply cap (1500)</td></tr>
+  <tr><td>VLM_MAX_SIDE, VLM_ZOOM</td><td>Whole-board image size in px (1280; 2048 with the Kaggle 32B model) and the close-up re-read of each chip and connector (true)</td></tr>
   <tr><td>WORKER_POLL_SECONDS</td><td>How often the worker looks for jobs</td></tr>
   <tr><td>JOB_HEARTBEAT_TIMEOUT_SECONDS</td><td>When a running job counts as stale</td></tr>
   <tr><td>LLM_HEALTH_CHECK_SECONDS</td><td>How long an LLM health result is cached</td></tr>
@@ -398,14 +419,14 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>Alembic "Can't locate revision"</td><td>The DB is ahead of your code (e.g. after switching branches). Check out the newer code or reset the DB.</td></tr>
   <tr><td>Port 8000 or 5173 in use</td><td><code>Get-NetTCPConnection -LocalPort 8000</code> to find the process; stop it or change the port.</td></tr>
   <tr><td><b>Approve</b> is greyed out</td><td>Hover it, or read the line under the banner: open items remain, the version isn't a draft, or a newer version is already approved.</td></tr>
-  <tr><td>"Version N is approved; re-extract to start a new draft"</td><td>Approved versions are frozen. Click Re-extract on the project page and review the new draft.</td></tr>
+  <tr><td>"Version N is approved; re-extract to start a new draft"</td><td>Approved versions are frozen. Click <b>Read files again</b> on the project page and review the new draft.</td></tr>
   <tr><td>An edit is rejected ("is not a voltage")</td><td>Include a number and a unit of the right kind, e.g. <code>9-36 V</code>, <code>500 mA</code>, <code>-40 to 85 °C</code>.</td></tr>
-  <tr><td>A precedence change has no effect</td><td>It applies to the next extraction. Re-extract.</td></tr>
+  <tr><td>A precedence change has no effect</td><td>It applies to the next extraction. Click <b>Read files again</b>.</td></tr>
   <tr><td>Generation is very slow, hundreds of completion tokens per section</td><td>Thinking is on. Check the curl in section 13; use a recent Ollama or vLLM.</td></tr>
   <tr><td>Generate button disabled / "Approve a hardware profile"</td><td>Documents need an approved profile. Finish Gate 1 first.</td></tr>
   <tr><td>A section says "Left out"</td><td>It failed the value check twice. See its issues in Section checks; regenerate, or fix the profile.</td></tr>
   <tr><td>Generation fails with a timeout</td><td>Raise <code>LLM_TIMEOUT_SECONDS</code>, or use a smaller model. The job retries once.</td></tr>
-  <tr><td>Analyze images stays <i>waiting for vision model</i></td><td>Check <code>VLM_BASE_URL</code>/<code>VLM_MODEL</code> and <code>/api/llm/status</code> (the <code>vlm</code> part). With Ollama, <code>ollama list</code> must show the model and <code>ollama serve</code> must be running (it stops when the PC sleeps).</td></tr>
+  <tr><td>Read images stays <i>waiting for vision model</i></td><td>Check <code>VLM_BASE_URL</code>/<code>VLM_MODEL</code> and <code>/api/llm/status</code> (the <code>vlm</code> part). With Ollama, <code>ollama list</code> must show the model and <code>ollama serve</code> must be running (it stops when the PC sleeps).</td></tr>
   <tr><td>An image analysis shows <i>failed</i> ("No JSON object…")</td><td>The model answered in prose. Click Re-analyze images; if it repeats, try a larger VLM.</td></tr>
   <tr><td>A suggestion is plainly wrong (e.g. a header listed as a switch)</td><td>Use <b>Reject suggestion</b> at Gate 1. The field is dropped on approval.</td></tr>
   <tr><td>Boxes are offset on the image</td><td>Expected: VLM positions are approximate. Use the list next to the image.</td></tr>
@@ -448,7 +469,7 @@ cd backend; uv run alembic upgrade head</code></pre>
 ├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
 │                      Precedence, Document), components (DocumentsCard,
 │                      ImageView, Markdown, ...), lib (api, types, format)
-├─ samples/            make_samples.py, rs485-gateway/
+├─ samples/            make_samples.py, rs485-gateway/, make_sample_sensor_hub.py, env-sensor-hub/
 ├─ eval/               golden/, results/
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
@@ -461,7 +482,7 @@ cd backend; uv run alembic upgrade head</code></pre>
 <h2>23. What's next</h2>
 <ul>
   <li>All six planned phases are done.</li>
-  <li>Optional next steps: a real-world golden set (public open-hardware files, real board photos) with an eval table in the README; the Kaggle serving notebook (<code>kaggle/serve.ipynb</code>); a demo video; multi-user auth and object storage before any deployment.</li>
+  <li>Optional next steps: a real-world golden set (public open-hardware files, real board photos) with an eval table in the README; a demo video; multi-user auth and object storage before any deployment.</li>
 </ul>
 
 </body>

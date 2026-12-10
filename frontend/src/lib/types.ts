@@ -187,6 +187,30 @@ export interface ExtractionWarning {
   file_name: string | null;
   locator: string | null;
   fields?: string[];
+  id?: string; // schema 1.2+: stable id for answering a check
+  resolution?: "ok" | "ask" | null;
+  resolved_by?: string | null;
+}
+
+export interface LeftOut {
+  key: string;
+  label: string;
+  reason: "removed" | "ask" | "rejected";
+  was: string | null;
+  note: string | null;
+}
+
+export interface Question {
+  number: number;
+  text: string;
+  values: { label: string; value: string | null; source: string | null }[];
+}
+
+export interface QuestionsOut {
+  project: string;
+  version: number;
+  status: string;
+  questions: Question[];
 }
 
 export interface ProfileStats {
@@ -219,6 +243,7 @@ export interface HardwareProfile {
   files: SourceFile[];
   images?: ImageFindings[]; // schema 1.1+
   warnings: ExtractionWarning[];
+  left_out?: LeftOut[]; // schema 1.2+
   stats: ProfileStats;
 }
 
@@ -269,7 +294,15 @@ export interface ProfileVersionSummary {
   approval_note: string | null;
 }
 
-export type DecisionAction = "accept" | "choose" | "edit" | "not_applicable" | "reject";
+export type DecisionAction =
+  | "accept"
+  | "choose"
+  | "edit"
+  | "not_applicable"
+  | "reject"
+  | "remove"
+  | "ask"
+  | "ok";
 
 export interface ObservationRef {
   file_id: string | null;

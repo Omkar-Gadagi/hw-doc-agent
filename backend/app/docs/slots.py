@@ -31,7 +31,12 @@ NUMBER_RE = re.compile(r"(?<![\w.\-/])\d+(?:\.\d+)?(?![\w.%°])")
 # A placeholder followed by a unit the model typed after it.
 _SLOT_UNIT_RE = re.compile(rf"\{{\{{\s*([A-Za-z0-9_.+\-]+)\s*\}}\}}\s?(?:{_UNITS})(?![A-Za-z0-9])")
 _LIST_NUM = re.compile(r"^\s*\d+[.)]\s", re.M)
-_PIN_NUM = re.compile(r"\b(?:pins?|step|steps|section)\s+\d+(?:\s*(?:and|to|-|–|,)\s*\d+)*", re.I)
+# "pin 3", "pins 1 and 2", "pins 1 (RS485_A) and 2 (RS485_B)", "steps 2-4"
+_PIN_NUM = re.compile(
+    r"\b(?:pins?|step|steps|section)\s+\d+(?:\s*\([^)\n]{0,30}\))?"
+    r"(?:\s*(?:and|or|to|-|–|,)\s*\d+(?:\s*\([^)\n]{0,30}\))?)*",
+    re.I,
+)
 _CODE = re.compile(r"`[^`]*`")
 # Standard names are not values: "IEC 61000-4-2", "ISO 11898-2", "EN 55032".
 _STANDARD = re.compile(
@@ -64,6 +69,43 @@ def _strip_for_numbers(text: str) -> str:
     return _PIN_NUM.sub(" ", text)
 
 
+# Words that mention a topic even without its value. A field left out at Gate 1 must not
+# come back in prose ("isolated RS485" after the isolation rating was removed).
+TOPIC_TERMS = {
+    "protection.isolation": r"\b(?:isolat\w*|galvanic\w*)",
+    "protection.esd": r"\b(?:ESD|electrostatic)\b",
+    "compliance.certifications": r"\b(?:CE|FCC|UL|RoHS|REACH|ATEX|IECEx|certif\w*)\b",
+    "reliability.mtbf": r"\b(?:MTBF|mean time between failures?)\b",
+}
+
+
+def _left_out_key(key: str, left_out: dict[str, str]) -> str | None:
+    """The left-out field a placeholder belongs to ({{x.max}} belongs to x)."""
+    for k in (key, key.rsplit(".", 1)[0]):
+        if k in left_out:
+            return k
+    return None
+
+
+def left_out_issues(raw: str, left_out: dict[str, str]) -> list[Issue]:
+    """Mentions of a field the reviewer left out of the documents at Gate 1."""
+    text = SLOT_RE.sub(" ", raw)
+    out = []
+    for key, label in left_out.items():
+        pattern = TOPIC_TERMS.get(key, rf"\b{re.escape(label)}\b")
+        m = re.search(pattern, text, re.I)
+        if m:
+            out.append(
+                Issue(
+                    "error",
+                    "left_out_claim",
+                    f"'{m.group(0)}' mentions {label}, which the reviewer left out of the "
+                    "documents at Gate 1. Remove every mention of it.",
+                )
+            )
+    return out
+
+
 def unknown_key_message(key: str, facts: dict[str, Fact]) -> str:
     """Say what is wrong with an invented key and which real keys are close, so the retry
     can fix it. A group name ({{interface.rs485}}) is a name, not a value: plain text."""
@@ -86,6 +128,7 @@ def check(
     facts: dict[str, Fact],
     must_mention: tuple[str, ...] = (),
     evidence: str | None = None,
+    left_out: dict[str, str] | None = None,
 ) -> CheckResult:
     res = CheckResult()
     if not raw.strip():
@@ -93,9 +136,24 @@ def check(
         return res
     keys = list(dict.fromkeys(m.group(1) for m in SLOT_RE.finditer(raw)))
     res.used_keys = [k for k in keys if k in facts]
+    left_out = left_out or {}
     for k in keys:
-        if k not in facts:
+        if k in facts:
+            continue
+        gone = _left_out_key(k, left_out)
+        if gone is not None:
+            msg = (
+                f"{{{{{k}}}}}: {left_out[gone]} was left out of the documents at Gate 1. "
+                "Do not mention it at all."
+            )
+            res.issues.append(Issue("error", "left_out_claim", msg))
+        else:
             res.issues.append(Issue("error", "unknown_key", unknown_key_message(k, facts)))
+    res.issues += [
+        i
+        for i in left_out_issues(raw, left_out)
+        if i.message not in {x.message for x in res.issues}
+    ]
 
     plain = _strip_for_numbers(raw)
     typed = sorted({m.group(0).strip() for m in QUANTITY_RE.finditer(plain)})

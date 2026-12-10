@@ -296,6 +296,16 @@
 </table>
 <p>Every decision records who and when, plus an optional note, so the reviewed profile doubles as an audit trail. Undo deletes the row.</p>
 
+<h3>Decide once: engineering checks and left-out values</h3>
+<p>User testing showed a real problem: a doubtful value (an isolation rating with no isolator in the BOM) was approved, so every generated document repeated it, and the reviewer fixed the same sentence again and again at Gate 2. Checks were only warnings, with nothing to click. The fix moves the decision to Gate 1, where it is made once:</p>
+<table>
+  <tr><th style="width:18%">Action</th><th>Effect</th></tr>
+  <tr><td>remove</td><td>On a field: "Left out of documents". Dropped at approval and recorded in <code>profile.left_out</code> with the value it had</td></tr>
+  <tr><td>ask</td><td>On a field: "Waiting for the hardware team". Same as remove until answered, and it goes on the question sheet</td></tr>
+  <tr><td>ok / ask on a check</td><td>Stored as <code>check:&lt;id&gt;</code>, where the id is a hash of the check's code and message, so the answer follows the finding, not a position in a list. "ask" also holds every field the check involves</td></tr>
+</table>
+<p>No migration was needed: <code>field_decisions.field_key</code> is a free string, so check answers sit in the same table, carry forward to the next extraction the same way, and appear in the audit trail. The writer prompt lists left-out fields as "never mention these", and the slot checker refuses any section that uses their placeholder or names their topic (<code>left_out_claim</code>, an error), so a human edit at Gate 2 can't bring them back either. <code>GET /projects/{id}/questions</code> builds a printable question sheet from the asked checks and held fields, with the values and source files, for engineers who don't use the tool.</p>
+
 <h3>Approval rules</h3>
 <ul>
   <li><b>Open items block approval:</b> any field still <code>conflict</code>, <code>missing</code> or <code>ai_suggested</code>. The API answers 409 with the list.</li>
@@ -380,6 +390,8 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>Connector labels</td><td>Checked against pin-map connectors: <i>match</i> or <i>only on image</i> (warning). Pin-map connectors missing from every PCB image are also warned about</td></tr>
   <tr><td>Chip markings</td><td>Checked against the BOM line for that reference: a marking is usually a prefix of the MPN (MAX3485 vs MAX3485ESA+). A different part is a <i>mismatch</i> warning</td></tr>
 </table>
+<h3>Close-up pass</h3>
+<p>A whole board scaled to 1280 px leaves a QFN marking only a few pixels tall, and a 7B model then guesses. After the first reading, every component and connector box (up to 16) is cropped from the <i>full-resolution</i> file with a 25 % margin, scaled to 640 px, and read again with a short prompt that asks only for the printed text and label. The close-up replaces the marking (the first reading is kept for the record) and fills an empty reference. The whole-board size is <code>VLM_MAX_SIDE</code>: 1280 locally, 2048 with the Kaggle 32B model, which reads both text and photos on two T4s (tensor parallel, AWQ). Qwen3-VL was ruled out because it needs a newer GPU than a T4.</p>
 <p>On the sample board the real model found the two planted problems: U3 is marked TJA1051T while the BOM says TCAN1042HGVDRQ1, and a "J5 SWD" header is on the board but not in the pin map.</p>
 <h3>Scanned PDFs</h3>
 <p>A PDF with no text layer is rendered page by page (up to 6 pages) and the VLM transcribes each page to Markdown. The transcript goes through the normal Markdown/"Label: value" extractor, but every field is tagged <code>method=vision</code> with locator <code>page=N;…</code> and confidence ≤0.5, so it is a suggestion like any image reading. Pin tables and BOM lines are not taken from transcripts: a misread pin is too costly.</p>
@@ -476,6 +488,9 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>A test failed only on my machine</td><td>My <code>.env</code> (LLM_MODEL=qwen3:8b) leaked into the settings used by tests. The test fixtures now pin the LLM, VLM and embedding settings.</td></tr>
   <tr><td>Migration hung</td><td>Docker Desktop wasn't running after a restart, so Alembic waited on the connection. Started Docker and the DB, then re-ran. Also fixed a model/migration drift (<code>created_at</code> needed <code>timezone=True</code>).</td></tr>
   <tr><td>Stale job messages and missing cancel</td><td>Success and cancel now clear the progress message; the UI got a cancel button for active jobs.</td></tr>
+  <tr><td>The same doubtful claim fixed in every document</td><td>An approved isolation rating with no isolator kept coming back at Gate 2. Checks became answerable once at Gate 1 (correct / leave it out / ask the hardware team); left-out values are blocked in prompts and by the checker, and a question sheet goes to engineers who don't use the tool.</td></tr>
+  <tr><td>Engineering nonsense in the Quick Start</td><td>The model told users to wire the USB-C port and to "press RESET to apply settings". Added a practical-steps rule to the prompt (plug in, don't wire, RESET only restarts, termination means end of bus, no invented steps).</td></tr>
+  <tr><td>Bigger image, slower GPU</td><td>Raising the board image to 1600 px pushed one reading past the 300 s timeout on a 6 GB laptop GPU. The default stayed at 1280 px for local use; the Kaggle notebook sets 2048 for the 32B model, and small markings are handled by close-up crops instead.</td></tr>
 </table>
 
 <h2 class="newpage">17. Interview questions and answers</h2>
@@ -548,6 +563,10 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
 <div class="a">The stored Markdown is parsed once into a small block model (headings, paragraphs, lists, tables, quotes, figures with bold/italic/code runs). HTML, PDF and Word are three renderers over those blocks; PDF reuses the HTML through PyMuPDF's layout engine. Tests read each output back with PyMuPDF and python-docx and check the headings, tables, lists and images.</div></div>
 <div class="qa"><div class="q">Q34. How do you measure whether the AI actually saves work?</div>
 <div class="a">At Gate 2 approval I store how many AI sections were changed, how many edits and regenerations it took, and the character edit distance between the first draft and the approved text. Compared across models (8B local vs 14B or 30B on Kaggle) that gives a concrete number for "how much did the bigger model help".</div></div>
+<div class="qa"><div class="q">Q35. A reviewer doesn't know if a value is right. What does the tool do?</div>
+<div class="a">They click "Ask hardware team". The value is held out of every document (the prompt says never mention it, and the checker refuses any section that does), and it goes on a printable question sheet with the values and source files. The answer is a Gate 1 decision, so it is made once, carries over to new versions and is in the audit trail, instead of being fixed by hand in each document.</div></div>
+<div class="qa"><div class="q">Q36. How do you make the vision model read small chip markings?</div>
+<div class="a">Two ways. A bigger model: the Kaggle notebook serves Qwen2.5-VL-32B (AWQ, split over two T4s) for both text and photos. And close-ups: after the whole-board read, each component box is cropped from the full-resolution file and read again with a short prompt. The image checks then compare the close-up marking with the BOM.</div></div>
 
 <h2 class="newpage">18. Limitations and roadmap</h2>
 <h3>Known limitations (honest list)</h3>

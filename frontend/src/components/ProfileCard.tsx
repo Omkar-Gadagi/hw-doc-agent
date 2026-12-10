@@ -45,8 +45,8 @@ function VisionRow({ projectId, pendingInProfile }: { projectId: string; pending
               ? "Waiting for vision model"
               : `Reading… ${job.progress}%`
             : ok > 0 && pendingInProfile === 0
-              ? "Re-analyze images"
-              : "Analyze images"}
+              ? "Read images again"
+              : "Read images"}
         </Button>
       </div>
       {vision && !vision.configured && (
@@ -78,18 +78,25 @@ export default function ProfileCard({ projectId, hasFiles }: { projectId: string
 
   return (
     <Card
-      title="Hardware profile"
+      title="Facts (hardware profile)"
       actions={
-        <Button onClick={() => extract.mutate()} disabled={!hasFiles || extract.isPending}>
-          {latest ? "Re-extract" : "Extract profile"}
-        </Button>
+        latest && (
+          <Button
+            variant="secondary"
+            title="Read every file again (after you add, replace or delete files)"
+            onClick={() => extract.mutate()}
+            disabled={!hasFiles || extract.isPending}
+          >
+            Read files again
+          </Button>
+        )
       }
     >
       <ErrorText error={extract.error ?? versions.error} />
       {!latest ? (
         <p className="text-sm text-slate-500">
           {hasFiles
-            ? "Read every uploaded file into one Hardware_Profile with a source for each value."
+            ? "Use “Read files” in the steps above: every value keeps the file and row it came from."
             : "Upload files first."}
         </p>
       ) : (
@@ -128,7 +135,7 @@ export default function ProfileCard({ projectId, hasFiles }: { projectId: string
           )}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
             <Link to={`/projects/${projectId}/profile`} className="text-teal-800 hover:underline">
-              {latest.status === "draft" ? "Review profile →" : "Open profile →"}
+              {latest.status === "draft" ? "Check facts →" : "Open facts →"}
             </Link>
             {(versions.data?.length ?? 0) > 1 && (
               <Link to={`/projects/${projectId}/compare`} className="text-teal-800 hover:underline">
@@ -137,9 +144,6 @@ export default function ProfileCard({ projectId, hasFiles }: { projectId: string
             )}
             <Link to={`/projects/${projectId}/changelog`} className="text-teal-800 hover:underline">
               Change Log
-            </Link>
-            <Link to={`/projects/${projectId}/precedence`} className="text-slate-600 hover:underline">
-              Precedence
             </Link>
           </div>
         </div>
