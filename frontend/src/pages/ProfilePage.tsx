@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import ImageFindingsCard, { ImageWithBoxes } from "../components/ImageView";
+import ImageFindingsCard, { ImageWithBoxes, useFileUrl } from "../components/ImageView";
 import { Button, ErrorText, Spinner } from "../components/ui";
 import { api, downloadProfile } from "../lib/api";
 import { formatMeasure, timeAgo } from "../lib/format";
@@ -10,6 +10,8 @@ import type {
   DecisionIn,
   FieldStatus,
   HardwareProfile,
+  ImageFindings,
+  ImageItem,
   Observation,
   ProfileField,
   ProfileVersion,
@@ -53,22 +55,68 @@ function bboxOf(locator: string): [number, number, number, number] | null {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] : null;
 }
 
-function AiReading({ o }: { o: Observation }) {
+/** Which boxes of an analyzed image belong to a field. */
+const FIELD_ITEM_KIND: Record<string, ImageItem["kind"]> = {
+  "ui.leds": "led",
+  "ui.buttons": "button",
+  "ui.switches": "switch",
+  "product.model": "marking",
+  "product.revision": "marking",
+};
+
+/** Opens the uploaded image in a new browser tab (fetched with the login token). */
+function OpenImageLink({ fileId, children }: { fileId: string; children: ReactNode }) {
+  const url = useFileUrl(fileId);
+  return (
+    <button
+      type="button"
+      className="font-medium text-teal-800 hover:underline disabled:text-slate-400"
+      disabled={!url.data}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (url.data) window.open(url.data, "_blank");
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AiReading({
+  o,
+  fieldKey,
+  images,
+  onShowImages,
+}: {
+  o: Observation;
+  fieldKey: string;
+  images: ImageFindings[];
+  onShowImages: () => void;
+}) {
+  const fileId = o.source.file_id;
   const bbox = bboxOf(o.source.locator);
+  const findings = images.find((img) => img.file_id === fileId);
+  const kind = FIELD_ITEM_KIND[fieldKey];
+  // The box of this reading if it has one, else every box of the same kind (e.g. all LEDs)
+  const items: ImageItem[] = bbox
+    ? [{ kind: kind ?? "marking", label: o.display, text: null, bbox, check: "info", note: null }]
+    : (findings?.items.filter((it) => it.kind === kind && it.bbox) ?? []);
   return (
     <div className="mt-2 flex flex-wrap items-start gap-3 rounded-md bg-violet-50 p-2 ring-1 ring-violet-200">
-      {bbox && o.source.file_id && (
-        <ImageWithBoxes
-          fileId={o.source.file_id}
-          items={[{ kind: "marking", label: o.display, text: null, bbox, check: "info", note: null }]}
-          highlight={0}
-          className="w-72"
-        />
-      )}
-      <p className="max-w-md text-xs text-violet-900">
-        Read by the vision model from <b>{o.source.file_name}</b>: “{o.source.raw_text}”. Image readings are suggestions:
-        accept them if they are right, or edit the value.
-      </p>
+      {fileId && <ImageWithBoxes fileId={fileId} items={items} className="w-96" />}
+      <div className="max-w-md space-y-2 text-xs text-violet-900">
+        <p>
+          Read by the vision model from <b>{o.source.file_name}</b>: “{o.source.raw_text}”. Image readings are
+          suggestions: accept them if they are right, or edit the value.
+        </p>
+        {items.length > 0 && <p className="text-violet-700">Boxes show where the model saw them (approximate).</p>}
+        <p className="flex gap-3">
+          {fileId && <OpenImageLink fileId={fileId}>Open full image ↗</OpenImageLink>}
+          <button type="button" className="font-medium text-teal-800 hover:underline" onClick={onShowImages}>
+            All image checks →
+          </button>
+        </p>
+      </div>
     </div>
   );
 }
@@ -226,7 +274,17 @@ function DecisionPanel({ f, review }: { f: ProfileField; review: Review }) {
   );
 }
 
-function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
+function FieldRow({
+  f,
+  review,
+  images,
+  onShowImages,
+}: {
+  f: ProfileField;
+  review: Review;
+  images: ImageFindings[];
+  onShowImages: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const src = f.observations[0]?.source;
   const d = review.decisions[f.key];
@@ -288,7 +346,12 @@ function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
                         {o.display} {i === 0 && <span className="text-teal-700">(used)</span>}
                       </td>
                       <td className="py-1 pr-3">
-                        {o.source.file_name} <span className="font-mono text-slate-500">{o.source.locator}</span>
+                        {o.source.method === "vision" && o.source.file_id ? (
+                          <OpenImageLink fileId={o.source.file_id}>{o.source.file_name} ↗</OpenImageLink>
+                        ) : (
+                          o.source.file_name
+                        )}{" "}
+                        <span className="font-mono text-slate-500">{o.source.locator}</span>
                       </td>
                       <td className="max-w-xs truncate py-1 pr-3 font-mono text-slate-600" title={o.source.raw_text}>
                         {o.source.raw_text}
@@ -317,10 +380,10 @@ function FieldRow({ f, review }: { f: ProfileField; review: Review }) {
               </table>
             )}
             {f.observations
-              .filter((o) => o.source.method === "vision" && (f.status === "ai_suggested" || f.status === "conflict"))
+              .filter((o) => o.source.method === "vision")
               .slice(0, 1)
               .map((o, i) => (
-                <AiReading key={i} o={o} />
+                <AiReading key={i} o={o} fieldKey={f.key} images={images} onShowImages={onShowImages} />
               ))}
             <DecisionPanel f={f} review={review} />
           </td>
@@ -335,11 +398,13 @@ function SpecsTab({
   review,
   filter,
   setFilter,
+  onShowImages,
 }: {
   profile: HardwareProfile;
   review: Review;
   filter: "all" | "attention";
   setFilter: (f: "all" | "attention") => void;
+  onShowImages: () => void;
 }) {
   const [showSettings, setShowSettings] = useState(false);
   const groups = useMemo(() => {
@@ -395,7 +460,13 @@ function SpecsTab({
               </colgroup>
               <tbody className="divide-y divide-slate-100 [&_td:first-child]:pl-3">
                 {fields.map((f) => (
-                  <FieldRow key={f.key} f={f} review={review} />
+                  <FieldRow
+                    key={f.key}
+                    f={f}
+                    review={review}
+                    images={profile.images ?? []}
+                    onShowImages={onShowImages}
+                  />
                 ))}
               </tbody>
             </table>
@@ -693,7 +764,9 @@ export default function ProfilePage() {
             ))}
           </nav>
 
-          {tab === "specs" && <SpecsTab profile={p} review={review} filter={filter} setFilter={setFilter} />}
+          {tab === "specs" && (
+            <SpecsTab profile={p} review={review} filter={filter} setFilter={setFilter} onShowImages={() => setTab("images")} />
+          )}
           {tab === "pins" && (
             <SimpleTable
               head={["Connector", "Pin", "Signal", "Direction", "Voltage", "Function / notes", "Source"]}
