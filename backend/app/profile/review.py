@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from app.extractors.fields import value_from_text
 from app.profile.catalog import BY_KEY, FieldDef
+from app.profile.checks import refresh as refresh_checks
 from app.profile.schema import (
     AI_METHODS,
     OPEN_STATUSES,
@@ -145,6 +146,7 @@ def _apply_one(f: ProfileField, d: Decision) -> ProfileField:
         chosen = next(o for o in f.observations if _matches(o, d.choice or {}))
         f.observations = [chosen] + [o for o in f.observations if o is not chosen]
         f.value, f.display = chosen.value, chosen.display
+        f.conditions = chosen.conditions
         f.status = FieldStatus.APPROVED
         f.note = f"{who} chose {chosen.source.file_name}"
     elif d.action == "edit":
@@ -191,6 +193,7 @@ def apply_decisions(profile: HardwareProfile, decisions: list[Decision]) -> Hard
         except DecisionError:
             continue
         out.fields[d.field_key] = _apply_one(f, d)
+    refresh_checks(out)
     out.stats = count_stats(out)
     return out
 

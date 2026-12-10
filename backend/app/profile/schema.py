@@ -59,6 +59,7 @@ class Observation(BaseModel):
     value: Value
     display: str  # human-readable original, e.g. "9–36 VDC"
     source: Provenance
+    conditions: str | None = None  # test / operating conditions written next to the value
 
 
 class FieldStatus(StrEnum):
@@ -80,6 +81,7 @@ class ProfileField(BaseModel):
     required: bool = False
     observations: list[Observation] = Field(default_factory=list)
     note: str | None = None
+    conditions: str | None = None  # from the winning reading; documents print it with the value
 
 
 PinDirection = Literal["in", "out", "bidir", "power", "ground", "nc", "analog", "unknown"]
@@ -164,6 +166,7 @@ class ExtractionWarning(BaseModel):
     message: str
     file_name: str | None = None
     locator: str | None = None
+    fields: list[str] = Field(default_factory=list)  # profile fields it is about (checks)
 
 
 class ProfileStats(BaseModel):

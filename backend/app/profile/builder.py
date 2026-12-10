@@ -12,6 +12,7 @@ from app.extractors.markdown import extract_markdown
 from app.extractors.pdf import extract_pdf
 from app.extractors.spreadsheet import extract_spreadsheet
 from app.profile.catalog import CATALOG
+from app.profile.checks import refresh as refresh_checks
 from app.profile.interfaces import derive_interfaces
 from app.profile.precedence import Overrides, rank
 from app.profile.schema import (
@@ -197,7 +198,12 @@ def _merge_fields(
         first = items[0]
         rank_category = "component" if key.startswith("component.") else first.category
         observations = sorted(
-            (Observation(value=f.value, display=f.display, source=f.source) for f in items),
+            (
+                Observation(
+                    value=f.value, display=f.display, source=f.source, conditions=f.conditions
+                )
+                for f in items
+            ),
             key=lambda o: _sort_key(o, rank_category, overrides),
         )
         # Drop exact duplicate readings from the same place
@@ -229,6 +235,14 @@ def _merge_fields(
             required=any(f.required for f in items),
             observations=unique,
             note=note,
+            conditions=next(
+                (
+                    o.conditions
+                    for o in [winner, *unique]
+                    if o.conditions and agree(winner.value, o.value)
+                ),
+                None,
+            ),
         )
     return fields
 
@@ -374,5 +388,6 @@ def build_profile(
         images=images,
         warnings=warnings,
     )
+    refresh_checks(profile)
     profile.stats = count_stats(profile)
     return profile

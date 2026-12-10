@@ -8,8 +8,8 @@ Measures also expose their parts ({{power.input_voltage.max}}).
 import re
 from dataclasses import dataclass
 
-from app.profile.schema import HardwareProfile, Measure
-from app.profile.units import format_measure
+from app.profile.schema import HardwareProfile, Measure, ProfileField
+from app.profile.units import display_scale, format_measure
 
 PARTS = ("min", "typ", "max")
 
@@ -21,6 +21,8 @@ class Fact:
     category: str
     display: str
     value: Measure | None = None  # for measures: lets typed quantities be matched back
+    conditions: str | None = None  # "at 24 V", "RS485 lines": printed with the value in prose
+    bare: str | None = None  # the value without "max" / "min" wording, for "up to {{x}}"
 
 
 def _natural(s: str) -> tuple:
@@ -31,14 +33,83 @@ def connectors(profile: HardwareProfile) -> list[str]:
     return sorted({p.connector for p in profile.pins}, key=_natural)
 
 
+def prose_measure(m: Measure) -> str:
+    """A measure as it reads in a sentence: '9–36 V (typical 24 V)', '85 mA typical,
+    160 mA maximum', '2 W maximum', '−40 °C to 85 °C'. Tables keep their own columns."""
+    if m.is_empty():
+        return ""
+    factor, unit = display_scale(m)
+    sp = "" if unit in {"%"} else " "
+
+    def q(x: float) -> str:
+        return f"{round(x / factor, 9):.12g}{sp}{unit}".strip()
+
+    def n(x: float) -> str:
+        return f"{round(x / factor, 9):.12g}"
+
+    if m.min is not None and m.max is not None and m.min == -m.max and m.typ is None:
+        return f"±{q(m.max)}"
+    if m.min is not None and m.max is not None:
+        core = f"{q(m.min)} to {q(m.max)}" if m.min < 0 else f"{n(m.min)}–{q(m.max)}"
+        return core + (f" (typical {q(m.typ)})" if m.typ is not None else "")
+    if m.typ is not None:
+        extra = [f"{q(m.max)} maximum"] if m.max is not None else []
+        extra += [f"{q(m.min)} minimum"] if m.min is not None else []
+        return ", ".join([f"{q(m.typ)} typical" if extra else q(m.typ), *extra])
+    if m.max is not None:
+        return f"{q(m.max)} maximum"
+    assert m.min is not None
+    return f"{q(m.min)} minimum"
+
+
+def bare_measure(m: Measure) -> str | None:
+    """The single number of a max-only / min-only value ('2 W'), else None."""
+    given = [x for x in (m.min, m.typ, m.max) if x is not None]
+    if len(given) != 1:
+        return None
+    return format_measure(Measure(typ=given[0], unit=m.unit))
+
+
+_BUSES = ("RS485", "RS422", "CAN", "PROFIBUS", "LIN")
+
+
+def _ohms(value: str) -> str:
+    """BOM resistor notation to prose: '120R' -> '120 Ω', '4K7' -> '4.7 kΩ'."""
+    m = re.fullmatch(r"(\d+)([RKM])(\d*)", value.strip().upper())
+    if not m:
+        return value
+    num = m.group(1) + (f".{m.group(3)}" if m.group(3) else "")
+    return f"{num} {'' if m.group(2) == 'R' else m.group(2).replace('K', 'k')}Ω"
+
+
+def firmware_default(f: ProfileField) -> Measure | None:
+    """A single value from firmware config for a field whose approved value is a range."""
+    if not isinstance(f.value, Measure):
+        return None
+    if sum(x is not None for x in (f.value.min, f.value.typ, f.value.max)) < 2:
+        return None  # a single value is itself the setting
+    for o in f.observations:
+        v = o.value
+        if (
+            o.source.file_kind == "firmware_config"
+            and isinstance(v, Measure)
+            and v.typ is not None
+            and v.min is None
+            and v.max is None
+        ):
+            return v
+    return None
+
+
 def build_facts(profile: HardwareProfile) -> dict[str, Fact]:
     facts: dict[str, Fact] = {}
     for f in profile.fields.values():
         if f.value is None or not f.display:
             continue  # missing or "not applicable": nothing to say
-        display = format_measure(f.value) if isinstance(f.value, Measure) else f.display
         measure = f.value if isinstance(f.value, Measure) else None
-        facts[f.key] = Fact(f.key, f.label, f.category, display, measure)
+        display = prose_measure(measure) if measure is not None else f.display
+        bare = bare_measure(measure) if measure is not None else None
+        facts[f.key] = Fact(f.key, f.label, f.category, display, measure, f.conditions, bare)
         if isinstance(f.value, Measure):
             for part in PARTS:
                 x = getattr(f.value, part)
@@ -47,6 +118,37 @@ def build_facts(profile: HardwareProfile) -> dict[str, Fact]:
                     facts[f"{f.key}.{part}"] = Fact(
                         f"{f.key}.{part}", f"{f.label} ({part})", f.category, format_measure(m), m
                     )
+
+        # The firmware's configured value, kept apart from the rated range it falls in
+        # ("supports 1.2-921.6 kbps" vs "default 115.2 kbps").
+        default = firmware_default(f)
+        if default is not None:
+            facts[f"{f.key}.default"] = Fact(
+                f"{f.key}.default",
+                f"{f.label} (firmware default)",
+                f.category,
+                format_measure(default),
+                default,
+            )
+
+    # What the BOM says about the board itself.
+    term = [b for b in profile.bom if not b.dnp and "terminat" in (b.description or "").lower()]
+    if term:
+        refs = ", ".join(r for b in term for r in b.refs)
+        values = ", ".join(
+            dict.fromkeys(_ohms(b.value or b.mpn or "") for b in term if b.value or b.mpn)
+        )
+        buses = sorted(
+            {bus for b in term for bus in _BUSES if bus in (b.description or "").upper()}
+        )
+        facts["board.termination"] = Fact(
+            "board.termination",
+            "Termination resistors fitted on the board",
+            "derived",
+            f"{values} termination resistors fitted on the board ({refs}"
+            + (f", for {'/'.join(buses)}" if buses else "")
+            + ")",
+        )
 
     # Derived facts, so prose never has to count or list things itself.
     types = []

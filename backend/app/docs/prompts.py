@@ -4,7 +4,7 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "2"  # 2: LED / button facts in Quick Start
+PROMPT_VERSION = "3"  # 3: conditions, firmware defaults, no unsupported claims
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -16,14 +16,25 @@ You write ONE section of a document, in Markdown, following these rules exactly:
    FACTS, leave it out. Never guess or invent specifications.
 3. Do not write headings or tables. The document builder adds them.
 4. Plain, precise language for engineers. No marketing superlatives, no filler.
-5. Reply with the section text only: no preamble, no notes, no code fences.
+5. Do not claim features, protocols, protections, certifications or accessories (brackets,
+   cables, software) unless they appear in FACTS, the PIN LIST or CONTEXT. If unsure, omit it.
+6. A value with conditions (shown as [conditions: ...]) gets them printed after it
+   automatically. Never widen a limit: an ESD rating "on RS485 lines" is not ESD protection
+   for the whole unit.
+7. A ".default" key is the firmware setting out of the box; the key without it is the
+   supported range. Never call the range a default.
+8. Reply with the section text only: no preamble, no notes, no code fences.
 /no_think"""
 
 
 def facts_block(facts: dict[str, Fact]) -> str:
     if not facts:
         return "(none)"
-    return "\n".join(f"{{{{{f.key}}}}} = {f.display}   ({f.label})" for f in facts.values())
+    return "\n".join(
+        f"{{{{{f.key}}}}} = {f.display}   ({f.label})"
+        + (f" [conditions: {f.conditions}]" if f.conditions else "")
+        for f in facts.values()
+    )
 
 
 def pin_block(profile: HardwareProfile) -> str:

@@ -138,6 +138,7 @@ export interface ProfileField {
   required: boolean;
   observations: Observation[];
   note: string | null;
+  conditions?: string | null;
 }
 
 export interface Pin {
@@ -185,6 +186,7 @@ export interface ExtractionWarning {
   message: string;
   file_name: string | null;
   locator: string | null;
+  fields?: string[];
 }
 
 export interface ProfileStats {

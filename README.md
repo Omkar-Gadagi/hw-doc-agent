@@ -148,6 +148,10 @@ then restart the API and worker. Jobs marked **LLM** stay in *waiting for LLM* u
 answers, then run automatically. The `llm_ping` job is a quick end-to-end check.
 For local testing without Kaggle, Ollama works too: `LLM_BASE_URL=http://localhost:11434/v1`.
 
+For the best results, run the larger models on Kaggle's free T4 GPUs with
+[kaggle/hw-doc-agent-models.ipynb](kaggle/hw-doc-agent-models.ipynb). Step-by-step instructions are in
+[kaggle/README.md](kaggle/README.md).
+
 ## Layout
 
 ```

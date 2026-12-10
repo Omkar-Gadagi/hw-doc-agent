@@ -115,8 +115,12 @@ def section_status(issues: list[Issue] | list[IssueOut]) -> Literal["ok", "warni
 def _table_section(spec: SectionSpec, profile: HardwareProfile) -> SectionOut:
     assert spec.table is not None
     md = TABLES[spec.table](profile)
-    issues = [Issue("warning", "empty_table", "No data for this table")] if md == EMPTY else []
+    empty = md == EMPTY
+    issues = [Issue("warning", "empty_table", "No data for this table")] if empty else []
+    if empty and spec.optional:
+        issues = []
     return SectionOut(
+        omitted=empty and spec.optional,
         id=spec.id,
         title=spec.title,
         kind="table",
@@ -191,6 +195,7 @@ def _prose_section(
     if retriever is not None:
         snippets = retriever(f"{product} {spec.title} {spec.retrieval}".strip())
     context = [s.text[:700] for s in snippets]
+    evidence = evidence_text(profile, all_facts, context)
 
     messages = [
         {"role": "system", "content": prompts.SYSTEM},
@@ -211,18 +216,19 @@ def _prose_section(
         c_tok += res.completion_tokens
         draft, linked = autolink(clean(res.text), all_facts)
         # Any fact may be referenced, not only the ones shown (e.g. a .max part).
-        result = check(draft, all_facts, spec.must_mention)
+        result = check(draft, all_facts, spec.must_mention, evidence)
         if linked:
             shown_links = ", ".join(f"'{t}' → {{{{{k}}}}}" for t, k in linked[:6])
             msg = f"Typed values matched to the profile: {shown_links}"
             result.issues.append(Issue("warning", "auto_linked", msg))
-        if best is None or len(result.errors) < len(_errs(best[1])):
+        if best is None or _badness(result.issues) < _badness(best[1]):
             best = (draft, result.issues, result.used_keys)
-        if not result.errors:
+        must_fix = [i for i in result.issues if i.level == "error" or i.code in RETRY_CODES]
+        if not must_fix:
             break
         messages += [
             {"role": "assistant", "content": res.text},
-            {"role": "user", "content": prompts.retry_prompt([i.message for i in result.errors])},
+            {"role": "user", "content": prompts.retry_prompt([i.message for i in must_fix])},
         ]
 
     assert best is not None
@@ -253,6 +259,24 @@ LEFT_OUT = (
 
 def _errs(issues: list[Issue]) -> list[Issue]:
     return [i for i in issues if i.level == "error"]
+
+
+# Warnings worth one rewrite: the text claims something the profile does not support.
+RETRY_CODES = frozenset({"unsupported_claim"})
+
+
+def _badness(issues: list[Issue]) -> tuple[int, int]:
+    return len(_errs(issues)), sum(i.code in RETRY_CODES for i in issues)
+
+
+def evidence_text(profile: HardwareProfile, facts: dict[str, Fact], context: list[str]) -> str:
+    """Everything a claim in the prose may rest on: approved facts, BOM, pins, and the
+    source passages the writer was shown."""
+    parts = [f"{f.key} {f.label} {f.display} {f.conditions or ''}" for f in facts.values()]
+    parts += [f"{b.description or ''} {b.mpn or ''} {b.value or ''}" for b in profile.bom]
+    parts += [f"{p.signal} {p.function or ''} {p.notes or ''}" for p in profile.pins]
+    parts += context
+    return re.sub(r"[_.]", " ", "\n".join(parts))
 
 
 def _header(template: DocTemplate, facts: dict[str, Fact], product: str, version: int) -> str:

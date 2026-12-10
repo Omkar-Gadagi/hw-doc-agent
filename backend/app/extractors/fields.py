@@ -63,6 +63,7 @@ def make_field(
     min_text: str | None = None,
     typ_text: str | None = None,
     max_text: str | None = None,
+    conditions: str | None = None,
 ) -> RawField | None:
     clean_label, label_unit = split_label_unit(label)
     unit_hint = unit_hint or label_unit
@@ -88,5 +89,15 @@ def make_field(
         locator, raw or f"{label}: {value_text}".strip(), method=method, conf=confidence
     )
     if fd is not None:
-        return RawField(fd.key, fd.label, fd.category, value, display, prov, fd.required)
-    return RawField(f"spec.{slug(clean_label)}", clean_label, "other", value, display, prov)
+        return RawField(
+            fd.key, fd.label, fd.category, value, display, prov, fd.required, conditions or None
+        )
+    return RawField(
+        f"spec.{slug(clean_label)}",
+        clean_label,
+        "other",
+        value,
+        display,
+        prov,
+        conditions=conditions or None,
+    )

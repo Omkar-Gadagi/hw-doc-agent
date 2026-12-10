@@ -5,6 +5,7 @@ import FilesTable from "../components/FilesTable";
 import JobsPanel from "../components/JobsPanel";
 import ProfileCard from "../components/ProfileCard";
 import UploadZone from "../components/UploadZone";
+import WorkflowGuide from "../components/WorkflowGuide";
 import { Button, Card, ErrorText, Spinner } from "../components/ui";
 import { api } from "../lib/api";
 import { formatBytes } from "../lib/format";
@@ -50,6 +51,7 @@ export default function ProjectPage() {
         </Button>
       </div>
       <ErrorText error={remove.error} />
+      <WorkflowGuide projectId={projectId} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <Card

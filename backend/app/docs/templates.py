@@ -20,6 +20,7 @@ class SectionSpec:
     length: str = "80-150 words"
     retrieval: str = ""  # extra words for the source-text search
     figure_kinds: tuple[str, ...] = ("product_image", "pcb_image")  # figure sections
+    optional: bool = False  # table sections: left out when there is nothing to show
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ DATASHEET = DocTemplate(
         SectionSpec(
             "environmental", "Environmental and mechanical", "table", table="ratings_environmental"
         ),
+        SectionSpec("other", "Other specifications", "table", table="other", optional=True),
         SectionSpec("pinout", "Connector pinout", "table", table="pins"),
         SectionSpec(
             "applications",
@@ -107,8 +109,17 @@ PIN_WIRING = DocTemplate(
             "Give wiring instructions for each interface in the PIN LIST (power first, then each "
             "bus or port). Start each with the interface name in bold, then 2-4 sentences: which "
             "connector and signals to use, polarity, shielding, termination or grounding where "
-            "relevant. Use connector and signal names exactly as in the PIN LIST.",
-            facts=("power.", "interface.", "protection.", "connector.", "interfaces.list"),
+            "relevant. Use connector and signal names exactly as in the PIN LIST. If FACTS say "
+            "termination resistors are fitted on the board, say so and tell the installer to "
+            "check whether the board sits at an end of the bus; do not tell them to add more.",
+            facts=(
+                "power.",
+                "interface.",
+                "protection.",
+                "connector.",
+                "interfaces.list",
+                "board.",
+            ),
             must_mention=("power.input_voltage",),
             length="150-260 words",
             retrieval="wiring termination shield ground polarity cable",

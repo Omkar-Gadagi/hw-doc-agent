@@ -6,6 +6,7 @@ import { Button, ErrorText, Spinner } from "../components/ui";
 import { api, downloadProfile } from "../lib/api";
 import { formatMeasure, timeAgo } from "../lib/format";
 import type {
+  ExtractionWarning,
   Decision,
   DecisionIn,
   FieldStatus,
@@ -279,11 +280,13 @@ function FieldRow({
   review,
   images,
   onShowImages,
+  checks,
 }: {
   f: ProfileField;
   review: Review;
   images: ImageFindings[];
   onShowImages: () => void;
+  checks: string[];
 }) {
   const [open, setOpen] = useState(false);
   const src = f.observations[0]?.source;
@@ -302,7 +305,18 @@ function FieldRow({
           </div>
           <div className="font-mono text-[11px] text-slate-400">{f.key}</div>
         </td>
-        <td className="py-2 pr-3">{f.display ?? <span className="text-slate-400">—</span>}</td>
+        <td className="py-2 pr-3">
+          {f.display ?? <span className="text-slate-400">—</span>}
+          {f.conditions && <span className="ml-1 text-xs text-slate-500">({f.conditions})</span>}
+          {checks.length > 0 && (
+            <span
+              className="ml-1.5 rounded bg-amber-100 px-1 text-xs font-medium text-amber-800"
+              title={checks.join(" | ")}
+            >
+              ⚠ check
+            </span>
+          )}
+        </td>
         <td className="py-2 pr-3">
           <Badge status={f.status} />
           {f.observations.some((o) => o.source.method === "vision") && (
@@ -466,6 +480,9 @@ function SpecsTab({
                     review={review}
                     images={profile.images ?? []}
                     onShowImages={onShowImages}
+                    checks={profile.warnings
+                      .filter((w) => w.code === "engineering_check" && w.fields?.includes(f.key))
+                      .map((w) => w.message)}
                   />
                 ))}
               </tbody>
@@ -502,6 +519,39 @@ function SimpleTable({ head, rows }: { head: string[]; rows: (string | React.Rea
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Cross-file problems a hardware reviewer would catch: each value is sourced, but
+ *  together they cannot all be true (or the BOM does not support them). */
+function EngineeringChecks({ warnings }: { warnings: ExtractionWarning[] }) {
+  const checks = warnings.filter((w) => w.code === "engineering_check" || w.code === "image_check");
+  if (checks.length === 0) {
+    return (
+      <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200">
+        ✓ Engineering checks: power budget, input protection, isolation, temperature ranges, component limits
+        and board photo all agree.
+      </p>
+    );
+  }
+  return (
+    <div className="rounded-lg bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
+      <p className="text-sm font-semibold text-amber-900">
+        ⚠ {checks.length} engineering check{checks.length === 1 ? "" : "s"} to look at before approving
+      </p>
+      <p className="mb-2 text-xs text-amber-800">
+        Every value below matches a file, but these don't add up across files. Fix the source file, or decide
+        which value is right; ask a hardware engineer if unsure. They don't block approval.
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-800">
+        {checks.map((w, i) => (
+          <li key={i}>
+            {w.message}
+            {w.code === "image_check" && <span className="ml-1 text-xs text-slate-500">(board photo)</span>}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -729,6 +779,7 @@ export default function ProfilePage() {
             }}
             onShowImages={() => setTab("images")}
           />
+          <EngineeringChecks warnings={p.warnings} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Fields" value={s.fields_total} />
             <Stat label="Open items" value={s.open_items} tone={s.open_items ? "text-red-700" : ""} />

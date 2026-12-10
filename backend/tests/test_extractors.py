@@ -79,7 +79,8 @@ def test_spec_sheet_sample() -> None:
     assert f["environmental.operating_temperature"].value == Measure(min=-40, max=85, unit="degC")
     assert f["product.model"].value == "IGW-485C"
     assert f["mechanical.dimensions"].value == "100 × 60 × 25 mm"
-    assert f["spec.mtbf"].label == "MTBF"  # unknown parameter kept, not dropped
+    assert f["reliability.mtbf"].label == "MTBF"
+    assert f["power.input_current"].conditions == "at 24 V"  # Conditions column kept
 
 
 def test_firmware_yaml_and_header() -> None:

@@ -213,6 +213,7 @@ def parse_specs(file: InputFile, table: Table, header: Header, res: ExtractionRe
             min_text=get(row, cols, "min") or None,
             typ_text=get(row, cols, "typ") or None,
             max_text=get(row, cols, "max") or None,
+            conditions=get(row, cols, "notes") or None,
         )
         if f:
             res.fields.append(f)

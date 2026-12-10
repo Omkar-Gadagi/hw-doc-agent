@@ -48,6 +48,7 @@ def ratings(profile: HardwareProfile, categories: tuple[str, ...]) -> str:
     parts = []
     if measures:
         rows = []
+        with_cond = any(f.conditions for f in measures)
         for f in measures:
             m = f.value
             assert isinstance(m, Measure)
@@ -55,12 +56,20 @@ def ratings(profile: HardwareProfile, categories: tuple[str, ...]) -> str:
                 factor, unit = 1.0, m.unit or ""
             else:
                 factor, unit = display_scale(m)
-            rows.append(
-                [f.label, _num(m.min, factor), _num(m.typ, factor), _num(m.max, factor), unit]
-            )
-        parts.append(md_table(["Parameter", "Min", "Typ", "Max", "Unit"], rows))
+            row = [f.label, _num(m.min, factor), _num(m.typ, factor), _num(m.max, factor), unit]
+            rows.append([*row, f.conditions or ""] if with_cond else row)
+        head = ["Parameter", "Min", "Typ", "Max", "Unit"]
+        parts.append(md_table([*head, "Conditions"] if with_cond else head, rows))
     if texts:
-        parts.append(md_table(["Parameter", "Value"], [[f.label, f.display] for f in texts]))
+        parts.append(
+            md_table(
+                ["Parameter", "Value"],
+                [
+                    [f.label, f.display + (f" ({f.conditions})" if f.conditions else "")]
+                    for f in texts
+                ],
+            )
+        )
     return "\n\n".join(parts) if parts else EMPTY
 
 
@@ -137,22 +146,109 @@ def connector_summary(profile: HardwareProfile) -> str:
     return md_table(["Connector", "Pins", "Used for"], rows)
 
 
+_ACRONYMS = {"rs485", "rs232", "can", "usb", "uart", "led", "i2c", "spi", "fw", "hw", "id", "ip"}
+_SUFFIX_UNITS = {"ms": "ms", "s": "s", "us": "µs", "hz": "Hz", "khz": "kHz", "bps": "bps", "v": "V"}
+
+
+def setting_label(key: str) -> str:
+    """'rs485_modbus_address' -> 'RS485 Modbus address'; 'watchdog_ms' -> 'Watchdog (ms)'."""
+    words = key.replace(".", "_").split("_")
+    unit = None
+    if len(words) > 1 and words[-1].lower() in _SUFFIX_UNITS:
+        unit = _SUFFIX_UNITS[words.pop().lower()]
+    out = [w.upper() if w.lower() in _ACRONYMS else w.lower() for w in words if w]
+    out = [{"MODBUS": "Modbus", "modbus": "Modbus", "baud": "baud rate"}.get(w, w) for w in out]
+    if out and out[0][0].islower():
+        out[0] = out[0].capitalize()
+    return " ".join(out) + (f" ({unit})" if unit else "")
+
+
 def settings(profile: HardwareProfile) -> str:
-    rows = []
+    """What the unit does out of the box: firmware defaults, next to the supported range.
+    A rated range is never shown as a default."""
+    from app.docs.facts import firmware_default
+
+    rows: list[list[object]] = []
+    used: set[tuple[str, str]] = set()  # (file, locator) of config readings already shown
+    fw = profile.fields.get("firmware.version")
+    if fw is not None and fw.value is not None and fw.display:
+        rows.append(["Firmware version", fw.display, ""])
+        used |= {(o.source.file_name, o.source.locator) for o in fw.observations}
     for f in profile.fields.values():
-        if f.value is None or not f.display:
+        if f.category != "interface" or not isinstance(f.value, Measure):
             continue
-        if f.key == "firmware.version" or f.category == "interface":
-            rows.append([f.label, f.display])
+        default = firmware_default(f)
+        rng = format_measure(f.value)
+        if default is not None:
+            rows.append([f.label, format_measure(default), rng])
+            used |= {
+                (o.source.file_name, o.source.locator)
+                for o in f.observations
+                if o.source.file_kind == "firmware_config"
+            }
+        elif any(o.source.file_kind == "firmware_config" for o in f.observations):
+            rows.append([f.label, rng, ""])  # the configured value itself
+            used |= {(o.source.file_name, o.source.locator) for o in f.observations}
+    shown_rev = "product.revision" in profile.fields
     for f in profile.fields.values():
-        if f.category == "firmware_config" and f.value is not None and f.display:
-            rows.append([f"`{f.key.removeprefix('firmware.config.')}`", f.display])
-    return md_table(["Setting", "Default"], rows)
+        if f.category != "firmware_config" or f.value is None or not f.display:
+            continue
+        if all((o.source.file_name, o.source.locator) in used for o in f.observations):
+            continue  # already shown above under its readable name
+        name = f.key.removeprefix("firmware.config.")
+        if "version" in name and fw is not None:
+            continue
+        if "revision" in name and shown_rev:
+            continue
+        if any(o.source.raw_text == r[1] for r in rows for o in f.observations):
+            continue
+        rows.append([setting_label(name), f.display, ""])
+    seen: set[tuple[str, str]] = set()
+    unique = []
+    for r in rows:  # the same setting read from two config files
+        sig = (str(r[0]).lower(), str(r[1]))
+        if sig not in seen:
+            seen.add(sig)
+            unique.append(r)
+    if not any(r[2] for r in unique):
+        return md_table(["Setting", "Default"], [r[:2] for r in unique])
+    return md_table(["Setting", "Default", "Supported"], unique)
+
+
+_SHOWN_ELSEWHERE = {
+    "product",
+    "power",
+    "protection",
+    "interface",
+    "processor",
+    "memory",
+    "firmware",
+    "compliance",
+    "environmental",
+    "mechanical",
+    "reliability",
+    "firmware_config",
+    "component",
+}
+
+
+def other_specs(profile: HardwareProfile) -> str:
+    """Every approved value no other Datasheet table shows (indicators, uncatalogued
+    rows from the spec sheet), so nothing approved silently drops out of the document."""
+    cats = tuple(
+        dict.fromkeys(
+            f.category for f in profile.fields.values() if f.category not in _SHOWN_ELSEWHERE
+        )
+    )
+    if not cats:
+        return EMPTY
+    return ratings(profile, cats)
 
 
 TABLES: dict[str, Callable[[HardwareProfile], str]] = {
     "ratings_electrical": lambda p: ratings(p, ("power", "protection")),
-    "ratings_environmental": lambda p: ratings(p, ("environmental", "mechanical")),
+    "ratings_environmental": lambda p: ratings(p, ("environmental", "mechanical", "reliability")),
+    "other": other_specs,
     "processing": lambda p: key_values(p, ("processor", "memory", "firmware")),
     "ordering": lambda p: key_values(p, ("product", "compliance")),
     "interfaces": interfaces,

@@ -32,6 +32,10 @@ _SLOT_UNIT_RE = re.compile(rf"\{{\{{\s*([A-Za-z0-9_.+\-]+)\s*\}}\}}\s?(?:{_UNITS
 _LIST_NUM = re.compile(r"^\s*\d+[.)]\s", re.M)
 _PIN_NUM = re.compile(r"\b(?:pins?|step|steps|section)\s+\d+(?:\s*(?:and|to|-|–|,)\s*\d+)*", re.I)
 _CODE = re.compile(r"`[^`]*`")
+# Standard names are not values: "IEC 61000-4-2", "ISO 11898-2", "EN 55032".
+_STANDARD = re.compile(
+    r"\b(?:IEC|EN|ISO|IEEE|UL|ANSI|EIA|TIA|DIN|CISPR)[ /-]?\d+(?:[-.:]\d+)*", re.I
+)
 
 
 @dataclass
@@ -54,11 +58,17 @@ class CheckResult:
 def _strip_for_numbers(text: str) -> str:
     text = SLOT_RE.sub(" ", text)
     text = _CODE.sub(" ", text)
+    text = _STANDARD.sub(" ", text)
     text = _LIST_NUM.sub(" ", text)
     return _PIN_NUM.sub(" ", text)
 
 
-def check(raw: str, facts: dict[str, Fact], must_mention: tuple[str, ...] = ()) -> CheckResult:
+def check(
+    raw: str,
+    facts: dict[str, Fact],
+    must_mention: tuple[str, ...] = (),
+    evidence: str | None = None,
+) -> CheckResult:
     res = CheckResult()
     if not raw.strip():
         res.issues.append(Issue("error", "empty", "The section is empty"))
@@ -91,12 +101,80 @@ def check(raw: str, facts: dict[str, Fact], must_mention: tuple[str, ...] = ()) 
                 f"Numbers not taken from the profile: {', '.join(bare[:8])}",
             )
         )
+    if evidence is not None:
+        res.issues += claim_issues(raw, evidence)
     missing = [k for k in must_mention if k in facts and k not in res.used_keys]
     if missing:
         res.issues.append(
             Issue("warning", "not_mentioned", f"Expected but not mentioned: {', '.join(missing)}")
         )
     return res
+
+
+# Claims a writer likes to add that need support in the approved profile. A term whose
+# evidence pattern is "!" (accessories, warranties) is never backed by a spec sheet; with
+# None, the term itself must appear in the profile.
+CLAIMS: tuple[tuple[str, str | None, str], ...] = (
+    (
+        r"\b(?:provided|included|supplied|comes? with|in the box)\b[^.\n]{0,40}?"
+        r"\b(?:brackets?|screws?|cables?|adapters?|clips?|kits?|accessor\w+|power suppl\w+)",
+        "!",
+        "says an accessory is included",
+    ),
+    (r"\bmounting brackets?\b", r"bracket", "mentions mounting brackets"),
+    (r"\b(?:warranty|guarantee\w*)\b", "!", "mentions a warranty"),
+    (r"\b(?:galvanic\w*|isolat\w+)\b", r"isolat|galvanic", "claims isolation"),
+    (r"\bCAN[ -]?FD\b", r"CAN[ -]?FD", "claims CAN FD"),
+    (r"\bModbus(?:[ -]?(?:RTU|TCP))?\b", None, "claims a protocol"),
+    (r"\b(?:CE|FCC|UL|RoHS|REACH|ATEX|IECEx)\b", None, "claims a certification"),
+    (
+        r"\b(?:certified|compliant|approved to)\b",
+        r"compliance\.|certif|complian",
+        "claims compliance",
+    ),
+    (r"\b(?:waterproof|water[- ]resistant|dust[- ]?proof|IP\d\d)\b", None, "claims protection"),
+    (r"\b(?:surge|EFT|burst|lightning)\b", None, "claims surge protection"),
+    (r"\breverse[- ]polarity\b", r"reverse[- ]polarity", "claims reverse-polarity protection"),
+    (
+        r"\b(?:short[- ]circuit|over-?current|over-?voltage|thermal shutdown)\b",
+        None,
+        "claims a protection feature",
+    ),
+    (
+        r"\b(?:hot[- ]?swap\w*|redundan\w+|bootloader|OTA|over[- ]the[- ]air|encrypt\w*|TLS|"
+        r"Wi-?Fi|Bluetooth|Ethernet|PoE|LTE|GPS|PROFINET|EtherCAT)\b",
+        None,
+        "claims a feature",
+    ),
+)
+
+
+def claim_issues(raw: str, evidence: str) -> list[Issue]:
+    """Product claims in the text that nothing in the approved profile backs up."""
+    text = SLOT_RE.sub(" ", raw)
+    found: dict[str, str] = {}
+    for pattern, need, what in CLAIMS:
+        for m in re.finditer(pattern, text, re.I):
+            term = m.group(0)
+            if need == "!":
+                ok = False
+            elif need is None:
+                ok = re.search(rf"\b{re.escape(term)}\b", evidence, re.I) is not None
+            else:
+                ok = re.search(need, evidence, re.I) is not None
+            if not ok:
+                found.setdefault(term.lower(), f"'{term}' ({what})")
+    if not found:
+        return []
+    return [
+        Issue(
+            "warning",
+            "unsupported_claim",
+            "Not backed by the approved profile: "
+            + "; ".join(list(found.values())[:6])
+            + ". Remove it or check the source files.",
+        )
+    ]
 
 
 def _same_shared(typed: Measure, approved: Measure) -> bool:
@@ -149,11 +227,48 @@ def autolink(raw: str, facts: dict[str, Fact]) -> tuple[str, list[tuple[str, str
     return _SLOT_UNIT_RE.sub(drop_unit, text), linked
 
 
+# Words around a placeholder that already say "maximum" / "minimum": the value is then
+# printed bare, so "a maximum of {{power.consumption}}" never reads "maximum of 2 W maximum".
+_MAX_BEFORE = re.compile(
+    r"(?:\bmax(?:imum)?\.?|\bup to|\bat most|\bno more than|\bnot (?:to )?exceed(?:ing)?|"
+    r"\blimited to|\bpeak|\bmax(?:imum)? of)\s*(?:of\s*)?$",
+    re.I,
+)
+_MIN_BEFORE = re.compile(r"(?:\bmin(?:imum)?\.?|\bat least|\bno less than)\s*(?:of\s*)?$", re.I)
+_LIMIT_AFTER = re.compile(r"^\s*\(?\s*(?:max(?:imum)?|min(?:imum)?)\b\.?\)?", re.I)
+
+
 def render(raw: str, facts: dict[str, Fact]) -> str:
-    """Replace every known placeholder with its approved display value."""
+    """Replace every known placeholder with its approved display value.
 
-    def sub(m: re.Match[str]) -> str:
-        f = facts.get(m.group(1))
-        return f.display if f else m.group(0)
-
-    return SLOT_RE.sub(sub, raw)
+    The first time a section uses a value that has conditions ("IEC 61000-4-2 contact,
+    RS485 lines"), they are printed with it, so a limit is never stated more broadly
+    than the source states it."""
+    out: list[str] = []
+    pos = 0
+    conditioned: set[str] = set()
+    for m in SLOT_RE.finditer(raw):
+        out.append(raw[pos : m.start()])
+        pos = m.end()
+        key = m.group(1)
+        f = facts.get(key)
+        if f is None:
+            out.append(m.group(0))
+            continue
+        text = f.display
+        before = "".join(out)[-40:]
+        after = raw[pos : pos + 20]
+        if f.bare and (
+            _MAX_BEFORE.search(before) or _MIN_BEFORE.search(before) or _LIMIT_AFTER.match(after)
+        ):
+            text = f.bare  # "up to {{x}}" -> "up to 2 W"; "{{x}} max" -> "2 W max"
+        base = key.rsplit(".", 1)[0] if key.endswith((".min", ".typ", ".max")) else key
+        cond = f.conditions or (facts[base].conditions if base in facts else None)
+        if cond and base not in conditioned and cond.lower() not in raw.lower():
+            conditioned.add(base)
+            if cond[:1].isupper() and cond[1:2].islower():
+                cond = cond[0].lower() + cond[1:]  # "Reverse-polarity protected" mid-sentence
+            text = f"{text[:-1]}; {cond})" if text.endswith(")") else f"{text} ({cond})"
+        out.append(text)
+    out.append(raw[pos:])
+    return "".join(out)

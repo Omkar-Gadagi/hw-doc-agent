@@ -34,7 +34,8 @@ def facts(profile):
 
 
 def test_facts_expose_values_parts_and_derived(facts) -> None:
-    assert facts["power.input_voltage"].display.endswith("V")
+    assert facts["power.input_voltage"].display == "9–36 V (typical 24 V)"
+    assert facts["power.input_voltage"].conditions == "Reverse-polarity protected"
     assert facts["power.input_voltage.max"].display == "36 V"
     assert facts["interface.can.bitrate.max"].display == "1 Mbps"
     assert facts["interfaces.list"].display.startswith("RS485")
@@ -110,7 +111,7 @@ def test_match_fact_respects_dimension(facts) -> None:
 
 def test_render_swaps_known_placeholders(facts) -> None:
     out = render("Max {{power.input_voltage.max}}; {{nope}}", facts)
-    assert out == "Max 36 V; {{nope}}"
+    assert out == "Max 36 V (reverse-polarity protected); {{nope}}"
 
 
 def test_clean_and_strip_thinking() -> None:

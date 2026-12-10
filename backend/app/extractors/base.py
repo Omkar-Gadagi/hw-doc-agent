@@ -46,6 +46,7 @@ class RawField:
     display: str
     source: Provenance
     required: bool = False
+    conditions: str | None = None  # "at 24 V", "RS485 lines": shown with the value
 
 
 @dataclass

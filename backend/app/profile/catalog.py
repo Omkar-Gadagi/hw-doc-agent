@@ -213,6 +213,14 @@ CATALOG: tuple[FieldDef, ...] = (
         "voltage",
         aliases=("isolation", "isolation voltage", "galvanic isolation"),
     ),
+    # --- reliability ---
+    FieldDef(
+        "reliability.mtbf",
+        "MTBF",
+        "reliability",
+        kind="text",
+        aliases=("mtbf", "mean time between failures", "mean time between failure"),
+    ),
     # --- environmental ---
     FieldDef(
         "environmental.operating_temperature",
