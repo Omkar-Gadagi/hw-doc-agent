@@ -4,7 +4,7 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "3"  # 3: conditions, firmware defaults, no unsupported claims
+PROMPT_VERSION = "4"  # 4: full keys only, names as plain text
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -12,8 +12,10 @@ You write ONE section of a document, in Markdown, following these rules exactly:
 1. Every number, rating, range, version, count or setting MUST be written as a placeholder
    {{key}} copied from the FACTS list. Never type digits or units for them yourself.
    Right: "It runs from {{power.input_voltage}}."   Wrong: "It runs from 9-36 V."
-2. Use only keys that appear in FACTS, spelled exactly. If a value you would like is not in
-   FACTS, leave it out. Never guess or invent specifications.
+2. Use only keys that appear in FACTS, spelled exactly and in full. Never shorten a key:
+   {{interface.rs485}} does not exist, {{interface.rs485.baud_rate}} does. Names of
+   interfaces and parts (RS485, CAN, USB-C) are plain text, not placeholders. If a value
+   you would like is not in FACTS, leave it out. Never guess or invent specifications.
 3. Do not write headings or tables. The document builder adds them.
 4. Plain, precise language for engineers. No marketing superlatives, no filler.
 5. Do not claim features, protocols, protections, certifications or accessories (brackets,

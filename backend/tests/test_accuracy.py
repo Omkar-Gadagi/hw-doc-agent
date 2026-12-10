@@ -127,3 +127,19 @@ def test_standard_names_are_not_bare_numbers(facts) -> None:
 
 def test_termination_fact_reads_naturally(facts) -> None:
     assert facts["board.termination"].display.startswith("120 Ω termination resistors")
+
+
+def test_invented_group_key_points_to_the_real_keys(facts) -> None:
+    # The Kaggle run wrote this; the retry message must say how to fix it.
+    raw = "- Supporting {{interface.rs485}} signals for industrial installations"
+    issues = [i for i in check(raw, facts).issues if i.code == "unknown_key"]
+    assert len(issues) == 1
+    msg = issues[0].message
+    assert "{{interface.rs485.baud_rate}}" in msg
+    assert "plain text" in msg
+
+
+def test_misspelled_key_gets_a_suggestion(facts) -> None:
+    raw = "Runs from {{power.input_voltag}}."
+    msg = next(i.message for i in check(raw, facts).issues if i.code == "unknown_key")
+    assert "Did you mean {{power.input_voltage}}" in msg

@@ -4,6 +4,7 @@
 for the approved values. Tables never pass through here: code renders them.
 """
 
+import difflib
 import re
 from dataclasses import dataclass, field
 from typing import Literal
@@ -63,6 +64,23 @@ def _strip_for_numbers(text: str) -> str:
     return _PIN_NUM.sub(" ", text)
 
 
+def unknown_key_message(key: str, facts: dict[str, Fact]) -> str:
+    """Say what is wrong with an invented key and which real keys are close, so the retry
+    can fix it. A group name ({{interface.rs485}}) is a name, not a value: plain text."""
+    msg = f"{{{{{key}}}}} is not a key in the FACTS list."
+    children = sorted(k for k in facts if k.startswith(key + "."))
+    if children:
+        shown = ", ".join(f"{{{{{k}}}}}" for k in children[:4])
+        return (
+            f"{msg} It is a group, not a value: for a value use one of {shown}; to name the "
+            "interface or part (RS485, CAN, USB...), write the name as plain text."
+        )
+    close = difflib.get_close_matches(key, list(facts), n=3, cutoff=0.6)
+    if close:
+        return f"{msg} Did you mean {', '.join(f'{{{{{k}}}}}' for k in close)}?"
+    return f"{msg} Remove it, or use a key that is listed."
+
+
 def check(
     raw: str,
     facts: dict[str, Fact],
@@ -77,9 +95,7 @@ def check(
     res.used_keys = [k for k in keys if k in facts]
     for k in keys:
         if k not in facts:
-            res.issues.append(
-                Issue("error", "unknown_key", f"{{{{{k}}}}} is not a key in the FACTS list")
-            )
+            res.issues.append(Issue("error", "unknown_key", unknown_key_message(k, facts)))
 
     plain = _strip_for_numbers(raw)
     typed = sorted({m.group(0).strip() for m in QUANTITY_RE.finditer(plain)})
