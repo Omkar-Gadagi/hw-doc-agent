@@ -129,6 +129,19 @@ def firmware_default(f: ProfileField) -> Measure | None:
     return None
 
 
+_PART_LABEL = re.compile(r"^(?P<name>[A-Z][A-Z0-9-]*)\s+(?:button|switch|key)$", re.I)
+_PRESS = re.compile(r"^((?i:press and hold|hold|press|push))\b(?!\s+(?:the\s+)?[A-Z0-9]{2,}\b)")
+
+
+def name_the_part(label: str, display: str) -> str:
+    """A button's description written for its own table row ("Hold while applying power
+    ...") says which button once it stands alone in a sentence: "Hold BOOT while ..."."""
+    m = _PART_LABEL.match(label.strip())
+    if not m:
+        return display
+    return _PRESS.sub(lambda v: f"{v.group(1)} {m.group('name')}", display, count=1)
+
+
 def build_facts(profile: HardwareProfile) -> dict[str, Fact]:
     facts: dict[str, Fact] = {}
     for f in profile.fields.values():
@@ -146,6 +159,7 @@ def build_facts(profile: HardwareProfile) -> dict[str, Fact]:
             and re.fullmatch(r"-?\d+(?:\.\d+)?", display)
         ):
             display = f"{display} {unit}"
+        display = name_the_part(f.label, display)
         bare = bare_measure(measure) if measure is not None else None
         facts[f.key] = Fact(f.key, f.label, f.category, display, measure, f.conditions, bare)
         if isinstance(f.value, Measure):

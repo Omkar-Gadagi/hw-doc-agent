@@ -499,3 +499,26 @@ def test_a_description_is_not_a_part_name() -> None:
         "unsupported_practice"
     ]
     assert codes("SW1-1: {{spec.sw1_1}}.") == []
+
+
+def test_clean_sample_reads_like_a_datasheet() -> None:
+    from pathlib import Path
+
+    from app.docs.tables import ratings
+
+    p = build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub-correct"))
+    f = build_facts(p)
+    assert f["spec.humidity_accuracy"].display.endswith("%RH")
+    assert f["environmental.humidity"].display.endswith("%RH")
+    assert f["spec.boot_button"].display.startswith("Hold BOOT while applying power")
+    elec = ratings(p, ("power", "protection"))
+    assert "| Parameter | Rating | Conditions |" in elec
+    assert "| Isolation voltage | 1.5 kV | Ethernet port |" in elec
+
+
+def test_name_the_part() -> None:
+    from app.docs.facts import name_the_part
+
+    assert name_the_part("BOOT button", "Hold while powering") == "Hold BOOT while powering"
+    assert name_the_part("BOOT button", "Hold BOOT while powering") == "Hold BOOT while powering"
+    assert name_the_part("PWR LED", "On: power applied") == "On: power applied"

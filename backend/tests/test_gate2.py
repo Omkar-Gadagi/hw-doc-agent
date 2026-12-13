@@ -208,3 +208,20 @@ def test_open_items_omit_and_stats(profile) -> None:
     assert stats["prose_sections"] == 2 and stats["changed_sections"] == 1
     assert 0 < stats["edit_distance_pct"] < 100 and stats["edits"] == 1
     assert review_stats([sec], 0, 0)["edit_distance_pct"] == 0.0
+
+
+def test_pdf_does_not_spill_one_line_onto_a_new_page() -> None:
+    import pymupdf
+
+    from app.export.render import ExportMeta, to_pdf
+
+    # Grow a document line by line across a page boundary: the last page must never hold
+    # a single line.
+    pages = []
+    for n in range(20, 50):
+        body = "\n\n".join(f"Line {i}" for i in range(n))
+        pdf = pymupdf.open("pdf", to_pdf(body, lambda _: None, ExportMeta(title="t", draft=False)))
+        pages.append(pdf.page_count)
+        if pdf.page_count > 1:
+            assert pdf[-1].get_text().count("Line ") > 1, n
+    assert pages[0] == 1 and pages[-1] == 2  # the boundary was crossed

@@ -39,9 +39,9 @@ _UNIT_ALIASES: dict[str, str] = {
     "mbit/s": "Mbps",
     "bit/s": "bps",
     "bd": "baud",
-    "%rh": "%",
-    "% rh": "%",
-    "rh": "%",
+    "%rh": "%RH",
+    "% rh": "%RH",
+    "rh": "%RH",
 }
 
 # SI prefixes are case-sensitive (mV vs MV), so only these exact spellings are fixed up.
@@ -74,7 +74,7 @@ def to_canonical(value: float, unit: str | None, dimension: str | None) -> tuple
     if canonical is None:
         return value, u
     if canonical == "%":
-        return value, "%"
+        return value, ("%RH" if u == "%RH" else "%")  # relative humidity keeps its name
     if u is None:
         return value, canonical
     try:

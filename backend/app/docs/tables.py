@@ -40,10 +40,20 @@ def _fields(profile: HardwareProfile, categories: tuple[str, ...]) -> list[Profi
     return sorted(found, key=lambda f: categories.index(f.category))
 
 
+def _is_rating(f: ProfileField) -> bool:
+    m = f.value
+    return (
+        f.category == "protection"
+        and isinstance(m, Measure)
+        and sum(x is not None for x in (m.min, m.typ, m.max)) == 1
+    )
+
+
 def ratings(profile: HardwareProfile, categories: tuple[str, ...]) -> str:
     """Measures as Parameter | Min | Typ | Max | Unit, then text values as Parameter | Value."""
     fields = _fields(profile, categories)
-    measures = [f for f in fields if isinstance(f.value, Measure)]
+    rated = [f for f in fields if _is_rating(f)]
+    measures = [f for f in fields if isinstance(f.value, Measure) and f not in rated]
     texts = [f for f in fields if not isinstance(f.value, Measure)]
     parts = []
     if measures:
@@ -52,7 +62,7 @@ def ratings(profile: HardwareProfile, categories: tuple[str, ...]) -> str:
         for f in measures:
             m = f.value
             assert isinstance(m, Measure)
-            if m.unit == "%" or m.unit is None:
+            if m.unit in ("%", "%RH") or m.unit is None:
                 factor, unit = 1.0, m.unit or ""
             else:
                 factor, unit = display_scale(m)
@@ -60,6 +70,16 @@ def ratings(profile: HardwareProfile, categories: tuple[str, ...]) -> str:
             rows.append([*row, f.conditions or ""] if with_cond else row)
         head = ["Parameter", "Min", "Typ", "Max", "Unit"]
         parts.append(md_table([*head, "Conditions"] if with_cond else head, rows))
+    if rated:
+        # ESD and isolation are withstand levels: one rated value, not a maximum.
+        rows = []
+        for f in rated:
+            m = f.value
+            assert isinstance(m, Measure)
+            v = next(x for x in (m.max, m.typ, m.min) if x is not None)
+            factor, unit = display_scale(Measure(typ=v, unit=m.unit))
+            rows.append([f.label, f"{_num(v, factor)} {unit}".strip(), f.conditions or ""])
+        parts.append(md_table(["Parameter", "Rating", "Conditions"], rows))
     if texts:
         parts.append(
             md_table(

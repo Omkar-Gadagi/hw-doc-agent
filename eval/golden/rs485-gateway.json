@@ -19,7 +19,7 @@
       "status": "conflict"
     },
     "environmental.storage_temperature": {"value": {"min": -40, "max": 105, "unit": "degC"}},
-    "environmental.humidity": {"value": {"min": 5, "max": 95, "unit": "%"}},
+    "environmental.humidity": {"value": {"min": 5, "max": 95, "unit": "%RH"}},
     "environmental.ip_rating": {"value": {"text": "IP20"}},
     "mechanical.dimensions": {"value": {"text": "100 × 60 × 25 mm"}},
     "mechanical.weight": {"value": {"typ": 120, "unit": "g"}},

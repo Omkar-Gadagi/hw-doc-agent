@@ -18,7 +18,7 @@ from app.profile.units import format_measure, measure_from_columns, parse_measur
         ("< 150 mA", "current", Measure(max=0.15, unit="A")),
         ("115200 baud", "data_rate", Measure(typ=115200, unit="bps")),
         ("1 Mbps", "data_rate", Measure(typ=1_000_000, unit="bps")),
-        ("5 - 95 %RH", "percent", Measure(min=5, max=95, unit="%")),
+        ("5 - 95 %RH", "percent", Measure(min=5, max=95, unit="%RH")),
         ("48 MHz", "frequency", Measure(typ=48e6, unit="Hz")),
         ("10 cm", "length", Measure(typ=100, unit="mm")),
         ("2,5 mm", "length", Measure(typ=2.5, unit="mm")),

@@ -165,19 +165,28 @@ def to_pdf(markdown: str, resolve: ImageResolver, meta: ExportMeta) -> bytes:
         return name
 
     body = _body(markdown, meta, archived)
-    story = pymupdf.Story(html=body, user_css=CSS, archive=archive)
-    buf = io.BytesIO()
-    writer = pymupdf.DocumentWriter(buf)
-    where = pymupdf.Rect(MARGIN, MARGIN, PAGE.width - MARGIN, PAGE.height - MARGIN - 10)
-    more = True
-    while more:
-        dev = writer.begin_page(PAGE)
-        more, _ = story.place(where)
-        story.draw(dev)
-        writer.end_page()
-    writer.close()
 
-    pdf = pymupdf.open("pdf", buf.getvalue())
+    def lay_out(bottom: float) -> pymupdf.Document:
+        story = pymupdf.Story(html=body, user_css=CSS, archive=archive)
+        buf = io.BytesIO()
+        writer = pymupdf.DocumentWriter(buf)
+        where = pymupdf.Rect(MARGIN, MARGIN, PAGE.width - MARGIN, PAGE.height - bottom)
+        more = True
+        while more:
+            dev = writer.begin_page(PAGE)
+            more, _ = story.place(where)
+            story.draw(dev)
+            writer.end_page()
+        writer.close()
+        return pymupdf.open("pdf", buf.getvalue())
+
+    pdf = lay_out(MARGIN + 10)
+    # A last page holding only a line or two that spilled over ("2.") wastes a page:
+    # use some of the bottom margin instead, still clear of the footer line.
+    if pdf.page_count > 1 and len(pdf[-1].get_text().strip()) < 120:
+        tighter = lay_out(MARGIN - 12)
+        if tighter.page_count < pdf.page_count:
+            pdf = tighter
     pdf.set_metadata({"title": meta.title, "creator": "hw-doc-agent"})
     n = pdf.page_count
     for i, page in enumerate(pdf):
