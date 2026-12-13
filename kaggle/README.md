@@ -46,8 +46,9 @@ step 6 each time. When you're done, stop the session to save GPU quota.
 
 ## If something fails
 
-- **"Not ready after 40 minutes" or the 32B server stopped:** set `MODE = "fast"` in the first
-  cell and **Run all** again.
+- **"The 32B model did not fit. Switching to MODE = "fast"":** nothing to do. The notebook starts
+  the 14B + 7B models by itself; copy the `.env` lines it prints as usual.
+- **"Not ready after 40 minutes":** set `MODE = "fast"` in the first cell and **Run all** again.
 - **A server stopped:** the cell prints the end of `/kaggle/working/vllm_<name>.log`. Out of
   memory → lower `max_len` for that server in the first cell and run again.
 - **"No GPU" / pip errors:** check step 3 (GPU T4 x2 and Internet on).

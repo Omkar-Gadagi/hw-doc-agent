@@ -45,19 +45,24 @@ Keep this notebook running while you use the app. Kaggle stops idle sessions, an
 code("""
 # Settings
 MODE = "best"   # "best": one 32B vision model on both GPUs. "fast": 14B text + 7B vision, one per GPU.
+                # If "best" does not fit in memory, the notebook switches to "fast" by itself.
 
-if MODE == "best":
-    # One model for everything: the app's text and vision settings both point to it.
-    SERVERS = [dict(name="qwen2.5-vl-32b", model="Qwen/Qwen2.5-VL-32B-Instruct-AWQ", gpus="0,1",
-                    port=8000, max_len=12288, vision=True)]
-    TEXT_NAME = VISION_NAME = "qwen2.5-vl-32b"
-    IMAGE_SIDE = 2048   # the app may send bigger photos to the bigger model
-else:
-    SERVERS = [dict(name="qwen3-14b", model="Qwen/Qwen3-14B-AWQ", gpus="0", port=8000, max_len=12288, vision=False),
+def config(mode):
+    # max_pixels caps the photo size the vision model accepts. vLLM tests start-up with the
+    # biggest allowed photo (12.8 megapixels by default), which does not fit next to the 32B
+    # model on two T4s. The app never sends more than IMAGE_SIDE px on the long side.
+    if mode == "best":
+        # One model for everything: the app's text and vision settings both point to it.
+        servers = [dict(name="qwen2.5-vl-32b", model="Qwen/Qwen2.5-VL-32B-Instruct-AWQ", gpus="0,1",
+                        port=8000, max_len=8192, vision=True, max_pixels=2048 * 1536, max_seqs=8)]
+        return servers, "qwen2.5-vl-32b", "qwen2.5-vl-32b", 2048
+    servers = [dict(name="qwen3-14b", model="Qwen/Qwen3-14B-AWQ", gpus="0", port=8000, max_len=12288,
+                    vision=False, max_seqs=16),
                dict(name="qwen2.5-vl-7b", model="Qwen/Qwen2.5-VL-7B-Instruct-AWQ", gpus="1", port=8001,
-                    max_len=8192, vision=True)]
-    TEXT_NAME, VISION_NAME = "qwen3-14b", "qwen2.5-vl-7b"
-    IMAGE_SIDE = 1600
+                    max_len=8192, vision=True, max_pixels=1600 * 1200, max_seqs=8)]
+    return servers, "qwen3-14b", "qwen2.5-vl-7b", 1600
+
+SERVERS, TEXT_NAME, VISION_NAME, IMAGE_SIDE = config(MODE)
 
 # T4 = compute capability 7.5: no bfloat16 and no vLLM V1 engine, so use a vLLM
 # release that still has the V0 engine and run in float16.
@@ -118,24 +123,51 @@ for pattern in ("vllm.entrypoints.openai.api_server", "cloudflared tunnel"):
     subprocess.run(["pkill", "-f", pattern])
 time.sleep(5)
 env_base = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
-env_base.update(VLLM_USE_V1="0", VLLM_WORKER_MULTIPROC_METHOD="spawn", PATH=f"{VENV}/bin:" + os.environ["PATH"])
+env_base.update(VLLM_USE_V1="0", VLLM_WORKER_MULTIPROC_METHOD="spawn", PATH=f"{VENV}/bin:" + os.environ["PATH"],
+                PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True")
+
+PATCH = '''
+import json, os, sys
+from huggingface_hub import snapshot_download
+path = snapshot_download(sys.argv[1])
+max_pixels = int(sys.argv[2])
+cfg_file = os.path.join(path, "preprocessor_config.json")
+if max_pixels and os.path.exists(cfg_file):
+    cfg = json.load(open(cfg_file))
+    cfg["max_pixels"] = max_pixels
+    if isinstance(cfg.get("size"), dict) and "longest_edge" in cfg["size"]:
+        cfg["size"]["longest_edge"] = max_pixels
+    os.remove(cfg_file)  # a link into the download cache: write a real file instead
+    json.dump(cfg, open(cfg_file, "w"), indent=1)
+print(path)
+'''
+
+def prepare(s):
+    # Download the model (cached after the first run) and cap the photo size it accepts.
+    print(f"Downloading {s['model']} (the 32B model is about 20 GB: 5-15 minutes the first time) …")
+    r = subprocess.run([VENV_PY, "-c", PATCH, s["model"], str(s.get("max_pixels", 0))],
+                       capture_output=True, text=True, env=env_base)
+    if r.returncode != 0:
+        raise RuntimeError(f"Download of {s['model']} failed:\\n{r.stderr[-2000:]}")
+    return r.stdout.strip().splitlines()[-1]
 
 def serve(s):
     env = dict(env_base, CUDA_VISIBLE_DEVICES=s["gpus"])
     n_gpus = len(s["gpus"].split(","))
+    path = prepare(s)
     log = open(f"/kaggle/working/vllm_{s['name']}.log", "w")
     cmd = [VENV_PY, "-m", "vllm.entrypoints.openai.api_server",
-           "--model", s["model"], "--served-model-name", s["name"],
+           "--model", path, "--served-model-name", s["name"],
            "--host", "0.0.0.0", "--port", str(s["port"]), "--api-key", API_KEY,
            "--dtype", "half", "--quantization", "awq",
-           "--max-model-len", str(s["max_len"]), "--gpu-memory-utilization", "0.92",
-           "--enforce-eager"]
+           "--max-model-len", str(s["max_len"]), "--gpu-memory-utilization", "0.95",
+           "--max-num-seqs", str(s["max_seqs"]), "--enforce-eager"]
     if n_gpus > 1:
         # Split the model over both T4s. Kaggle's T4s have no NVLink: use plain NCCL.
         cmd += ["--tensor-parallel-size", str(n_gpus), "--disable-custom-all-reduce"]
     if s["vision"]:
         # No --mm-processor-kwargs: this vLLM/transformers pair rejects min/max_pixels
-        # overrides. The app sizes the photos itself (VLM_MAX_SIDE).
+        # overrides, so prepare() writes max_pixels into the model's own config instead.
         cmd += ["--limit-mm-per-prompt", "image=1"]
     return subprocess.Popen(cmd, env=env, stdout=log, stderr=subprocess.STDOUT)
 
@@ -144,7 +176,7 @@ print("Starting", ", ".join(procs), "… logs in /kaggle/working/vllm_*.log")
 """)
 
 code("""
-import time, urllib.request, json
+import json, subprocess, time, urllib.request
 
 def ready(port):
     req = urllib.request.Request(f"http://localhost:{port}/v1/models", headers={"Authorization": f"Bearer {API_KEY}"})
@@ -164,9 +196,17 @@ while True:
     for s in SERVERS:
         if procs[s["name"]].poll() is not None:
             show_log(s["name"])
+            if s["name"] == TEXT_NAME and MODE == "best":
+                print('\\nThe 32B model did not fit. Switching to MODE = "fast" (14B text + 7B vision) …\\n')
+                subprocess.run(["pkill", "-f", "vllm.entrypoints.openai.api_server"])
+                time.sleep(10)
+                MODE = "fast"
+                SERVERS, TEXT_NAME, VISION_NAME, IMAGE_SIDE = config(MODE)
+                procs = {x["name"]: serve(x) for x in SERVERS}
+                start = time.time()
+                break
             if s["name"] == TEXT_NAME:
-                hint = ' Set MODE = "fast" in the first cell and Run all again.' if MODE == "best" else ""
-                raise RuntimeError(f"{s['name']} server stopped: see the log above.{hint}")
+                raise RuntimeError(f"{s['name']} server stopped: see the log above.")
             if VISION_OK:
                 print(f"\\n{s['name']} failed. Carrying on with the text model only; keep reading images with local Ollama.")
                 VISION_OK = False
