@@ -106,6 +106,53 @@ def left_out_issues(raw: str, left_out: dict[str, str]) -> list[Issue]:
     return out
 
 
+# Installation advice the files never give. A model writes it from habit ("connect to earth
+# ground", "shielded and grounded at both ends"); on a board whose GND is the supply return
+# it is wrong, and it reads as an engineering requirement.
+_EARTH = re.compile(
+    r"\b(?:earth(?:ed|ing)?(?:\s+ground)?|protective\s+(?:earth|ground)|chassis\s+ground|"
+    r"grounded\s+at\s+both\s+ends|shielded\s+and\s+grounded|ground(?:ed|ing)?\s+the\s+shield)\b",
+    re.I,
+)
+_CABLE_PORT = re.compile(r"\b(?:USB(?:-C)?|Ethernet|RJ-?45)\b", re.I)
+_WIRE_VERB = re.compile(r"\b(?:connect|wire|solder|attach|use)\b", re.I)
+_PIN_WORD = re.compile(r"\bpins?\s+[A-Z]?\d", re.I)
+
+
+def practice_issues(raw: str, facts: dict[str, Fact]) -> list[Issue]:
+    """Engineering advice the approved facts don't support."""
+    text = SLOT_RE.sub(" ", raw)
+    out = []
+    known = " ".join(f.display for f in facts.values()).lower()
+    m = _EARTH.search(text)
+    if m and "earth" not in known and "shield" not in known:
+        out.append(
+            Issue(
+                "error",
+                "unsupported_practice",
+                f"'{m.group(0)}': no file asks for an earth or shield connection, and GND on the "
+                "connectors is the supply or signal return. Remove this advice.",
+            )
+        )
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if (
+            _CABLE_PORT.search(sentence)
+            and _WIRE_VERB.search(sentence)
+            and _PIN_WORD.search(sentence)
+        ):
+            port = _CABLE_PORT.search(sentence).group(0)  # type: ignore[union-attr]
+            out.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{sentence.strip()[:80]}': a {port} port takes a ready-made cable. "
+                    "Say to plug the cable in; don't tell anyone to connect or wire its pins.",
+                )
+            )
+            break
+    return out
+
+
 def unknown_key_message(key: str, facts: dict[str, Fact]) -> str:
     """Say what is wrong with an invented key and which real keys are close, so the retry
     can fix it. A group name ({{interface.rs485}}) is a name, not a value: plain text."""
@@ -154,6 +201,7 @@ def check(
         for i in left_out_issues(raw, left_out)
         if i.message not in {x.message for x in res.issues}
     ]
+    res.issues += practice_issues(raw, facts)
 
     plain = _strip_for_numbers(raw)
     typed = sorted({m.group(0).strip() for m in QUANTITY_RE.finditer(plain)})

@@ -225,3 +225,19 @@ def test_every_template_table_exists() -> None:
     for t in TEMPLATES.values():
         for s in t.sections:
             assert s.kind != "table" or s.table in TABLES
+
+
+def test_check_refuses_unsupported_practice(facts) -> None:
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, facts).errors]
+
+    assert codes("Connect the unit to a reliable earth ground.") == ["unsupported_practice"]
+    assert codes("Ensure the cable is shielded and grounded at both ends.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Connect J4 pin A6 (USB_DP) and pin A7 to the USB cable.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Plug a USB-C cable into J4 for the service console.") == []
+    assert codes("Connect J2 pin 1 (RS485_A) and pin 2 (RS485_B) to the bus.") == []
+    assert codes("J1 pin 2 (GND) is the supply return.") == []
