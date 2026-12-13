@@ -222,14 +222,31 @@ while True:
 code("""
 import re, subprocess, time
 
-def tunnel(port):
-    p = subprocess.Popen(["/kaggle/working/cloudflared", "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    for line in p.stdout:
-        m = re.search(r"https://[a-z0-9-]+\\.trycloudflare\\.com", line)
-        if m:
-            return p, m.group(0)
-    raise RuntimeError("cloudflared did not print a URL")
+CLOUDFLARED = "/kaggle/working/cloudflared"
+CF_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
+
+def tunnel(port, tries=5):
+    # cloudflared's output goes to a log file (a pipe nobody reads would fill up and stall it).
+    # trycloudflare.com sometimes refuses a new tunnel for a moment: wait and try again.
+    for attempt in range(1, tries + 1):
+        log_path = f"/kaggle/working/cloudflared_{port}.log"
+        log = open(log_path, "w")
+        p = subprocess.Popen([CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
+                             stdout=log, stderr=subprocess.STDOUT)
+        deadline = time.time() + 60
+        while time.time() < deadline and p.poll() is None:
+            m = re.search(r"https://[a-z0-9-]+\\.trycloudflare\\.com", open(log_path).read())
+            if m:
+                return p, m.group(0)
+            time.sleep(2)
+        p.kill()
+        print(f"Tunnel attempt {attempt} for port {port} failed. cloudflared said:")
+        print("\\n".join(open(log_path).read().splitlines()[-8:]))
+        if attempt == 2:  # maybe a broken download from an earlier run: fetch it again
+            subprocess.run(["wget", "-q", "-O", CLOUDFLARED, CF_URL], check=False)
+            subprocess.run(["chmod", "+x", CLOUDFLARED], check=False)
+        time.sleep(20 * attempt)
+    raise RuntimeError(f"No tunnel after {tries} tries: see /kaggle/working/cloudflared_{port}.log")
 
 port_of = {s["name"]: s["port"] for s in SERVERS}
 tunnels, URL = {}, {}
