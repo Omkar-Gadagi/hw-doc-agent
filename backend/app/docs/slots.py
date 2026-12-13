@@ -111,7 +111,7 @@ def left_out_issues(raw: str, left_out: dict[str, str]) -> list[Issue]:
 # it is wrong, and it reads as an engineering requirement.
 _EARTH = re.compile(
     r"\b(?:earth(?:ed|ing)?(?:\s+ground)?|protective\s+(?:earth|ground)|chassis\s+ground|"
-    r"grounded\s+at\s+both\s+ends|shielded\s+and\s+grounded|ground(?:ed|ing)?\s+the\s+shield)\b",
+    r"grounded\s+at\s+both\s+ends|shield(?:ed|ing|s)?)\b",
     re.I,
 )
 _CABLE_PORT = re.compile(r"\b(?:USB(?:-C)?|Ethernet|RJ-?45)\b", re.I)

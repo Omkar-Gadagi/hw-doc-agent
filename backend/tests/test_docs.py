@@ -241,3 +241,8 @@ def test_check_refuses_unsupported_practice(facts) -> None:
     assert codes("Plug a USB-C cable into J4 for the service console.") == []
     assert codes("Connect J2 pin 1 (RS485_A) and pin 2 (RS485_B) to the bus.") == []
     assert codes("J1 pin 2 (GND) is the supply return.") == []
+
+
+def test_check_refuses_shielding_advice(facts) -> None:
+    text = "Ensure proper shielding and grounding of the Ethernet cable for reliable communication."
+    assert [i.code for i in check(text, facts).errors] == ["unsupported_practice"]
