@@ -172,6 +172,16 @@ def build_facts(profile: HardwareProfile) -> dict[str, Fact]:
         facts[f"connector.{c}.pin_count"] = Fact(
             f"connector.{c}.pin_count", f"{c} pin count", "derived", str(len(pins))
         )
+        for p in pins:  # "J4 pin 1 supplies 3.3 V" can then be checked and linked
+            if p.voltage is not None and not p.voltage.is_empty():
+                k = f"connector.{c}.pin.{re.sub(r'[^A-Za-z0-9_]', '_', str(p.pin))}.voltage"
+                facts[k] = Fact(
+                    k,
+                    f"{c} pin {p.pin} ({p.signal}) voltage",
+                    "derived",
+                    format_measure(p.voltage),
+                    value=p.voltage,
+                )
         kinds = [i.type for i in profile.interfaces if i.connector == c]
         if kinds:
             facts[f"connector.{c}.interfaces"] = Fact(

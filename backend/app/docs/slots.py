@@ -264,12 +264,23 @@ def match_fact(text: str, facts: dict[str, Fact]) -> str | None:
     """The fact key whose approved value equals a typed quantity ('1000 kbps' ->
     'interface.can.bitrate.max'), or None if the number is not in the profile."""
     for key, f in facts.items():  # whole values first: parts are listed after their field
-        if f.value is None or f.value.unit not in _DIMENSION_OF:
+        # A part's datasheet value (component.*) is never a product value: "3.3 V" for a
+        # probe supply must not become the Ethernet chip's 3.135-3.465 V supply range.
+        if f.value is None or f.value.unit not in _DIMENSION_OF or key.startswith("component."):
             continue
         typed = parse_measure(text, dimension=_DIMENSION_OF[f.value.unit])
-        if typed is not None and not typed.is_empty() and _same_shared(typed, f.value):
-            return key
+        if typed is None or typed.is_empty() or not _same_shared(typed, f.value):
+            continue
+        # One typed number stands for the whole value only when that is a single number
+        # too; otherwise it can only be a part ({{x.typ}}, {{x.max}}), listed after it.
+        if _count(typed) == 1 and _count(f.value) > 1:
+            continue
+        return key
     return None
+
+
+def _count(m: Measure) -> int:
+    return sum(x is not None for x in (m.min, m.typ, m.max))
 
 
 def autolink(raw: str, facts: dict[str, Fact]) -> tuple[str, list[tuple[str, str]]]:

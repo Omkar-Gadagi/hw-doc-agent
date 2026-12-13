@@ -109,6 +109,15 @@ def test_match_fact_respects_dimension(facts) -> None:
     assert match_fact("36 mA", facts) is None
 
 
+def test_match_fact_never_uses_part_values_or_widens_one_number(facts) -> None:
+    # MAX3485's supply is 3.0-3.6 V (typ 3.3): a typed 3.3 V is the USB pin level, not that.
+    assert "component.MAX3485ESA.power.input_voltage.typ" in facts
+    assert match_fact("3.3 V", facts) == "connector.J4.pin.A6.voltage"
+    # One number is a part of a range, never the whole range.
+    assert match_fact("24 V", facts) == "power.input_voltage.typ"
+    assert match_fact("9-36 V", facts) == "power.input_voltage"
+
+
 def test_render_swaps_known_placeholders(facts) -> None:
     out = render("Max {{power.input_voltage.max}}; {{nope}}", facts)
     assert out == "Max 36 V (reverse-polarity protected); {{nope}}"
