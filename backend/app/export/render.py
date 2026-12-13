@@ -110,7 +110,8 @@ def _blocks_html(blocks: list[Block], img_src: Callable[[uuid.UUID], str | None]
         elif b.type == "list":
             tag = "ol" if b.ordered else "ul"
             items = "".join(f"<li>{_runs_html(it)}</li>" for it in b.items)
-            out.append(f"<{tag}>{items}</{tag}>")
+            start = f' start="{b.start}"' if b.ordered and b.start != 1 else ""
+            out.append(f"<{tag}{start}>{items}</{tag}>")
         elif b.type == "table":
             head = "".join(f"<th>{_runs_html(c)}</th>" for c in b.head)
             rows = "".join(
@@ -232,9 +233,15 @@ def to_docx(markdown: str, resolve: ImageResolver, meta: ExportMeta) -> bytes:
         elif b.type == "rule":
             d.add_paragraph("")
         elif b.type == "list":
-            style = "List Number" if b.ordered else "List Bullet"
-            for it in b.items:
-                add_runs(d.add_paragraph(style=style), it)
+            # Word's "List Number" counts on across the whole document, so a second list
+            # would start at 10: write the step numbers ourselves.
+            for n, it in enumerate(b.items, start=b.start):
+                if b.ordered:
+                    par = d.add_paragraph(style="List Paragraph")
+                    par.add_run(f"{n}. ")
+                    add_runs(par, it)
+                else:
+                    add_runs(d.add_paragraph(style="List Bullet"), it)
         elif b.type == "table":
             cols = max([len(b.head), *(len(r) for r in b.rows)])
             t = d.add_table(rows=1 + len(b.rows), cols=cols)

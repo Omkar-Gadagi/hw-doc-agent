@@ -115,11 +115,67 @@ _EARTH = re.compile(
     r"grounded\s+at\s+both\s+ends|shield(?:ed|ing|s)?)\b",
     re.I,
 )
-_CABLE_PORT = re.compile(r"\b(?:USB(?:-C)?|Ethernet|RJ-?45)\b", re.I)
-_WIRE_VERB = re.compile(
-    r"\b(?:connect(?:ed|ing|s)?|wire[ds]?|wiring|solder(?:ed)?|attach(?:ed)?|use)\b", re.I
+_CABLE_PORT = re.compile(
+    r"\b(?:USB(?:-C)?|Ethernet|RJ-?45)\b|\b(?:USB_D[PMN]|VBUS)\b|\b(?:TX|RX)[+-]", re.I
 )
-_PIN_WORD = re.compile(r"\bpins?\s+[A-Z]?\d", re.I)
+_WIRE_VERB = re.compile(
+    r"\b(?:connect(?:ed|ing|s|ions?)?|wire[ds]?|wiring|solder(?:ed)?|attach(?:ed)?|use)\b", re.I
+)
+# A pin number, or a USB / Ethernet signal name: the cable carries those, nobody wires them.
+_PIN_WORD = re.compile(r"\bpins?\s+[A-Z]?\d|\b(?:USB_D[PMN]|VBUS)\b|\b(?:TX|RX)[+-]", re.I)
+_PRESS = re.compile(r"\b(?:press(?:ing)?|hold(?:ing)?|push(?:ing)?)\b", re.I)
+# Words that name an interface, to catch "sensor connections at J3" when J3 is Ethernet.
+_INTERFACE_WORDS = {
+    "I2C": r"\b(?:I2C|I²C|sensors?|probe|SDA|SCL)\b",
+    "RS485": r"\b(?:RS-?485|Modbus RTU)\b",
+    "Ethernet": r"\b(?:Ethernet|RJ-?45|Modbus TCP)\b",
+    "USB": r"\bUSB(?:-C)?\b",
+    "CAN": r"\bCAN(?:\s?FD)?\b",
+}
+_CONNECTOR = re.compile(r"\b(J\d{1,3})\b")
+
+
+_POLARITY_DAMAGE = re.compile(
+    r"\b(?:wrong|reverse[d]?|incorrect)\s+polarity\b.*\bdamage|\bpolarity\b.*\bdamage",
+    re.I,
+)
+_SUPPLY_PROTECTED = re.compile(
+    r"\b(?:power\s+)?supply\b[^.]*?\b(?:is|are|be)\s+(?:\w+[- ])?(?:polarity\s+)?protected", re.I
+)
+# "as per the mounting instructions", "the reset procedure outlined in the documentation"
+_OTHER_DOCS = re.compile(
+    r"\b(?:documentation|user manual|manual|mounting instructions|installation instructions"
+    r"|reset procedure)\b",
+    re.I,
+)
+_HARDWARE_WORDS = re.compile(
+    r"\b(?:front|rear|side|top)\s+panel|\b(?:LCD|OLED|display|touch\s?screen|keypad|buzzer)\b",
+    re.I,
+)
+_FIREWALL = re.compile(
+    r"\b(?:USB|I2C|RS-?485|serial|UART)\b[^.]*\bfirewall|\bfirewall\b[^.]*\b(?:USB|I2C|RS-?485|UART)\b",
+    re.I,
+)
+_PROVIDE_ISOLATION = re.compile(
+    r"\b(?:ensure|make sure|verify)\b[^.]*\b(?:is|are|be)\s+(?:properly\s+)?isolated\b", re.I
+)
+_PROMPT_WORDS = re.compile(r"\b(?:FACTS|PIN LIST|CONTEXT|placeholders?)\b")
+_BUTTON_ACTION = re.compile(
+    r"\b(?:reset|restart|reboot|factory|default settings|clear|erase|pair(?:ing)?)\b", re.I
+)
+_LED_PATTERN = re.compile(
+    r"\b(?:blink(?:s|ing)?|flash(?:es|ing)?|solid|steady|stable|pulses?|pulsing|pattern"
+    r"|activity|traffic|errors?|faults?)\b",
+    re.I,
+)
+
+
+def _names(facts: dict[str, Fact], key: str) -> list[str]:
+    """Labels from 'PWR (green), LINK (yellow)' or 'BOOT, RESET'."""
+    f = facts.get(key)
+    if f is None or not f.display:
+        return []
+    return [n for n in (re.sub(r"\(.*?\)", "", p).strip() for p in f.display.split(",")) if n]
 
 
 def practice_issues(raw: str, facts: dict[str, Fact]) -> list[Issue]:
@@ -127,6 +183,198 @@ def practice_issues(raw: str, facts: dict[str, Fact]) -> list[Issue]:
     text = SLOT_RE.sub(" ", raw)
     out = []
     known = " ".join(f.display for f in facts.values()).lower()
+    # An environmental limit stated as what the sensor measures ("measures humidity with a
+    # range of {{environmental.humidity}}"): the limit is what the unit tolerates.
+    for s in re.split(r"(?<=[.!?])\s+|\n+", raw):
+        env = re.search(r"\{\{\s*(environmental\.(?:humidity|operating_temperature)[\w.]*)", s)
+        name = facts.get("product.name")
+        plain = s.replace(name.display, " ") if name and name.display else s  # "...Sensor Hub"
+        if env and re.search(r"\b(?:measur\w*|sens(?:es|ing|or)|reads?|accuracy)\b", plain, re.I):
+            out.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{SLOT_RE.sub('…', s).strip()[:80]}': {env.group(1)} is what the unit "
+                    "tolerates, not what it measures. Give it in its own sentence as an "
+                    "operating condition.",
+                )
+            )
+            break
+    m = _PROMPT_WORDS.search(text)
+    if m:
+        out.append(
+            Issue(
+                "error",
+                "unsupported_practice",
+                f"'{m.group(0)}' is a word from the instructions, not for readers. Remove it.",
+            )
+        )
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    # A protection the unit has is not a job for the installer, and not a risk.
+    for s in sentences:
+        if _POLARITY_DAMAGE.search(s) and re.search(r"\bprotect", s, re.I):
+            out.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{s.strip()[:80]}': says the unit is reverse-polarity protected and that "
+                    "wrong polarity can damage it. Say only that it is protected.",
+                )
+            )
+            break
+    for pattern, why in (
+        (_SUPPLY_PROTECTED, "the protection is the unit's, not the power supply's. Say so."),
+        (_FIREWALL, "a firewall has nothing to do with this port. Remove it."),
+        (_OTHER_DOCS, "there is no other document to point to. Say it here, or leave it out."),
+        (_HARDWARE_WORDS, "no file shows this on the unit. Leave it out."),
+    ):
+        hit = next(
+            (
+                s
+                for s in sentences
+                if (m4 := pattern.search(s)) and m4.group(0).lower() not in known
+            ),
+            None,
+        )
+        if hit:
+            out.append(Issue("error", "unsupported_practice", f"'{hit.strip()[:80]}': {why}"))
+    if re.search(r"\bas per\s+\{\{", raw, re.I):
+        out.append(
+            Issue(
+                "error",
+                "unsupported_practice",
+                "'as per {{...}}': a value is not a source. Write 'is set to {{...}}'.",
+            )
+        )
+    for s in sentences:
+        if _PROVIDE_ISOLATION.search(s):
+            out.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{s.strip()[:80]}': the isolation is built into the unit; don't ask the "
+                    "installer to provide it. State the rating only.",
+                )
+            )
+            break
+    # What a button does, or how an LED behaves, only when the files say it.
+    for kind, key, pattern in (
+        ("button", "ui.buttons", _BUTTON_ACTION),
+        ("LED", "ui.leds", _LED_PATTERN),
+    ):
+        names = _names(facts, key)
+        described = " ".join(f.display for k, f in facts.items() if not k.startswith("ui.")).lower()
+        for sentence in sentences:
+            bad = None
+            for act in pattern.finditer(sentence):
+                # The LED or button the behaviour belongs to: the nearest name before it
+                # ("PWR is on and the STAT LED shows slow blinking" -> STAT).
+                spots = [
+                    (m.start(), n)
+                    for n in names
+                    for m in re.finditer(rf"\b{re.escape(n)}\b", sentence)
+                ]
+                before = [x for x in spots if x[0] < act.start()]
+                pick = max(before) if before else min(spots, default=None)
+                if pick is None:
+                    continue
+                name = pick[1]
+                word = act.group(0).lower()
+                stem = re.sub(r"(?:ing|es|ed|s)$", "", word)  # "blinking" -> "blink"
+                # What the files say about this one ("STAT LED: Slow blink (1 Hz): ...").
+                own = " ".join(
+                    f.display
+                    for k, f in facts.items()
+                    if not k.startswith("ui.")
+                    and re.search(rf"\b{re.escape(name.lower())}\b", f"{k} {f.label}".lower())
+                ).lower()
+                if stem in (own or described):
+                    continue
+                if name.upper() == "RESET" and word in {"reset", "restart", "reboot"}:
+                    continue  # a RESET button restarts the unit: that much is safe to say
+                bad = (name, act.group(0))
+                break
+            if bad:
+                out.append(
+                    Issue(
+                        "error",
+                        "unsupported_practice",
+                        f"'{sentence.strip()[:80]}': no file says what the {bad[0]} {kind} does "
+                        f"('{bad[1]}'). Name it only, or leave this out.",
+                    )
+                )
+                break
+    lines = re.split(r"(?<=[.!?])\s+|\n+", text)  # troubleshooting bullets have no full stop
+    # A button the board doesn't have ("the reset button (if present)").
+    have = {n.lower() for n in _names(facts, "ui.buttons")}
+    for s2 in lines:
+        for m in re.finditer(
+            r"\b(reset|power|mode|factory|user|pairing|config)\s+button", s2, re.I
+        ):
+            if m.group(1).lower() not in have:
+                out.append(
+                    Issue(
+                        "error",
+                        "unsupported_practice",
+                        f"'{s2.strip()[:80]}': no file shows a {m.group(1)} button"
+                        + (f" (the board has: {', '.join(sorted(have)).upper()})" if have else "")
+                        + ". Leave it out.",
+                    )
+                )
+                break
+        else:
+            continue
+        break
+    # Pressing a button whose function no file describes (BOOT as a cure-all).
+    described = " ".join(f.display for k, f in facts.items() if not k.startswith("ui.")).lower()
+    for name in _names(facts, "ui.buttons"):
+        if name.upper() == "RESET" or name.lower() in described:
+            continue
+        if any(f"the {name} button" in i.message for i in out):
+            continue  # already reported for what it claims the button does
+        hit = next(
+            (s for s in lines if re.search(rf"\b{re.escape(name)}\b", s) and _PRESS.search(s)),
+            None,
+        )
+        if hit:
+            out.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{hit.strip()[:80]}': no file says what the {name} button does, so don't "
+                    "tell anyone to press it. Name it only, or leave this out.",
+                )
+            )
+    # A connector tied to an interface it doesn't carry ("sensor connections at J3" when
+    # J3 is the Ethernet port).
+    carries = {
+        k.split(".")[1]: f.display
+        for k, f in facts.items()
+        if k.startswith("connector.") and k.endswith(".interfaces")
+    }
+    for s in lines:
+        refs = set(_CONNECTOR.findall(s))
+        if len(refs) != 1:
+            continue
+        ref = refs.pop()
+        if ref not in carries:
+            continue
+        for kind, pattern in _INTERFACE_WORDS.items():
+            elsewhere = any(kind in v for c, v in carries.items() if c != ref)
+            if kind not in carries[ref] and elsewhere and re.search(pattern, s, re.I):
+                owner = next(c for c, v in carries.items() if kind in v)
+                out.append(
+                    Issue(
+                        "error",
+                        "wrong_connector",
+                        f"'{s.strip()[:80]}': {ref} carries {carries[ref]}, not {kind}. "
+                        f"{kind} is on {owner}.",
+                    )
+                )
+                break
+        else:
+            continue
+        break
     m = _EARTH.search(text)
     if m and "earth" not in known and "shield" not in known:
         out.append(
@@ -143,7 +391,14 @@ def practice_issues(raw: str, facts: dict[str, Fact]) -> list[Issue]:
             and _WIRE_VERB.search(sentence)
             and _PIN_WORD.search(sentence)
         ):
-            port = _CABLE_PORT.search(sentence).group(0)  # type: ignore[union-attr]
+            hit = _CABLE_PORT.search(sentence).group(0).upper()  # type: ignore[union-attr]
+            port = (
+                "USB"
+                if ("USB" in hit or hit == "VBUS")
+                else "Ethernet"
+                if hit[:2] in {"TX", "RX"}
+                else hit
+            )
             out.append(
                 Issue(
                     "error",
@@ -171,6 +426,35 @@ def unknown_key_message(key: str, facts: dict[str, Fact]) -> str:
     if close:
         return f"{msg} Did you mean {', '.join(f'{{{{{k}}}}}' for k in close)}?"
     return f"{msg} Remove it, or use a key that is listed."
+
+
+_NAME_SLOT_WORDS = {
+    "the",
+    "a",
+    "an",
+    "setting",
+    "set",
+    "hold",
+    "holding",
+    "press",
+    "pressing",
+    "use",
+    "using",
+    "via",
+    "by",
+    "switch",
+    "turn",
+    "turning",
+    "enable",
+    "enabling",
+    "flip",
+}
+
+
+def is_description(value: str) -> bool:
+    """A free-text spec that explains something ("On: power applied", "Hold while ...")
+    rather than a value or a name."""
+    return ": " in value or len(re.findall(r"[A-Za-z]{2,}", value)) >= 6
 
 
 def check(
@@ -205,6 +489,36 @@ def check(
         if i.message not in {x.message for x in res.issues}
     ]
     res.issues += practice_issues(raw, facts)
+    # A description ("ON: 120 Ω termination enabled (...)") used as the name of a part:
+    # "enabled by setting {{spec.sw1_1}} to ON", "holding the {{spec.boot_button}}".
+    for m in SLOT_RE.finditer(raw):
+        f = facts.get(m.group(1))
+        if f is None or not is_description(f.display):
+            continue
+        before = raw[: m.start()].rstrip().rsplit(None, 1)[-1:] or [""]
+        if before[0].lower() in _NAME_SLOT_WORDS:
+            res.issues.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{before[0]} {{{{{m.group(1)}}}}}': this placeholder is a whole description "
+                    f"('{f.display[:50]}…'), not a name. Name the part ({f.label}) and give "
+                    "the description as its own sentence.",
+                )
+            )
+            break
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", raw):  # "10/100 Mbit/s, matching 10/100 Mbit/s"
+        keys = [m.group(1) for m in SLOT_RE.finditer(sentence)]
+        twice = sorted({k for k in keys if keys.count(k) > 1})
+        if twice:
+            res.issues.append(
+                Issue(
+                    "error",
+                    "unsupported_practice",
+                    f"'{{{{{twice[0]}}}}}' is used twice in one sentence; say it once.",
+                )
+            )
+            break
 
     plain = _strip_for_numbers(raw)
     typed = sorted({m.group(0).strip() for m in QUANTITY_RE.finditer(plain)})
@@ -400,11 +714,45 @@ def render(raw: str, facts: dict[str, Fact]) -> str:
             text = f.bare  # "up to {{x}}" -> "up to 2 W"; "{{x}} max" -> "2 W max"
         base = key.rsplit(".", 1)[0] if key.endswith((".min", ".typ", ".max")) else key
         cond = f.conditions or (facts[base].conditions if base in facts else None)
+        if cond and _PROPERTY.search(cond):
+            cond = None  # "reverse-polarity protected" describes the unit, not the value
+        if cond:  # print only the parts the sentence doesn't already say ("all external ports")
+            sentence_end = re.search(r"[.!?\n]|$", raw[pos:])
+            rest = raw[max(0, m.start() - 120) : m.start()] + raw[pos : pos + sentence_end.start()]
+            kept = [
+                p for p in (x.strip() for x in cond.split(",")) if p.lower() not in rest.lower()
+            ]
+            cond = ", ".join(kept) or None
         if cond and base not in conditioned and cond.lower() not in raw.lower():
             conditioned.add(base)
             if cond[:1].isupper() and cond[1:2].islower():
                 cond = cond[0].lower() + cond[1:]  # "Reverse-polarity protected" mid-sentence
             text = f"{text[:-1]}; {cond})" if text.endswith(")") else f"{text} ({cond})"
+        # "the {{usb}} service port" with usb = "USB-C service port": don't say it twice.
+        tail = text.split()
+        for n in range(min(3, len(tail)), 0, -1):
+            words = r"\s+".join(re.escape(w) for w in tail[-n:])
+            m2 = re.match(rf"\s+{words}\b", raw[pos:], re.I)
+            if m2:
+                pos += m2.end()
+                break
+        # ...and the same before it: "IP{{ip}}" -> "IPIP54", "the USB-C {{usb}}".
+        prev = out[-1]
+        glued = re.search(r"([A-Za-z][\w-]*)$", prev)
+        if glued and text.lower().startswith(glued.group(1).lower()):
+            out[-1] = prev[: glued.start()]
+        else:
+            head = text.split()
+            for n in range(min(3, len(head)), 0, -1):
+                words = r"\s+".join(re.escape(w) for w in head[:n])
+                m3 = re.search(rf"(?<![\w-]){words}\s+$", prev, re.I)
+                if m3:
+                    out[-1] = prev[: m3.start()]
+                    break
         out.append(text)
     out.append(raw[pos:])
     return "".join(out)
+
+
+# Conditions that state a property of the unit rather than when a value applies.
+_PROPERTY = re.compile(r"\b(?:protected|isolated|certified|compliant)\b", re.I)

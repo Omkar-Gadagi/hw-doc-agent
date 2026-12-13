@@ -42,6 +42,10 @@ def value_from_text(
     if fd is not None and fd.kind == "dimensions":
         dims = parse_dimensions(text, unit_hint)
         return (dims, dims) if dims else (text, text)
+    if fd is None and len(re.findall(r"[A-Za-z]{3,}", text)) > 1:
+        # An unknown spec described in words ("Slow blink (1 Hz): normal operation") is a
+        # description, not a measurement: reading it as "1 Hz" would throw the meaning away.
+        return text, text
     dimension = fd.dimension if fd else None
     m = parse_measure(text, dimension=dimension, default_unit=unit_hint)
     if m is None or m.is_empty():

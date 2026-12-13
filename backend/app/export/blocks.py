@@ -26,6 +26,7 @@ class Block:
     runs: list[Run] = field(default_factory=list)  # heading, para, quote
     level: int = 0  # heading level
     ordered: bool = False  # list
+    start: int = 1  # first number of an ordered list ("7." after a bullet list)
     items: list[list[Run]] = field(default_factory=list)  # list items
     head: list[list[Run]] = field(default_factory=list)  # table header cells
     rows: list[list[list[Run]]] = field(default_factory=list)  # table body cells
@@ -108,6 +109,7 @@ def parse(markdown: str) -> list[Block]:
         elif _BULLET.match(line) or _NUMBERED.match(line):
             ordered = bool(_NUMBERED.match(line))
             pat = _NUMBERED if ordered else _BULLET
+            start = int(re.match(r"\s*(\d+)", line).group(1)) if ordered else 1  # type: ignore[union-attr]
             items = []
             while i < len(lines):
                 if pat.match(lines[i]):
@@ -122,7 +124,7 @@ def parse(markdown: str) -> list[Block]:
                     i = j
                     continue
                 break
-            blocks.append(Block("list", ordered=ordered, items=items))
+            blocks.append(Block("list", ordered=ordered, start=start, items=items))
         else:
             para = []
             while i < len(lines) and lines[i].strip() and not _PARA_STOP.match(lines[i]):

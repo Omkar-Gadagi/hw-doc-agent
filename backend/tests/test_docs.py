@@ -120,7 +120,7 @@ def test_match_fact_never_uses_part_values_or_widens_one_number(facts) -> None:
 
 def test_render_swaps_known_placeholders(facts) -> None:
     out = render("Max {{power.input_voltage.max}}; {{nope}}", facts)
-    assert out == "Max 36 V (reverse-polarity protected); {{nope}}"
+    assert out == "Max 36 V; {{nope}}"
 
 
 def test_clean_and_strip_thinking() -> None:
@@ -254,7 +254,7 @@ def test_check_catches_quick_start_habits(facts) -> None:
 
     usb = "Ensure the USB cable is securely connected to J4 pins A6 (USB_DP) and A7 (USB_DM)."
     assert codes(usb) == ["unsupported_practice"]
-    assert codes("Press and hold the RESET button for at least 5 seconds.") == ["typed_value"]
+    assert "typed_value" in codes("Press and hold the RESET button for at least 5 seconds.")
 
 
 def test_numbered_steps_with_blank_lines_are_one_list() -> None:
@@ -269,3 +269,233 @@ def test_settings_table_shows_on_off(profile) -> None:
     from app.docs.tables import settings
 
     assert "| True" not in settings(profile) and "| False" not in settings(profile)
+
+
+def test_check_refuses_invented_button_and_led_behaviour(facts) -> None:
+    from app.docs.facts import Fact
+
+    f = dict(facts)
+    f["ui.buttons"] = Fact("ui.buttons", "Buttons", "ui", "BOOT, RESET")
+    f["ui.leds"] = Fact("ui.leds", "LED indicators", "ui", "PWR (green), STAT (blue)")
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    assert codes("Press the BOOT button to reset the unit to its default settings.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Press RESET to restart the unit.") == []
+    assert codes("Verify the LED labeled STAT is stable blue.") == ["unsupported_practice"]
+    assert codes("The PWR LED lights when power is applied.") == []
+    assert codes("It supports 10/100 Mbit/s as specified in the FACTS.") == ["unsupported_practice"]
+
+
+def test_check_catches_wrong_connector_boot_press_and_usb_signals(facts) -> None:
+    from app.docs.facts import Fact
+
+    f = dict(facts)
+    f["ui.buttons"] = Fact("ui.buttons", "Buttons", "ui", "BOOT, RESET")
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    # Sample: J2 RS485, J3 CAN, J4 USB.
+    assert f["connector.J3.interfaces"].display == "CAN"
+    assert codes("Verify the RS485 connections at J3 are secure.") == ["wrong_connector"]
+    assert codes("Connect the RS485 bus to J2.") == []
+    assert codes("- Press the BOOT button.") == ["unsupported_practice"]
+    assert codes("Press RESET to restart the unit.") == []
+    assert codes("Check the USB_DP and USB_DM connections at J4 are correct.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Plug a USB-C cable into J4.") == []
+
+
+def test_bom_gives_connector_types_and_switch_functions() -> None:
+    from pathlib import Path
+
+    sensor_hub = Path(SAMPLES).parent / "env-sensor-hub"
+    f = build_facts(build_profile(load_dir(sensor_hub)))
+    assert f["connector.J1.type"].display == (
+        "2-pin 5.08 mm terminal block (Phoenix Contact 1715721)"
+    )
+    assert f["connector.J4.type"].display.startswith("4-pin JST-PH")
+    assert "SW1" in f["board.switch.SW1"].display and "termination" in f["board.switch.SW1"].display
+    assert f["board.termination"].display == (
+        "120 Ω termination resistors fitted on the board (R5, for RS485), "
+        "switched on or off with SW1"
+    )
+
+
+def test_render_keeps_unit_properties_off_values_and_says_things_once() -> None:
+    from app.docs.facts import Fact
+
+    f = {
+        "v": Fact(
+            "v", "Input voltage", "power", "10–30 V", conditions="Reverse-polarity protected"
+        ),
+        "usb": Fact("usb", "USB", "interface", "USB-C service port"),
+    }
+    assert render("A supply of {{v}}.", f) == "A supply of 10–30 V."
+    assert render("Use the {{usb}} service port.", f) == "Use the USB-C service port."
+
+
+def test_check_refuses_contradicting_protection_advice(facts) -> None:
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, facts).errors]
+
+    assert codes(
+        "The unit is reverse-polarity protected, but wrong polarity may cause damage."
+    ) == ["unsupported_practice"]
+    assert codes(
+        "Ensure that the Ethernet connection is properly isolated from other devices."
+    ) == ["unsupported_practice"]
+    assert codes("The unit is reverse-polarity protected.") == []
+
+
+def test_numbered_list_keeps_its_start_number_in_exports() -> None:
+    from app.export.blocks import parse
+
+    blocks = parse("1. One\n2. Two\n\n- note\n\n3. Three\n4. Four")
+    assert [b.start for b in blocks if b.type == "list" and b.ordered] == [1, 3]
+
+
+def test_render_does_not_repeat_condition_parts_the_sentence_says() -> None:
+    from app.docs.facts import Fact
+
+    f = {
+        "esd": Fact(
+            "esd",
+            "ESD",
+            "protection",
+            "8 kV",
+            conditions="IEC 61000-4-2 contact, all external ports",
+        )
+    }
+    assert render("ESD protection of {{esd}} on all external ports.", f) == (
+        "ESD protection of 8 kV (IEC 61000-4-2 contact) on all external ports."
+    )
+
+
+def test_render_drops_words_the_value_already_starts_with() -> None:
+    from app.docs.facts import Fact
+
+    f = {
+        "ip": Fact("ip", "IP rating", "environmental", "IP54"),
+        "usb": Fact("usb", "USB", "interface", "USB-C service port"),
+    }
+    assert render("Rated for IP{{ip}}.", f) == "Rated for IP54."
+    assert render("Use the USB-C {{usb}}.", f) == "Use the USB-C service port."
+    assert render("Sealed to {{ip}}.", f) == "Sealed to IP54."
+
+
+def test_check_refuses_environmental_limit_as_measuring_range(facts) -> None:
+    key = next(k for k in facts if k.startswith("environmental.operating_temperature"))
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, facts).errors]
+
+    assert codes(f"Measures temperature over a range of {{{{{key}}}}}.") == ["unsupported_practice"]
+    assert codes(f"Rated for an operating temperature of {{{{{key}}}}}.") == []
+
+
+def test_check_catches_quick_start_v4_slips(facts) -> None:
+    from app.docs.facts import Fact
+
+    f = dict(facts)
+    f["ui.buttons"] = Fact("ui.buttons", "Buttons", "ui", "BOOT")
+    f["ui.leds"] = Fact("ui.leds", "LED indicators", "ui", "PWR (green), STAT (blue)")
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    assert codes(
+        "Ensure the polarity is correct: the unit is reverse-polarity protected, but incorrect "
+        "connections may still cause damage."
+    ) == ["unsupported_practice"]
+    assert codes("- Ensure that the reset button (if present) is not stuck.") == [
+        "unsupported_practice"
+    ]
+    assert codes("- Check the blue STAT LED for activity.") == ["unsupported_practice"]
+    assert codes("- Check the green PWR LED is lit.") == []
+    assert codes("It runs {{product.name}} and {{product.name}}.") == ["unsupported_practice"]
+
+
+def test_check_catches_quick_start_v4_second_pass(facts) -> None:
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, facts).errors]
+
+    assert codes("Confirm that the power supply is reverse-polarity protected.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Verify that the USB communication is not blocked by any firewall.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Ensure the parity is as per {{product.name}}.") == ["unsupported_practice"]
+    assert codes("The unit is reverse-polarity protected.") == []
+    assert codes("Check that no firewall blocks Modbus TCP port 502 on the network.") == []
+
+
+def test_config_numbers_get_the_unit_from_their_key() -> None:
+    from pathlib import Path
+
+    f = build_facts(build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub")))
+    assert f["firmware.config.sensor_probe_i2c_khz"].display == "100 kHz"
+    assert f["firmware.config.network_dhcp"].display == "On"
+
+
+def test_check_refuses_panels_other_documents_and_led_errors(facts) -> None:
+    from app.docs.facts import Fact
+
+    f = dict(facts)
+    f["ui.leds"] = Fact("ui.leds", "LED indicators", "ui", "PWR (green), STAT (blue)")
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    assert codes("Check the PWR LED on the front panel.") == ["unsupported_practice"]
+    assert codes("Follow the reset procedure outlined in the documentation.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Check the STAT LED for any indication of errors.") == ["unsupported_practice"]
+    assert codes("Check that the PWR LED is lit.") == []
+
+
+def test_described_specs_keep_their_words() -> None:
+    from pathlib import Path
+
+    p = build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub-correct"))
+    assert p.fields["spec.stat_led"].display.startswith("Slow blink (1 Hz): normal operation")
+    assert "AWG" in p.fields["spec.terminal_wire_size"].display
+    assert p.fields["spec.terminal_screw_torque"].display == "0.5 – 0.6 Nm"  # still a measure
+    assert not [k for k, f in p.fields.items() if f.status == "conflict"]
+
+
+def test_led_behaviour_from_the_files_is_allowed_for_that_led_only() -> None:
+    from pathlib import Path
+
+    f = build_facts(build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub-correct")))
+    f["ui.leds"] = type(f["product.name"])("ui.leds", "LEDs", "ui", "PWR (green), STAT (blue)")
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    assert codes("Ensure the PWR LED is on and the STAT LED shows slow blinking.") == []
+    assert codes("The PWR LED blinks when the unit starts.") == ["unsupported_practice"]
+
+
+def test_a_description_is_not_a_part_name() -> None:
+    from pathlib import Path
+
+    f = build_facts(build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub-correct")))
+
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, f).errors]
+
+    assert codes("Termination is enabled by setting {{spec.sw1_1}} to ON.") == [
+        "unsupported_practice"
+    ]
+    assert codes("Update by holding the {{spec.boot_button}} at power-on.") == [
+        "unsupported_practice"
+    ]
+    assert codes("SW1-1: {{spec.sw1_1}}.") == []

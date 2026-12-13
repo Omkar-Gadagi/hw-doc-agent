@@ -53,7 +53,8 @@ DATASHEET = DocTemplate(
             "features",
             "Features",
             "prose",
-            "Write a bulleted list of 5 to 8 key features, one line each, most important first.",
+            "Write a bulleted list of 5 to 8 key features, one line each, most important first. "
+            "Only what FACTS state: no 'compliant with', 'future updates' or 'robust' claims.",
             facts=("*",),
             must_mention=("interfaces.list",),
             length="5-8 bullets",
@@ -74,10 +75,12 @@ DATASHEET = DocTemplate(
             "applications",
             "Typical applications",
             "prose",
-            "Write a bulleted list of 3 to 5 typical applications for this product, based on its "
-            "interfaces and ratings. One line each.",
+            "Write a bulleted list of 2 to 4 typical applications, one line each. Use the uses "
+            "CONTEXT names; otherwise only restate what the product does over its interfaces "
+            "(e.g. 'temperature and humidity monitoring over Modbus TCP'). Never name markets "
+            "the files don't, and never say it controls equipment unless FACTS list outputs.",
             facts=(*PRODUCT, "interface.", "environmental."),
-            length="3-5 bullets",
+            length="2-4 bullets",
             retrieval="application use case industrial",
         ),
         SectionSpec("ordering", "Ordering information", "table", table="ordering"),
@@ -108,10 +111,11 @@ PIN_WIRING = DocTemplate(
             "prose",
             "Give wiring instructions for each interface in the PIN LIST (power first, then each "
             "bus or port). Start each with the interface name in bold, then 2-4 sentences: which "
-            "connector and signals to use, polarity, shielding, termination or grounding where "
-            "relevant. Use connector and signal names exactly as in the PIN LIST. If FACTS say "
-            "termination resistors are fitted on the board, say so and tell the installer to "
-            "check whether the board sits at an end of the bus; do not tell them to add more.",
+            "connector and its type, which signals to use, polarity and termination where "
+            "relevant. Use connector and signal names exactly as in the PIN LIST. A cable port "
+            "(RJ45, USB) just takes its cable: don't list its pins. If FACTS say termination "
+            "resistors are fitted, say which switch sets them and that only the units at the "
+            "two ends of the bus have them on; do not tell anyone to add more.",
             facts=(
                 "power.",
                 "interface.",
@@ -119,6 +123,7 @@ PIN_WIRING = DocTemplate(
                 "connector.",
                 "interfaces.list",
                 "board.",
+                "spec.",
             ),
             must_mention=("power.input_voltage",),
             length="150-260 words",
@@ -128,11 +133,13 @@ PIN_WIRING = DocTemplate(
             "safety",
             "Electrical safety",
             "prose",
-            "Write a bulleted list of 3 to 6 safety and protection notes for installation: "
-            "supply range, polarity, isolation, ESD, grounding, power off before wiring.",
+            "Write a bulleted list of 3 to 5 safety and protection notes for installation: "
+            "supply range, the protections and ratings FACTS give (state them as what the unit "
+            "withstands), and power off before wiring. No grounding, isolation or handling "
+            "rules FACTS don't give.",
             facts=("power.", "protection.", "environmental."),
             must_mention=("power.input_voltage",),
-            length="3-6 bullets",
+            length="3-5 bullets",
             retrieval="safety protection isolation esd",
         ),
     ),
@@ -159,8 +166,9 @@ QUICK_START = DocTemplate(
             "prose",
             "Write numbered setup steps (each line starts with 1., 2., ...): mount the unit, "
             "connect power, connect each interface, connect the console or PC, power on, and "
-            "check it works. One or two sentences per "
-            "step. Use connector and signal names from the PIN LIST.",
+            "check it works. One or two sentences per step, no sub-lists. Use connector and "
+            "signal names from the PIN LIST. For RS485, say which switch sets termination if "
+            "FACTS name one.",
             facts=(
                 "power.",
                 "interface.",
@@ -168,6 +176,8 @@ QUICK_START = DocTemplate(
                 "firmware.version",
                 "mechanical.mounting",
                 "ui.",
+                "board.",
+                "spec.",
             ),
             must_mention=("power.input_voltage",),
             length="6-9 steps",
@@ -179,8 +189,19 @@ QUICK_START = DocTemplate(
             "Troubleshooting",
             "prose",
             "Write a bulleted list of 4 to 6 common problems, each as "
-            "'**Problem**: what to check'. If FACTS list LED indicators, say which LED to look at.",
-            facts=("power.", "interface.", "firmware.version", "connectors.list", "ui."),
+            "'**Problem**: what to check'. If FACTS list LED indicators, say which LED to look at. "
+            "For a bus or network problem, name the settings the other end must match (baud "
+            "rate, parity, address, port) and, for RS485, A/B swapped and termination.",
+            facts=(
+                "power.",
+                "interface.",
+                "firmware.",
+                "connectors.list",
+                "connector.",
+                "ui.",
+                "board.",
+                "spec.",
+            ),
             length="4-6 bullets",
             retrieval="troubleshooting problem error led",
         ),

@@ -85,8 +85,11 @@ def test_no_doubled_max_and_conditions_kept(facts) -> None:
 
 
 def test_conditions_are_printed_once(facts) -> None:
-    out = render("{{power.input_voltage}} and again {{power.input_voltage}}", facts)
-    assert out.count("reverse-polarity") == 1
+    out = render("{{protection.esd}} and again {{protection.esd}}", facts)
+    cond = facts["protection.esd"].conditions
+    assert cond and out.lower().count(cond.lower()) == 1
+    # A property of the unit is not printed as a condition of the value.
+    assert "reverse-polarity" not in render("{{power.input_voltage}}", facts)
 
 
 def test_default_settings_never_show_a_range_as_default(profile) -> None:

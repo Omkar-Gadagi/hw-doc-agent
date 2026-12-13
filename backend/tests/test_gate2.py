@@ -112,9 +112,9 @@ def test_docx_export_has_headings_tables_lists_and_picture() -> None:
     heads = [p.text for p in d.paragraphs if p.style.name.startswith("Heading")]
     assert heads == ["Gateway — Datasheet", "Overview", "Electrical characteristics"]
     assert d.tables[0].cell(1, 0).text == "Input voltage" and d.tables[0].cell(0, 2).text == "Max"
-    assert [p.text for p in d.paragraphs if p.style.name == "List Number"] == [
-        "Mount the unit.",
-        "Connect power.",
+    assert [p.text for p in d.paragraphs if p.style.name == "List Paragraph"] == [
+        "1. Mount the unit.",
+        "2. Connect power.",
     ]
     assert len(d.inline_shapes) == 1
     assert d.core_properties.title == "Gateway — Datasheet"

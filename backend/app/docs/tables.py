@@ -138,12 +138,18 @@ def pins_by_connector(profile: HardwareProfile) -> str:
 
 
 def connector_summary(profile: HardwareProfile) -> str:
+    from app.docs.facts import bom_line, part_text
+
     rows = []
     for c in connectors(profile):
         n = sum(1 for p in profile.pins if p.connector == c)
         kinds = ", ".join(i.type for i in profile.interfaces if i.connector == c)
-        rows.append([c, n, kinds])
-    return md_table(["Connector", "Pins", "Used for"], rows)
+        b = bom_line(profile, c)
+        rows.append([c, n, kinds, part_text(b) if b else ""])
+    if not any(r[3] for r in rows):
+        return md_table(["Connector", "Pins", "Used for"], [r[:3] for r in rows])
+    # "Pins" counts the pins in use: an RJ45 has 8 positions, 10/100 uses 4.
+    return md_table(["Connector", "Pins used", "Used for", "Type (part)"], rows)
 
 
 _ACRONYMS = {"rs485", "rs232", "can", "usb", "uart", "led", "i2c", "spi", "fw", "hw", "id", "ip"}

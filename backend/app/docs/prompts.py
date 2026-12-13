@@ -1,12 +1,13 @@
 """Prompt text for the section writer. Kept in one place so it can be reviewed and versioned."""
 
 from app.docs.facts import Fact
+from app.docs.slots import is_description
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = (
-    "7"  # 5: left-out fields, practical steps; 6: no earth, RJ45, termination; 7: buttons, LEDs
-)
+# 5: left-out fields, practical steps; 6: no earth, RJ45, termination; 7: buttons, LEDs;
+# 8: protections are the unit's, environmental limits aren't sensing ranges, no filler
+PROMPT_VERSION = "9"
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -36,16 +37,31 @@ You write ONE section of a document, in Markdown, following these rules exactly:
    never invent what they do: a BOOT button is not a reset, an LED's meaning is only what
    FACTS say, and there are no hold times or blink patterns unless FACTS give them.
    "Reverse-polarity protected" describes this unit, not the user's power supply.
-9. Reply with the section text only: no preamble, no notes, no code fences.
+9. A protection or rating (reverse polarity, isolation, ESD) is something the unit already
+   has: state it once, never tell the installer to provide it, and never contradict it
+   ("protected, but wrong polarity may damage it"). Humidity and temperature limits are what
+   the unit tolerates, not what it measures. Write each fact once; don't repeat a step.
+10. Reply with the section text only: no preamble, no notes, no code fences.
 /no_think"""
 
 
 def facts_block(facts: dict[str, Fact]) -> str:
     if not facts:
         return "(none)"
+
+    def note(f: Fact) -> str:
+        if f.key == "ui.buttons":
+            return " [names only: no file says what they do; never tell anyone to press them]"
+        if f.key == "ui.leds":
+            return " [names and colours only: no blink patterns or meanings beyond what FACTS say]"
+        if f.key.startswith("spec.") and is_description(f.display):
+            return f" [a description, not a name: write '{f.label}: {{{{{f.key}}}}}' as a sentence]"
+        return ""
+
     return "\n".join(
         f"{{{{{f.key}}}}} = {f.display}   ({f.label})"
         + (f" [conditions: {f.conditions}]" if f.conditions else "")
+        + note(f)
         for f in facts.values()
     )
 
