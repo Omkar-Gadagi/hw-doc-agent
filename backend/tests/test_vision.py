@@ -114,6 +114,9 @@ def test_refs_and_part_matching() -> None:
     assert same_part("MAX3485", line) and same_part("max3485esa", line)
     assert not same_part("TJA1051T", line)
     assert same_part("", line)  # nothing legible: no claim
+    assert same_part("MAX3485E 2134", line)  # date / lot code after the part number
+    phy = BomLine(refs=["U2"], quantity=1, value="KSZ8081RNACA", mpn="KSZ8081RNACA", source=src)
+    assert same_part("KSZ8081RNA", phy) and not same_part("KSZ8081RNB", phy)  # other grade
 
 
 # --- image -> profile --------------------------------------------------------------------

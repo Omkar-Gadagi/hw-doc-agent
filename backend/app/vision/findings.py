@@ -53,7 +53,15 @@ def same_part(marking: str, bom: BomLine) -> bool:
         return True  # nothing legible to compare
     for cand in (bom.mpn, bom.value):
         c = norm(cand or "")
-        if len(c) >= 3 and (c.startswith(m) or m.startswith(c) or _shared_prefix(m, c) >= 6):
+        if len(c) < 3:
+            continue
+        if c.startswith(m) or m.startswith(c):
+            return True
+        # Past the shared part the marking may only go on with digits (a date or lot code:
+        # MAX3485E 2134 vs MAX3485ESA+). A different letter is a different variant or grade
+        # (KSZ8081RNB, industrial, vs KSZ8081RNACA, commercial).
+        k = _shared_prefix(m, c)
+        if k >= 6 and m[k:].isdigit():
             return True
     return False
 
