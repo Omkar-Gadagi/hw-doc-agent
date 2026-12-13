@@ -139,10 +139,29 @@ export default function Markdown({ source }: { source: string }) {
       const ordered = numbered.test(line);
       const re = ordered ? numbered : bullet;
       const items: string[] = [];
-      while (i < lines.length && re.test(lines[i])) items.push(lines[i++].replace(re, ""));
+      const start = ordered ? Number(/\d+/.exec(line)?.[0] ?? 1) : undefined;
+      while (i < lines.length) {
+        if (re.test(lines[i])) {
+          items.push(lines[i++].replace(re, ""));
+          continue;
+        }
+        // A blank line between items ("1. …\n\n2. …") keeps the same list, so steps are
+        // numbered 1, 2, 3 instead of each restarting at 1.
+        let j = i;
+        while (j < lines.length && !lines[j].trim()) j++;
+        if (j > i && j < lines.length && re.test(lines[j])) {
+          i = j;
+          continue;
+        }
+        break;
+      }
       const List = ordered ? "ol" : "ul";
       blocks.push(
-        <List key={k++} className={`ml-5 space-y-1 ${ordered ? "list-decimal" : "list-disc"}`}>
+        <List
+          key={k++}
+          start={start !== 1 ? start : undefined}
+          className={`ml-5 space-y-1 ${ordered ? "list-decimal" : "list-disc"}`}
+        >
           {items.map((t, j) => (
             <li key={j}>{inline(t)}</li>
           ))}

@@ -246,3 +246,26 @@ def test_check_refuses_unsupported_practice(facts) -> None:
 def test_check_refuses_shielding_advice(facts) -> None:
     text = "Ensure proper shielding and grounding of the Ethernet cable for reliable communication."
     assert [i.code for i in check(text, facts).errors] == ["unsupported_practice"]
+
+
+def test_check_catches_quick_start_habits(facts) -> None:
+    def codes(text: str) -> list[str]:
+        return [i.code for i in check(text, facts).errors]
+
+    usb = "Ensure the USB cable is securely connected to J4 pins A6 (USB_DP) and A7 (USB_DM)."
+    assert codes(usb) == ["unsupported_practice"]
+    assert codes("Press and hold the RESET button for at least 5 seconds.") == ["typed_value"]
+
+
+def test_numbered_steps_with_blank_lines_are_one_list() -> None:
+    from app.export.blocks import parse
+
+    blocks = parse("1. Mount it.\n\n2. Power it.\n\n3. Check the LED.\n\nDone.")
+    assert blocks[0].type == "list" and len(blocks[0].items) == 3
+    assert blocks[1].type == "para"
+
+
+def test_settings_table_shows_on_off(profile) -> None:
+    from app.docs.tables import settings
+
+    assert "| True" not in settings(profile) and "| False" not in settings(profile)

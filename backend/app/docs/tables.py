@@ -202,7 +202,8 @@ def settings(profile: HardwareProfile) -> str:
             continue
         if any(o.source.raw_text == r[1] for r in rows for o in f.observations):
             continue
-        rows.append([setting_label(name), f.display, ""])
+        shown = {"true": "On", "false": "Off"}.get(f.display.strip().lower(), f.display)
+        rows.append([setting_label(name), shown, ""])  # "Network dhcp: On", not "True"
     seen: set[tuple[str, str]] = set()
     unique = []
     for r in rows:  # the same setting read from two config files

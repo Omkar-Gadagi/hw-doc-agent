@@ -4,7 +4,9 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "6"  # 5: left-out fields, practical-steps rule; 6: no earth, RJ45, termination
+PROMPT_VERSION = (
+    "7"  # 5: left-out fields, practical steps; 6: no earth, RJ45, termination; 7: buttons, LEDs
+)
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -30,7 +32,10 @@ You write ONE section of a document, in Markdown, following these rules exactly:
    RS485 termination belongs only at the two ends of the bus: if it is fitted or set by a
    switch, say so. GND on a connector is the supply or signal return, not protective earth:
    never ask for an earth connection, shielding or other installation rules FACTS don't give.
-   Never invent steps, buttons, LEDs or tools that FACTS and the PIN LIST don't show.
+   Never invent steps, buttons, LEDs or tools that FACTS and the PIN LIST don't show, and
+   never invent what they do: a BOOT button is not a reset, an LED's meaning is only what
+   FACTS say, and there are no hold times or blink patterns unless FACTS give them.
+   "Reverse-polarity protected" describes this unit, not the user's power supply.
 9. Reply with the section text only: no preamble, no notes, no code fences.
 /no_think"""
 

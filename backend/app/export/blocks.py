@@ -109,9 +109,19 @@ def parse(markdown: str) -> list[Block]:
             ordered = bool(_NUMBERED.match(line))
             pat = _NUMBERED if ordered else _BULLET
             items = []
-            while i < len(lines) and pat.match(lines[i]):
-                items.append(inline(pat.sub("", lines[i], count=1)))
-                i += 1
+            while i < len(lines):
+                if pat.match(lines[i]):
+                    items.append(inline(pat.sub("", lines[i], count=1)))
+                    i += 1
+                    continue
+                # "1. …\n\n2. …" is one list: a blank line between items doesn't end it.
+                j = i
+                while j < len(lines) and not lines[j].strip():
+                    j += 1
+                if j > i and j < len(lines) and pat.match(lines[j]):
+                    i = j
+                    continue
+                break
             blocks.append(Block("list", ordered=ordered, items=items))
         else:
             para = []

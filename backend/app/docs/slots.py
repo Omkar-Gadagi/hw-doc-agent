@@ -21,6 +21,7 @@ _UNITS = (
     r"(?:k|M|G|m|µ|u|n)?(?:V|A|W|Hz|bps|Ω|ohm|ohms|F|H)"
     r"|VDC|VAC|V\s?DC|V\s?AC|baud|Baud|kbaud|°\s?[CF]|ºC|℃|%|mm|cm|m|km|g|kg|s|ms|µs|us|ns"
     r"|h|hrs|hours|years|KB|MB|GB|kB|KiB|MiB|bit|bits|AWG|dB|dBm|lux|N|Nm"
+    r"|sec|secs|seconds?|minutes?|mins"  # "hold BOOT for 5 seconds" is a value too
 )
 # A quantity typed by the model: number (or range) + unit. Not part of a word ("RS485").
 QUANTITY_RE = re.compile(
@@ -115,7 +116,9 @@ _EARTH = re.compile(
     re.I,
 )
 _CABLE_PORT = re.compile(r"\b(?:USB(?:-C)?|Ethernet|RJ-?45)\b", re.I)
-_WIRE_VERB = re.compile(r"\b(?:connect|wire|solder|attach|use)\b", re.I)
+_WIRE_VERB = re.compile(
+    r"\b(?:connect(?:ed|ing|s)?|wire[ds]?|wiring|solder(?:ed)?|attach(?:ed)?|use)\b", re.I
+)
 _PIN_WORD = re.compile(r"\bpins?\s+[A-Z]?\d", re.I)
 
 
