@@ -4,7 +4,7 @@ from app.docs.facts import Fact
 from app.docs.templates import DocTemplate, SectionSpec
 from app.profile.schema import HardwareProfile
 
-PROMPT_VERSION = "5"  # 5: left-out fields, practical-steps rule
+PROMPT_VERSION = "6"  # 5: left-out fields, practical-steps rule; 6: no earth, RJ45, termination
 
 SYSTEM = """You are a technical writer for hardware product documentation.
 You write ONE section of a document, in Markdown, following these rules exactly:
@@ -25,10 +25,12 @@ You write ONE section of a document, in Markdown, following these rules exactly:
    for the whole unit.
 7. A ".default" key is the firmware setting out of the box; the key without it is the
    supported range. Never call the range a default.
-8. Write what a technician really does, in the order they do it. A USB-C or USB port takes
-   a cable: never tell anyone to wire its pins. RESET restarts the unit and nothing else.
-   If termination resistors are fitted on the board, say the unit must sit at the end of
-   the bus. Never invent steps, buttons, LEDs or tools that FACTS and the PIN LIST don't show.
+8. Write what a technician really does, in the order they do it. A USB-C, USB or RJ45 port
+   takes a cable: never tell anyone to wire its pins. RESET restarts the unit and nothing else.
+   RS485 termination belongs only at the two ends of the bus: if it is fitted or set by a
+   switch, say so. GND on a connector is the supply or signal return, not protective earth:
+   never ask for an earth connection, shielding or other installation rules FACTS don't give.
+   Never invent steps, buttons, LEDs or tools that FACTS and the PIN LIST don't show.
 9. Reply with the section text only: no preamble, no notes, no code fences.
 /no_think"""
 
