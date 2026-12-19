@@ -1,0 +1,11 @@
+{
+  "dataset_id": "rs485-gateway",
+  "product_family": "industrial_gateway",
+  "product_group": "rs485-gateway",
+  "difficulty": "L2",
+  "source_directory": "../../../samples/rs485-gateway",
+  "golden": "../../golden/rs485-gateway.json",
+  "annotation_status": "legacy_reference",
+  "dataset_version": "1.0",
+  "split": "development"
+}

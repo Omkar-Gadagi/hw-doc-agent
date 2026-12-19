@@ -1,0 +1,2692 @@
+{
+  "schema_version": "1.3",
+  "generated_at": "2026-12-19T14:04:39.989815Z",
+  "fields": {
+    "compliance.certifications": {
+      "key": "compliance.certifications",
+      "label": "Certifications",
+      "category": "compliance",
+      "value": "CE, FCC Part 15 Class B, RoHS",
+      "display": "CE, FCC Part 15 Class B, RoHS",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "CE, FCC Part 15 Class B, RoHS",
+          "display": "CE, FCC Part 15 Class B, RoHS",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;line=11",
+            "raw_text": "Certifications: CE, FCC Part 15 Class B, RoHS",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "component.KSZ8081RNAIA_TR.environmental.operating_temperature": {
+      "key": "component.KSZ8081RNAIA_TR.environmental.operating_temperature",
+      "label": "Operating temperature",
+      "category": "component",
+      "value": {
+        "min": -40.0,
+        "typ": null,
+        "max": 85.0,
+        "unit": "degC"
+      },
+      "display": "-40 \u2013 85\u00b0C",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": -40.0,
+            "typ": null,
+            "max": 85.0,
+            "unit": "degC"
+          },
+          "display": "-40 \u2013 85\u00b0C",
+          "source": {
+            "file_id": "16f40c44-69ce-53b5-839b-484ff83d4898",
+            "file_name": "KSZ8081RNA.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=5",
+            "raw_text": "Operating temperature (RNAIA) | TA | -40 | 85 | \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "component.KSZ8081RNAIA_TR.interface.data_rate": {
+      "key": "component.KSZ8081RNAIA_TR.interface.data_rate",
+      "label": "Data rate",
+      "category": "component",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 100000000.0,
+        "unit": "bps"
+      },
+      "display": "max 100 Mbps",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 100000000.0,
+            "unit": "bps"
+          },
+          "display": "max 100 Mbps",
+          "source": {
+            "file_id": "16f40c44-69ce-53b5-839b-484ff83d4898",
+            "file_name": "KSZ8081RNA.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=4",
+            "raw_text": "Data rate | 100 | Mbps",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "component.KSZ8081RNAIA_TR.power.input_current": {
+      "key": "component.KSZ8081RNAIA_TR.power.input_current",
+      "label": "Input current",
+      "category": "component",
+      "value": {
+        "min": null,
+        "typ": 0.041,
+        "max": 0.055,
+        "unit": "A"
+      },
+      "display": "41 (max 55) mA",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 0.041,
+            "max": 0.055,
+            "unit": "A"
+          },
+          "display": "41 (max 55) mA",
+          "source": {
+            "file_id": "16f40c44-69ce-53b5-839b-484ff83d4898",
+            "file_name": "KSZ8081RNA.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=3",
+            "raw_text": "Supply current | IDD | 41 | 55 | mA",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "component.KSZ8081RNAIA_TR.power.input_voltage": {
+      "key": "component.KSZ8081RNAIA_TR.power.input_voltage",
+      "label": "Input voltage",
+      "category": "component",
+      "value": {
+        "min": 3.135,
+        "typ": 3.3,
+        "max": 3.465,
+        "unit": "V"
+      },
+      "display": "3.135 \u2013 3.465 (typ 3.3) V",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": 3.135,
+            "typ": 3.3,
+            "max": 3.465,
+            "unit": "V"
+          },
+          "display": "3.135 \u2013 3.465 (typ 3.3) V",
+          "source": {
+            "file_id": "16f40c44-69ce-53b5-839b-484ff83d4898",
+            "file_name": "KSZ8081RNA.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=2",
+            "raw_text": "Supply voltage | VDD | 3.135 | 3.3 | 3.465 | V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.humidity": {
+      "key": "environmental.humidity",
+      "label": "Humidity",
+      "category": "environmental",
+      "value": {
+        "min": 0.0,
+        "typ": null,
+        "max": 95.0,
+        "unit": "%RH"
+      },
+      "display": "0 \u2013 95 %RH",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": 0.0,
+            "typ": null,
+            "max": 95.0,
+            "unit": "%RH"
+          },
+          "display": "0 \u2013 95 %RH",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=10",
+            "raw_text": "Humidity | 0 | 95 | %RH | non-condensing",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "non-condensing"
+        }
+      ],
+      "note": null,
+      "conditions": "non-condensing"
+    },
+    "environmental.ip_rating": {
+      "key": "environmental.ip_rating",
+      "label": "Ingress protection",
+      "category": "environmental",
+      "value": "IP54",
+      "display": "IP54",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "IP54",
+          "display": "IP54",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=6",
+            "raw_text": "IP rating | IP54",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": "IP54",
+          "display": "IP54",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "line=9",
+            "raw_text": "- **IP rating:** IP54",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.operating_temperature": {
+      "key": "environmental.operating_temperature",
+      "label": "Operating temperature",
+      "category": "environmental",
+      "value": {
+        "min": -40.0,
+        "typ": null,
+        "max": 85.0,
+        "unit": "degC"
+      },
+      "display": "-40 \u2013 85\u00b0C",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": {
+            "min": -40.0,
+            "typ": null,
+            "max": 85.0,
+            "unit": "degC"
+          },
+          "display": "-40 \u2013 85\u00b0C",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=8",
+            "raw_text": "Operating temperature | -40 | 85 | \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": {
+            "min": -40.0,
+            "typ": null,
+            "max": 85.0,
+            "unit": "degC"
+          },
+          "display": "-40 \u2013 85\u00b0C",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=3",
+            "raw_text": "Operating temperature | -40 | 85 | \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.storage_temperature": {
+      "key": "environmental.storage_temperature",
+      "label": "Storage temperature",
+      "category": "environmental",
+      "value": {
+        "min": -40.0,
+        "typ": null,
+        "max": 105.0,
+        "unit": "degC"
+      },
+      "display": "-40 \u2013 105\u00b0C",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": -40.0,
+            "typ": null,
+            "max": 105.0,
+            "unit": "degC"
+          },
+          "display": "-40 \u2013 105\u00b0C",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=9",
+            "raw_text": "Storage temperature | -40 | 105 | \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.console_baud": {
+      "key": "firmware.config.console_baud",
+      "label": "console.baud",
+      "category": "firmware_config",
+      "value": 115200,
+      "display": "115200",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 115200,
+          "display": "115200",
+          "source": {
+            "file_id": "bcc39361-9e13-5cf5-a5af-a3a7f6fb30ac",
+            "file_name": "device_settings.ini",
+            "file_kind": "firmware_config",
+            "locator": "key=console.baud",
+            "raw_text": "console.baud = 115200",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.firmware_build": {
+      "key": "firmware.config.firmware_build",
+      "label": "firmware.build",
+      "category": "firmware_config",
+      "value": "2026-12-01",
+      "display": "2026-12-01",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "2026-12-01",
+          "display": "2026-12-01",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=firmware.build",
+            "raw_text": "firmware.build = 2026-12-01",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.firmware_version": {
+      "key": "firmware.config.firmware_version",
+      "label": "firmware.version",
+      "category": "firmware_config",
+      "value": "2.1.0",
+      "display": "2.1.0",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "2.1.0",
+          "display": "2.1.0",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=firmware.version",
+            "raw_text": "firmware.version = 2.1.0",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.network_dhcp": {
+      "key": "firmware.config.network_dhcp",
+      "label": "network.dhcp",
+      "category": "firmware_config",
+      "value": true,
+      "display": "True",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": true,
+          "display": "True",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=network.dhcp",
+            "raw_text": "network.dhcp = True",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.network_fallback_ip": {
+      "key": "firmware.config.network_fallback_ip",
+      "label": "network.fallback_ip",
+      "category": "firmware_config",
+      "value": "192.168.1.100",
+      "display": "192.168.1.100",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "192.168.1.100",
+          "display": "192.168.1.100",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=network.fallback_ip",
+            "raw_text": "network.fallback_ip = 192.168.1.100",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.network_modbus_tcp_port": {
+      "key": "firmware.config.network_modbus_tcp_port",
+      "label": "network.modbus_tcp_port",
+      "category": "firmware_config",
+      "value": 502,
+      "display": "502",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 502,
+          "display": "502",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=network.modbus_tcp_port",
+            "raw_text": "network.modbus_tcp_port = 502",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.network_mqtt_enabled": {
+      "key": "firmware.config.network_mqtt_enabled",
+      "label": "network.mqtt_enabled",
+      "category": "firmware_config",
+      "value": false,
+      "display": "False",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": false,
+          "display": "False",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=network.mqtt_enabled",
+            "raw_text": "network.mqtt_enabled = False",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.rs485_baudrate": {
+      "key": "firmware.config.rs485_baudrate",
+      "label": "rs485.baudrate",
+      "category": "firmware_config",
+      "value": 19200,
+      "display": "19200",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 19200,
+          "display": "19200",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=rs485.baudrate",
+            "raw_text": "rs485.baudrate = 19200",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.rs485_modbus_address": {
+      "key": "firmware.config.rs485_modbus_address",
+      "label": "rs485.modbus_address",
+      "category": "firmware_config",
+      "value": 10,
+      "display": "10",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 10,
+          "display": "10",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=rs485.modbus_address",
+            "raw_text": "rs485.modbus_address = 10",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.rs485_parity": {
+      "key": "firmware.config.rs485_parity",
+      "label": "rs485.parity",
+      "category": "firmware_config",
+      "value": "even",
+      "display": "even",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "even",
+          "display": "even",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=rs485.parity",
+            "raw_text": "rs485.parity = even",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.sampling_interval_s": {
+      "key": "firmware.config.sampling_interval_s",
+      "label": "sampling.interval_s",
+      "category": "firmware_config",
+      "value": 10,
+      "display": "10",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 10,
+          "display": "10",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=sampling.interval_s",
+            "raw_text": "sampling.interval_s = 10",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.config.sensor_probe_i2c_khz": {
+      "key": "firmware.config.sensor_probe_i2c_khz",
+      "label": "sensor.probe_i2c_khz",
+      "category": "firmware_config",
+      "value": 100,
+      "display": "100",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": 100,
+          "display": "100",
+          "source": {
+            "file_id": "bcc39361-9e13-5cf5-a5af-a3a7f6fb30ac",
+            "file_name": "device_settings.ini",
+            "file_kind": "firmware_config",
+            "locator": "key=sensor.probe_i2c_khz",
+            "raw_text": "sensor.probe_i2c_khz = 100",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.version": {
+      "key": "firmware.version",
+      "label": "Firmware version",
+      "category": "firmware",
+      "value": "2.1.0",
+      "display": "2.1.0",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "2.1.0",
+          "display": "2.1.0",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=firmware.version",
+            "raw_text": "firmware.version = 2.1.0",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": "2.1.0",
+          "display": "2.1.0",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "line=10",
+            "raw_text": "- **Firmware version:** 2.1.0",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "interface.ethernet": {
+      "key": "interface.ethernet",
+      "label": "Ethernet",
+      "category": "interface",
+      "value": "10/100 Mbit/s, RJ45",
+      "display": "10/100 Mbit/s, RJ45",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "10/100 Mbit/s, RJ45",
+          "display": "10/100 Mbit/s, RJ45",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=9",
+            "raw_text": "Ethernet | 10/100 Mbit/s, RJ45",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": "10/100 Mbit/s",
+          "display": "10/100 Mbit/s",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;line=9",
+            "raw_text": "Ethernet: 10/100 Mbit/s",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        },
+        {
+          "value": "10/100 Mbit/s, RJ45",
+          "display": "10/100 Mbit/s, RJ45",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "table=1;line=14;row=2",
+            "raw_text": "Ethernet | 10/100 Mbit/s, RJ45",
+            "method": "text_pattern",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "interface.rs485.baud_rate": {
+      "key": "interface.rs485.baud_rate",
+      "label": "RS485 baud rate",
+      "category": "interface",
+      "value": {
+        "min": 9600.0,
+        "typ": null,
+        "max": 115200.0,
+        "unit": "bps"
+      },
+      "display": "9.6 \u2013 115.2 kbps",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": 9600.0,
+            "typ": null,
+            "max": 115200.0,
+            "unit": "bps"
+          },
+          "display": "9.6 \u2013 115.2 kbps",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=5",
+            "raw_text": "RS485 baud rate | 9600 | 115200 | bps",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": {
+            "min": null,
+            "typ": 19200.0,
+            "max": null,
+            "unit": "bps"
+          },
+          "display": "19.2 kbps",
+          "source": {
+            "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+            "file_name": "firmware_config.json",
+            "file_kind": "firmware_config",
+            "locator": "key=rs485.baudrate",
+            "raw_text": "rs485.baudrate = 19200",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "interface.uart.baud_rate": {
+      "key": "interface.uart.baud_rate",
+      "label": "UART baud rate",
+      "category": "interface",
+      "value": {
+        "min": null,
+        "typ": 115200.0,
+        "max": null,
+        "unit": "bps"
+      },
+      "display": "115.2 kbps",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 115200.0,
+            "max": null,
+            "unit": "bps"
+          },
+          "display": "115.2 kbps",
+          "source": {
+            "file_id": "bcc39361-9e13-5cf5-a5af-a3a7f6fb30ac",
+            "file_name": "device_settings.ini",
+            "file_kind": "firmware_config",
+            "locator": "key=console.baud",
+            "raw_text": "console.baud = 115200",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "interface.usb": {
+      "key": "interface.usb",
+      "label": "USB",
+      "category": "interface",
+      "value": "USB-C service port",
+      "display": "USB-C service port",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "USB-C service port",
+          "display": "USB-C service port",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "table=1;line=14;row=5",
+            "raw_text": "USB | USB-C service port",
+            "method": "text_pattern",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "mechanical.dimensions": {
+      "key": "mechanical.dimensions",
+      "label": "Dimensions",
+      "category": "mechanical",
+      "value": "90 \u00d7 70 \u00d7 32 mm",
+      "display": "90 \u00d7 70 \u00d7 32 mm",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "90 \u00d7 70 \u00d7 32 mm",
+          "display": "90 \u00d7 70 \u00d7 32 mm",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=4",
+            "raw_text": "Dimensions | 90 x 70 x 32 mm",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "mechanical.mounting": {
+      "key": "mechanical.mounting",
+      "label": "Mounting",
+      "category": "mechanical",
+      "value": "DIN rail (TS35) or wall",
+      "display": "DIN rail (TS35) or wall",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "DIN rail (TS35) or wall",
+          "display": "DIN rail (TS35) or wall",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=7",
+            "raw_text": "Mounting | DIN rail (TS35) or wall",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "mechanical.weight": {
+      "key": "mechanical.weight",
+      "label": "Weight",
+      "category": "mechanical",
+      "value": {
+        "min": null,
+        "typ": 160.0,
+        "max": null,
+        "unit": "g"
+      },
+      "display": "160 g",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 160.0,
+            "max": null,
+            "unit": "g"
+          },
+          "display": "160 g",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=5",
+            "raw_text": "Weight | 160 g",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "power.consumption": {
+      "key": "power.consumption",
+      "label": "Power consumption",
+      "category": "power",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 3.5,
+        "unit": "W"
+      },
+      "display": "max 3.5 W",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 3.5,
+            "unit": "W"
+          },
+          "display": "max 3.5 W",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=4",
+            "raw_text": "Power consumption | 3.5 | W",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 3.5,
+            "unit": "W"
+          },
+          "display": "max 3.5 W",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;line=7",
+            "raw_text": "Power consumption: max 3.5 W",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "power.input_current": {
+      "key": "power.input_current",
+      "label": "Input current",
+      "category": "power",
+      "value": {
+        "min": null,
+        "typ": 0.12,
+        "max": 0.29,
+        "unit": "A"
+      },
+      "display": "120 (max 290) mA",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 0.12,
+            "max": 0.29,
+            "unit": "A"
+          },
+          "display": "120 (max 290) mA",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=3",
+            "raw_text": "Input current | 120 | 290 | mA | at 12 V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "at 12 V"
+        }
+      ],
+      "note": null,
+      "conditions": "at 12 V"
+    },
+    "power.input_voltage": {
+      "key": "power.input_voltage",
+      "label": "Input voltage",
+      "category": "power",
+      "value": {
+        "min": 10.0,
+        "typ": 24.0,
+        "max": 30.0,
+        "unit": "V"
+      },
+      "display": "10 \u2013 30 (typ 24) V",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": {
+            "min": 10.0,
+            "typ": 24.0,
+            "max": 30.0,
+            "unit": "V"
+          },
+          "display": "10 \u2013 30 (typ 24) V",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=2",
+            "raw_text": "Input voltage | 10 | 24 | 30 | VDC | Reverse-polarity protected",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "Reverse-polarity protected"
+        },
+        {
+          "value": {
+            "min": 10.0,
+            "typ": 24.0,
+            "max": 30.0,
+            "unit": "V"
+          },
+          "display": "10 \u2013 30 (typ 24) V",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=2",
+            "raw_text": "Input voltage | 10 | 24 | 30 | V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": {
+            "min": 10.0,
+            "typ": null,
+            "max": 30.0,
+            "unit": "V"
+          },
+          "display": "10 \u2013 30 V",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "line=8",
+            "raw_text": "- **Input voltage:** 10-30 VDC",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": "Reverse-polarity protected"
+    },
+    "processor.mcu": {
+      "key": "processor.mcu",
+      "label": "Processor / MCU",
+      "category": "processor",
+      "value": "STM32G474 Cortex-M4",
+      "display": "STM32G474 Cortex-M4",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "STM32G474 Cortex-M4",
+          "display": "STM32G474 Cortex-M4",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=8",
+            "raw_text": "Processor | STM32G474 Cortex-M4",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.model": {
+      "key": "product.model",
+      "label": "Model / part number",
+      "category": "product",
+      "value": "ESH-410",
+      "display": "ESH-410",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "ESH-410",
+          "display": "ESH-410",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=2",
+            "raw_text": "Model | ESH-410",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": "ESH-410",
+          "display": "ESH-410",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;line=5",
+            "raw_text": "Model: ESH-410",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.name": {
+      "key": "product.name",
+      "label": "Product name",
+      "category": "product",
+      "value": "Environmental Sensor Hub",
+      "display": "Environmental Sensor Hub",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "Environmental Sensor Hub",
+          "display": "Environmental Sensor Hub",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=1",
+            "raw_text": "Product name | Environmental Sensor Hub",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        },
+        {
+          "value": "Environmental Sensor Hub (ESH-410)",
+          "display": "Environmental Sensor Hub (ESH-410)",
+          "source": {
+            "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+            "file_name": "README.md",
+            "file_kind": "readme",
+            "locator": "line=1",
+            "raw_text": "# Environmental Sensor Hub (ESH-410)",
+            "method": "text_pattern",
+            "confidence": 0.6
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.revision": {
+      "key": "product.revision",
+      "label": "Hardware revision",
+      "category": "product",
+      "value": "A",
+      "display": "A",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "A",
+          "display": "A",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=3",
+            "raw_text": "Hardware revision | A",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "protection.esd": {
+      "key": "protection.esd",
+      "label": "ESD protection",
+      "category": "protection",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 8000.0,
+        "unit": "V"
+      },
+      "display": "max 8 kV",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 8000.0,
+            "unit": "V"
+          },
+          "display": "max 8 kV",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=6",
+            "raw_text": "ESD protection | 8 | kV | IEC 61000-4-2 contact, all external ports",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "IEC 61000-4-2 contact, all external ports"
+        }
+      ],
+      "note": null,
+      "conditions": "IEC 61000-4-2 contact, all external ports"
+    },
+    "protection.isolation": {
+      "key": "protection.isolation",
+      "label": "Isolation voltage",
+      "category": "protection",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 1500.0,
+        "unit": "V"
+      },
+      "display": "max 1.5 kV",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 1500.0,
+            "unit": "V"
+          },
+          "display": "max 1.5 kV",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=7",
+            "raw_text": "Isolation voltage | 1500 | V | Ethernet port",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "Ethernet port"
+        },
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 1500.0,
+            "unit": "V"
+          },
+          "display": "max 1.5 kV",
+          "source": {
+            "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+            "file_name": "ESH-410_Datasheet_prelim.pdf",
+            "file_kind": "datasheet",
+            "locator": "page=1;table=1;row=4",
+            "raw_text": "Isolation voltage | 1500 | V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": "Ethernet port"
+    },
+    "reliability.mtbf": {
+      "key": "reliability.mtbf",
+      "label": "MTBF",
+      "category": "reliability",
+      "value": "180000 h",
+      "display": "180000 h",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "180000 h",
+          "display": "180000 h",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=10",
+            "raw_text": "MTBF | 180000 h",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.boot_button": {
+      "key": "spec.boot_button",
+      "label": "BOOT button",
+      "category": "other",
+      "value": "Hold while applying power to start the USB bootloader for firmware update",
+      "display": "Hold while applying power to start the USB bootloader for firmware update",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "Hold while applying power to start the USB bootloader for firmware update",
+          "display": "Hold while applying power to start the USB bootloader for firmware update",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=5",
+            "raw_text": "BOOT button | Hold while applying power to start the USB bootloader for firmware update",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.humidity_accuracy": {
+      "key": "spec.humidity_accuracy",
+      "label": "Humidity accuracy",
+      "category": "other",
+      "value": {
+        "min": null,
+        "typ": 1.8,
+        "max": null,
+        "unit": "%RH"
+      },
+      "display": "1.8 %RH",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 1.8,
+            "max": null,
+            "unit": "%RH"
+          },
+          "display": "1.8 %RH",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=12",
+            "raw_text": "Humidity accuracy | 1.8 | %RH | on-board sensor, 25 \u00b0C, 20-80 %RH",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "on-board sensor, 25 \u00b0C, 20-80 %RH"
+        }
+      ],
+      "note": null,
+      "conditions": "on-board sensor, 25 \u00b0C, 20-80 %RH"
+    },
+    "spec.link_led_yellow": {
+      "key": "spec.link_led_yellow",
+      "label": "LINK LED (yellow)",
+      "category": "other",
+      "value": "On: Ethernet link up; flashing: Ethernet traffic",
+      "display": "On: Ethernet link up; flashing: Ethernet traffic",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "On: Ethernet link up; flashing: Ethernet traffic",
+          "display": "On: Ethernet link up; flashing: Ethernet traffic",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=3",
+            "raw_text": "LINK LED (yellow) | On: Ethernet link up; flashing: Ethernet traffic",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.probe_cable": {
+      "key": "spec.probe_cable",
+      "label": "Probe cable",
+      "category": "other",
+      "value": "JST PHR-4 housing, max 3 m",
+      "display": "JST PHR-4 housing, max 3 m",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "JST PHR-4 housing, max 3 m",
+          "display": "JST PHR-4 housing, max 3 m",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=13",
+            "raw_text": "Probe cable | JST PHR-4 housing, max 3 m",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.pwr_led_green": {
+      "key": "spec.pwr_led_green",
+      "label": "PWR LED (green)",
+      "category": "other",
+      "value": "On: power applied",
+      "display": "On: power applied",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "On: power applied",
+          "display": "On: power applied",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=2",
+            "raw_text": "PWR LED (green) | On: power applied",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.stat_led_blue": {
+      "key": "spec.stat_led_blue",
+      "label": "STAT LED (blue)",
+      "category": "other",
+      "value": "Slow blink (1 Hz): normal operation; fast blink (5 Hz): sensor fault; off: firmware not running",
+      "display": "Slow blink (1 Hz): normal operation; fast blink (5 Hz): sensor fault; off: firmware not running",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "Slow blink (1 Hz): normal operation; fast blink (5 Hz): sensor fault; off: firmware not running",
+          "display": "Slow blink (1 Hz): normal operation; fast blink (5 Hz): sensor fault; off: firmware not running",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=4",
+            "raw_text": "STAT LED (blue) | Slow blink (1 Hz): normal operation; fast blink (5 Hz): sensor fault; off: firmware not running",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.sw1_1": {
+      "key": "spec.sw1_1",
+      "label": "SW1-1",
+      "category": "other",
+      "value": "ON: 120 \u03a9 RS485 termination enabled (set ON only at the two ends of the bus)",
+      "display": "ON: 120 \u03a9 RS485 termination enabled (set ON only at the two ends of the bus)",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "ON: 120 \u03a9 RS485 termination enabled (set ON only at the two ends of the bus)",
+          "display": "ON: 120 \u03a9 RS485 termination enabled (set ON only at the two ends of the bus)",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=6",
+            "raw_text": "SW1-1 | ON: 120 \u03a9 RS485 termination enabled (set ON only at the two ends of the bus)",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.sw1_2": {
+      "key": "spec.sw1_2",
+      "label": "SW1-2",
+      "category": "other",
+      "value": "ON: RS485 failsafe bias enabled (set ON at one unit per bus)",
+      "display": "ON: RS485 failsafe bias enabled (set ON at one unit per bus)",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "ON: RS485 failsafe bias enabled (set ON at one unit per bus)",
+          "display": "ON: RS485 failsafe bias enabled (set ON at one unit per bus)",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Indicators and controls;row=7",
+            "raw_text": "SW1-2 | ON: RS485 failsafe bias enabled (set ON at one unit per bus)",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.temperature_accuracy": {
+      "key": "spec.temperature_accuracy",
+      "label": "Temperature accuracy",
+      "category": "other",
+      "value": {
+        "min": null,
+        "typ": 0.2,
+        "max": null,
+        "unit": "degC"
+      },
+      "display": "0.2\u00b0C",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 0.2,
+            "max": null,
+            "unit": "degC"
+          },
+          "display": "0.2\u00b0C",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=Electrical;row=11",
+            "raw_text": "Temperature accuracy | 0.2 | \u00b0C | on-board sensor, 0-60 \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "on-board sensor, 0-60 \u00b0C"
+        }
+      ],
+      "note": null,
+      "conditions": "on-board sensor, 0-60 \u00b0C"
+    },
+    "spec.terminal_screw_torque": {
+      "key": "spec.terminal_screw_torque",
+      "label": "Terminal screw torque",
+      "category": "other",
+      "value": {
+        "min": 0.5,
+        "typ": null,
+        "max": 0.6,
+        "unit": "Nm"
+      },
+      "display": "0.5 \u2013 0.6 Nm",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": 0.5,
+            "typ": null,
+            "max": 0.6,
+            "unit": "Nm"
+          },
+          "display": "0.5 \u2013 0.6 Nm",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=12",
+            "raw_text": "Terminal screw torque | 0.5-0.6 Nm",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.terminal_wire_size": {
+      "key": "spec.terminal_wire_size",
+      "label": "Terminal wire size",
+      "category": "other",
+      "value": "0.2-2.5 mm\u00b2 (24-12 AWG), J1 and J2",
+      "display": "0.2-2.5 mm\u00b2 (24-12 AWG), J1 and J2",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "0.2-2.5 mm\u00b2 (24-12 AWG), J1 and J2",
+          "display": "0.2-2.5 mm\u00b2 (24-12 AWG), J1 and J2",
+          "source": {
+            "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+            "file_name": "ESH-410_specifications.xlsx",
+            "file_kind": "spec_sheet",
+            "locator": "sheet=General;row=11",
+            "raw_text": "Terminal wire size | 0.2-2.5 mm\u00b2 (24-12 AWG), J1 and J2",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    }
+  },
+  "bom": [
+    {
+      "refs": [
+        "U1"
+      ],
+      "quantity": 1,
+      "value": "STM32G474RET6",
+      "mpn": "STM32G474RET6",
+      "manufacturer": "STMicroelectronics",
+      "footprint": "LQFP-64",
+      "description": "MCU ARM Cortex-M4 170MHz",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=2",
+        "raw_text": "U1 | 1 | STM32G474RET6 | STMicroelectronics | STM32G474RET6 | LQFP-64 | MCU ARM Cortex-M4 170MHz",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U2"
+      ],
+      "quantity": 1,
+      "value": "KSZ8081RNAIA",
+      "mpn": "KSZ8081RNAIA-TR",
+      "manufacturer": "Microchip",
+      "footprint": "QFN-24",
+      "description": "Ethernet PHY 10/100 industrial -40 to 85C",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=3",
+        "raw_text": "U2 | 1 | KSZ8081RNAIA | Microchip | KSZ8081RNAIA-TR | QFN-24 | Ethernet PHY 10/100 industrial -40 to 85C",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U3"
+      ],
+      "quantity": 1,
+      "value": "THVD1450DR",
+      "mpn": "THVD1450DR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "SOIC-8",
+      "description": "RS485 transceiver 3.3V",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=4",
+        "raw_text": "U3 | 1 | THVD1450DR | Texas Instruments | THVD1450DR | SOIC-8 | RS485 transceiver 3.3V",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U4"
+      ],
+      "quantity": 1,
+      "value": "TPS54360",
+      "mpn": "TPS54360DDAR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "HSOP-8",
+      "description": "Buck 4.5-60V to 3.3V",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=5",
+        "raw_text": "U4 | 1 | TPS54360 | Texas Instruments | TPS54360DDAR | HSOP-8 | Buck 4.5-60V to 3.3V",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U5"
+      ],
+      "quantity": 1,
+      "value": "SHT40-AD1B",
+      "mpn": "SHT40-AD1B-R2",
+      "manufacturer": "Sensirion",
+      "footprint": "DFN-4",
+      "description": "On-board temperature/humidity sensor",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=6",
+        "raw_text": "U5 | 1 | SHT40-AD1B | Sensirion | SHT40-AD1B-R2 | DFN-4 | On-board temperature/humidity sensor",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "T1"
+      ],
+      "quantity": 1,
+      "value": "HX1198FNL",
+      "mpn": "HX1198FNL",
+      "manufacturer": "Pulse Electronics",
+      "footprint": "SOIC-16",
+      "description": "Ethernet magnetics transformer",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=7",
+        "raw_text": "T1 | 1 | HX1198FNL | Pulse Electronics | HX1198FNL | SOIC-16 | Ethernet magnetics transformer",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "D1"
+      ],
+      "quantity": 1,
+      "value": "SMBJ33A",
+      "mpn": "SMBJ33A",
+      "manufacturer": "Littelfuse",
+      "footprint": "SMB",
+      "description": "TVS input protection",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=8",
+        "raw_text": "D1 | 1 | SMBJ33A | Littelfuse | SMBJ33A | SMB | TVS input protection",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "F1"
+      ],
+      "quantity": 1,
+      "value": "0.5A PTC",
+      "mpn": "MF-MSMF050-2",
+      "manufacturer": "Bourns",
+      "footprint": "1812",
+      "description": "Resettable fuse input",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=9",
+        "raw_text": "F1 | 1 | 0.5A PTC | Bourns | MF-MSMF050-2 | 1812 | Resettable fuse input",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "quantity": 4,
+      "value": "10k",
+      "mpn": "RC0603FR-0710KL",
+      "manufacturer": "Yageo",
+      "footprint": "0603",
+      "description": "Resistor 10k 1%",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=10",
+        "raw_text": "R1-R4 | 4 | 10k | Yageo | RC0603FR-0710KL | 0603 | Resistor 10k 1%",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "R5"
+      ],
+      "quantity": 1,
+      "value": "120R",
+      "mpn": "RC0603FR-07120RL",
+      "manufacturer": "Yageo",
+      "footprint": "0603",
+      "description": "RS485 termination (switched by SW1)",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=11",
+        "raw_text": "R5 | 1 | 120R | Yageo | RC0603FR-07120RL | 0603 | RS485 termination (switched by SW1)",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "R7",
+        "R8"
+      ],
+      "quantity": 2,
+      "value": "680R",
+      "mpn": "RC0603FR-07680RL",
+      "manufacturer": "Yageo",
+      "footprint": "0603",
+      "description": "RS485 failsafe bias (switched by SW1)",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=12",
+        "raw_text": "R7,R8 | 2 | 680R | Yageo | RC0603FR-07680RL | 0603 | RS485 failsafe bias (switched by SW1)",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "SW1"
+      ],
+      "quantity": 1,
+      "value": "DIP-2",
+      "mpn": "TDA02H0SB1",
+      "manufacturer": "C&K",
+      "footprint": "DIP-4",
+      "description": "DIP switch RS485 termination and bias",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=13",
+        "raw_text": "SW1 | 1 | DIP-2 | C&K | TDA02H0SB1 | DIP-4 | DIP switch RS485 termination and bias",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6",
+        "C7",
+        "C8",
+        "C9",
+        "C10"
+      ],
+      "quantity": 10,
+      "value": "100nF",
+      "mpn": "GRM188R71H104KA93D",
+      "manufacturer": "Murata",
+      "footprint": "0603",
+      "description": "Decoupling",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=14",
+        "raw_text": "C1-C10 | 10 | 100nF | Murata | GRM188R71H104KA93D | 0603 | Decoupling",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "LED1",
+        "LED2",
+        "LED3"
+      ],
+      "quantity": 3,
+      "value": "LED",
+      "mpn": "APHHS1005",
+      "manufacturer": "Kingbright",
+      "footprint": "0402",
+      "description": "Status LEDs",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=15",
+        "raw_text": "LED1-LED3 | 3 | LED | Kingbright | APHHS1005 | 0402 | Status LEDs",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "J1"
+      ],
+      "quantity": 1,
+      "value": "2-pin 5.08",
+      "mpn": "1715721",
+      "manufacturer": "Phoenix Contact",
+      "footprint": "TB-5.08-2",
+      "description": "Power input terminal",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=16",
+        "raw_text": "J1 | 1 | 2-pin 5.08 | Phoenix Contact | 1715721 | TB-5.08-2 | Power input terminal",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "J2"
+      ],
+      "quantity": 1,
+      "value": "3-pin 5.08",
+      "mpn": "1715734",
+      "manufacturer": "Phoenix Contact",
+      "footprint": "TB-5.08-3",
+      "description": "RS485 terminal",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=17",
+        "raw_text": "J2 | 1 | 3-pin 5.08 | Phoenix Contact | 1715734 | TB-5.08-3 | RS485 terminal",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "J3"
+      ],
+      "quantity": 1,
+      "value": "RJ45",
+      "mpn": "RJHSE-5380",
+      "manufacturer": "Amphenol",
+      "footprint": "RJ45-TH",
+      "description": "RJ45 Ethernet jack",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=18",
+        "raw_text": "J3 | 1 | RJ45 | Amphenol | RJHSE-5380 | RJ45-TH | RJ45 Ethernet jack",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "J4"
+      ],
+      "quantity": 1,
+      "value": "4-pin JST-PH",
+      "mpn": "B4B-PH-K-S",
+      "manufacturer": "JST",
+      "footprint": "JST-PH-4",
+      "description": "Sensor probe connector (I2C)",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=19",
+        "raw_text": "J4 | 1 | 4-pin JST-PH | JST | B4B-PH-K-S | JST-PH-4 | Sensor probe connector (I2C)",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "J5"
+      ],
+      "quantity": 1,
+      "value": "USB-C",
+      "mpn": "USB4105-GF-A",
+      "manufacturer": "GCT",
+      "footprint": "USB-C-16P",
+      "description": "USB-C service port",
+      "dnp": false,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=20",
+        "raw_text": "J5 | 1 | USB-C | GCT | USB4105-GF-A | USB-C-16P | USB-C service port",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "R6"
+      ],
+      "quantity": 1,
+      "value": "0R",
+      "mpn": "RC0603JR-070RL",
+      "manufacturer": "Yageo",
+      "footprint": "0603",
+      "description": "Option jumper",
+      "dnp": true,
+      "source": {
+        "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+        "file_name": "ESH-410_BOM_revA.csv",
+        "file_kind": "bom",
+        "locator": "csv;row=21",
+        "raw_text": "R6 | 1 | 0R | Yageo | RC0603JR-070RL | 0603 | Option jumper | x",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "pins": [
+    {
+      "connector": "J1",
+      "pin": "1",
+      "signal": "VIN",
+      "direction": "power",
+      "voltage": {
+        "min": 10.0,
+        "typ": null,
+        "max": 30.0,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "Supply input +",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=4",
+        "raw_text": "J1 | 1 | VIN | Power | 10-30 | Supply input +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J1",
+      "pin": "2",
+      "signal": "GND",
+      "direction": "ground",
+      "voltage": null,
+      "function": null,
+      "notes": "Supply return",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=5",
+        "raw_text": "2 | GND | Ground | Supply return",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "1",
+      "signal": "RS485_A",
+      "direction": "bidir",
+      "voltage": null,
+      "function": null,
+      "notes": "RS485 non-inverting",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=6",
+        "raw_text": "J2 | 1 | RS485_A | I/O | RS485 non-inverting",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "2",
+      "signal": "RS485_B",
+      "direction": "bidir",
+      "voltage": null,
+      "function": null,
+      "notes": "RS485 inverting",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=7",
+        "raw_text": "2 | RS485_B | I/O | RS485 inverting",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "3",
+      "signal": "GND",
+      "direction": "ground",
+      "voltage": null,
+      "function": null,
+      "notes": "RS485 reference",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=8",
+        "raw_text": "3 | GND | Ground | RS485 reference",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "1",
+      "signal": "TX+",
+      "direction": "out",
+      "voltage": null,
+      "function": null,
+      "notes": "Ethernet transmit +",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=9",
+        "raw_text": "J3 | 1 | TX+ | Output | Ethernet transmit +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "2",
+      "signal": "TX-",
+      "direction": "out",
+      "voltage": null,
+      "function": null,
+      "notes": "Ethernet transmit -",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=10",
+        "raw_text": "2 | TX- | Output | Ethernet transmit -",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "3",
+      "signal": "RX+",
+      "direction": "in",
+      "voltage": null,
+      "function": null,
+      "notes": "Ethernet receive +",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=11",
+        "raw_text": "3 | RX+ | Input | Ethernet receive +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "6",
+      "signal": "RX-",
+      "direction": "in",
+      "voltage": null,
+      "function": null,
+      "notes": "Ethernet receive -",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=12",
+        "raw_text": "6 | RX- | Input | Ethernet receive -",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J4",
+      "pin": "1",
+      "signal": "3V3",
+      "direction": "power",
+      "voltage": {
+        "min": null,
+        "typ": 3.3,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "Probe supply",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=13",
+        "raw_text": "J4 | 1 | 3V3 | Power | 3.3 | Probe supply",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J4",
+      "pin": "2",
+      "signal": "SDA",
+      "direction": "bidir",
+      "voltage": {
+        "min": null,
+        "typ": 3.3,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "I2C data",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=14",
+        "raw_text": "2 | SDA | I/O | 3.3 | I2C data",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J4",
+      "pin": "3",
+      "signal": "SCL",
+      "direction": "out",
+      "voltage": {
+        "min": null,
+        "typ": 3.3,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "I2C clock",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=15",
+        "raw_text": "3 | SCL | Output | 3.3 | I2C clock",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J4",
+      "pin": "4",
+      "signal": "GND",
+      "direction": "ground",
+      "voltage": null,
+      "function": null,
+      "notes": "Probe ground",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=16",
+        "raw_text": "4 | GND | Ground | Probe ground",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J5",
+      "pin": "A6",
+      "signal": "USB_DP",
+      "direction": "bidir",
+      "voltage": {
+        "min": null,
+        "typ": 3.3,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "USB data +",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=17",
+        "raw_text": "J5 | A6 | USB_DP | I/O | 3.3 | USB data +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J5",
+      "pin": "A7",
+      "signal": "USB_DM",
+      "direction": "bidir",
+      "voltage": {
+        "min": null,
+        "typ": 3.3,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "USB data -",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=18",
+        "raw_text": "A7 | USB_DM | I/O | 3.3 | USB data -",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J5",
+      "pin": "A4",
+      "signal": "VBUS",
+      "direction": "power",
+      "voltage": {
+        "min": null,
+        "typ": 5.0,
+        "max": null,
+        "unit": "V"
+      },
+      "function": null,
+      "notes": "USB bus power (service only)",
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=19",
+        "raw_text": "A4 | VBUS | Power | 5 | USB bus power (service only)",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "interfaces": [
+    {
+      "type": "Power",
+      "connector": "J1",
+      "signals": [
+        "VIN",
+        "GND"
+      ],
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=4",
+        "raw_text": "J1 | 1 | VIN | Power | 10-30 | Supply input +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "type": "RS485",
+      "connector": "J2",
+      "signals": [
+        "RS485_A",
+        "RS485_B"
+      ],
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=6",
+        "raw_text": "J2 | 1 | RS485_A | I/O | RS485 non-inverting",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "type": "Ethernet",
+      "connector": "J3",
+      "signals": [
+        "TX+",
+        "TX-",
+        "RX+",
+        "RX-"
+      ],
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=9",
+        "raw_text": "J3 | 1 | TX+ | Output | Ethernet transmit +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "type": "I2C",
+      "connector": "J4",
+      "signals": [
+        "SDA",
+        "SCL"
+      ],
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=14",
+        "raw_text": "2 | SDA | I/O | 3.3 | I2C data",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "type": "USB",
+      "connector": "J5",
+      "signals": [
+        "USB_DP",
+        "USB_DM",
+        "VBUS"
+      ],
+      "source": {
+        "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+        "file_name": "ESH-410_pinout.xlsx",
+        "file_kind": "pin_mapping",
+        "locator": "sheet=Connectors;row=17",
+        "raw_text": "J5 | A6 | USB_DP | I/O | 3.3 | USB data +",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "tables": [],
+  "files": [
+    {
+      "file_id": "46201787-ddfc-5fdd-8b01-072f6d532d9d",
+      "name": "ESH-410_BOM_revA.csv",
+      "kind": "bom",
+      "sha256": "136d7f9fe5b056be5b5dc001640a82cbf0c900a8d30186455cd1d62a6dfec71f",
+      "status": "parsed",
+      "role": "product",
+      "message": "20 item(s) read"
+    },
+    {
+      "file_id": "517a36ab-33b7-5c13-899f-602e55f718ff",
+      "name": "ESH-410_pinout.xlsx",
+      "kind": "pin_mapping",
+      "sha256": "07cab692ece97ea68637d38716b1c330cc426394bd2d057241016e5c0b8fddae",
+      "status": "parsed",
+      "role": "product",
+      "message": "16 item(s) read"
+    },
+    {
+      "file_id": "f118e6f1-6646-5e99-abf1-72dd19066c9c",
+      "name": "ESH-410_specifications.xlsx",
+      "kind": "spec_sheet",
+      "sha256": "0693ab0db2746cd6d456db4cac4b2ae12b6993f00bdb26dfd94105c9acf7f5c7",
+      "status": "parsed",
+      "role": "product",
+      "message": "30 item(s) read"
+    },
+    {
+      "file_id": "ee5ef0f8-fd75-5e8c-92fc-3d059ec322fd",
+      "name": "PCB_top_revA.png",
+      "kind": "pcb_image",
+      "sha256": "f7f34395b057ff08ea778a21487d551694b13c80d8f2ca42741cb7ccdb194ecd",
+      "status": "pending_ai",
+      "role": "product",
+      "message": "Not read yet: run Analyze images"
+    },
+    {
+      "file_id": "5bbd93f2-0ad7-5d8c-9c97-987bf7719b96",
+      "name": "README.md",
+      "kind": "readme",
+      "sha256": "3467b3f731896a7e901afd1f6bf10ce6542539f9b9da5fbe1931a8d78b35ae31",
+      "status": "parsed",
+      "role": "product",
+      "message": "6 item(s) read"
+    },
+    {
+      "file_id": "bcc39361-9e13-5cf5-a5af-a3a7f6fb30ac",
+      "name": "device_settings.ini",
+      "kind": "firmware_config",
+      "sha256": "3b98443502454dcef2eac1ebc0610ed9085f1c587d7e1339fa1ab7541d6c66a1",
+      "status": "parsed",
+      "role": "product",
+      "message": "3 item(s) read"
+    },
+    {
+      "file_id": "1fbdb743-d2a5-5b25-a1b0-8dc57ae9472d",
+      "name": "firmware_config.json",
+      "kind": "firmware_config",
+      "sha256": "b80e082ec2bdc1b24e350861ebd7e78a2204586d8b5e2c29535f97a90af2a956",
+      "status": "parsed",
+      "role": "product",
+      "message": "12 item(s) read"
+    },
+    {
+      "file_id": "b1676d26-e5b2-59f9-8145-15dad8cb8ea5",
+      "name": "ESH-410_Datasheet_prelim.pdf",
+      "kind": "datasheet",
+      "sha256": "893e682ea40264608928c04ec3533f6dd99b4b6e7229b615401ae8804ea823b1",
+      "status": "parsed",
+      "role": "product",
+      "message": "7 item(s) read"
+    },
+    {
+      "file_id": "16f40c44-69ce-53b5-839b-484ff83d4898",
+      "name": "KSZ8081RNA.pdf",
+      "kind": "datasheet",
+      "sha256": "e026b72215d32e3599977f4e1de0b2cfc5eb751b9a529b0c986cae00cc1824df",
+      "status": "parsed",
+      "role": "component:KSZ8081RNAIA-TR",
+      "message": "4 item(s) read"
+    }
+  ],
+  "images": [],
+  "warnings": [],
+  "left_out": [],
+  "stats": {
+    "fields_total": 50,
+    "fields_extracted": 50,
+    "fields_conflict": 0,
+    "fields_missing": 0,
+    "fields_approved": 0,
+    "fields_edited": 0,
+    "open_items": 0,
+    "bom_lines": 20,
+    "bom_parts": 34,
+    "pins": 16,
+    "interfaces": 5,
+    "files_parsed": 8,
+    "files_pending_ai": 1,
+    "files_ai_read": 0,
+    "fields_ai_suggested": 0,
+    "image_mismatches": 0,
+    "warnings": 0
+  }
+}

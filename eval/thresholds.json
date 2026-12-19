@@ -1,0 +1,10 @@
+{
+  "status": "proposed_targets_not_release_qualification",
+  "field_precision": 0.98,
+  "field_recall": 0.95,
+  "numeric_fidelity": 0.995,
+  "pin_precision": 0.99,
+  "bom_precision": 0.98,
+  "conflict_recall": 0.95,
+  "minimum_independent_products": 30
+}

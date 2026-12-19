@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dataset manifest documentation (runtime authority is app.eval.schema.DatasetManifest)",
+  "type": "object",
+  "required": ["dataset_id", "product_family", "product_group", "difficulty", "source_directory", "annotation_status"],
+  "properties": {
+    "dataset_id": {"type": "string"},
+    "product_family": {"type": "string"},
+    "product_group": {"type": "string"},
+    "difficulty": {"type": "string"},
+    "source_directory": {"type": "string"},
+    "golden": {"type": ["string", "null"]},
+    "annotation_status": {"enum": ["pending_review", "legacy_reference", "independently_reviewed"]},
+    "split": {"enum": ["development", "validation", "holdout"]},
+    "dataset_version": {"type": "string"},
+    "reviewer": {"type": ["string", "null"]},
+    "reviewed_at": {"type": ["string", "null"]}
+  },
+  "additionalProperties": false
+}

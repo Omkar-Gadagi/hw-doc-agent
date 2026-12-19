@@ -1,0 +1,284 @@
+{
+  "company-style-bmu": {
+    "durations_seconds": [
+      1.206,
+      0.227,
+      0.229
+    ],
+    "normalized_hashes": [
+      "5785aeda7fd37c306f3834c657a0f49389ef76cae0ee72ead40598255c297bf1",
+      "5785aeda7fd37c306f3834c657a0f49389ef76cae0ee72ead40598255c297bf1",
+      "5785aeda7fd37c306f3834c657a0f49389ef76cae0ee72ead40598255c297bf1"
+    ],
+    "repeatable": true,
+    "stats": {
+      "fields_total": 35,
+      "fields_extracted": 35,
+      "fields_conflict": 0,
+      "fields_missing": 0,
+      "fields_approved": 0,
+      "fields_edited": 0,
+      "open_items": 0,
+      "bom_lines": 6,
+      "bom_parts": 11,
+      "pins": 9,
+      "interfaces": 2,
+      "files_parsed": 7,
+      "files_pending_ai": 0,
+      "files_ai_read": 0,
+      "fields_ai_suggested": 0,
+      "image_mismatches": 0,
+      "warnings": 0
+    },
+    "sources": null,
+    "warnings": [],
+    "fields": 35,
+    "pins": 9,
+    "bom": 6,
+    "interfaces": 2
+  },
+  "env-sensor-hub": {
+    "durations_seconds": [
+      0.544,
+      0.518,
+      0.604
+    ],
+    "normalized_hashes": [
+      "efabfb2088e2b0eb909033e29d2e002402e118b2de18c7dd611fd79640038e93",
+      "efabfb2088e2b0eb909033e29d2e002402e118b2de18c7dd611fd79640038e93",
+      "efabfb2088e2b0eb909033e29d2e002402e118b2de18c7dd611fd79640038e93"
+    ],
+    "repeatable": true,
+    "stats": {
+      "fields_total": 39,
+      "fields_extracted": 36,
+      "fields_conflict": 3,
+      "fields_missing": 0,
+      "fields_approved": 0,
+      "fields_edited": 0,
+      "open_items": 3,
+      "bom_lines": 19,
+      "bom_parts": 32,
+      "pins": 16,
+      "interfaces": 5,
+      "files_parsed": 8,
+      "files_pending_ai": 1,
+      "files_ai_read": 0,
+      "fields_ai_suggested": 0,
+      "image_mismatches": 0,
+      "warnings": 3
+    },
+    "sources": null,
+    "warnings": [
+      {
+        "code": "engineering_check",
+        "message": "Power does not add up: input current 400 mA at 12 V is 4.8 W, but power consumption is 3.5 W max. One of them is wrong, or the current is a peak / inrush value: say which before publishing both.",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "power.consumption",
+          "power.input_current"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "7643ef11d1cf"
+      },
+      {
+        "code": "engineering_check",
+        "message": "Input range 10 V to 30 V is outside the input range of U4 (TPS54202DDCR, 4.5-28 V per the BOM).",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "power.input_voltage"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "64ba63a0b4f3"
+      },
+      {
+        "code": "engineering_check",
+        "message": "KSZ8081RNACA is rated 0 \u00b0C to 70 \u00b0C (KSZ8081RNA.pdf), narrower than the product's operating range of -40 \u00b0C to 85 \u00b0C.",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "environmental.operating_temperature",
+          "component.KSZ8081RNACA.environmental.operating_temperature"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "8214cd4d919f"
+      }
+    ],
+    "fields": 39,
+    "pins": 16,
+    "bom": 19,
+    "interfaces": 5
+  },
+  "env-sensor-hub-correct": {
+    "durations_seconds": [
+      0.656,
+      0.581,
+      0.572
+    ],
+    "normalized_hashes": [
+      "5a13026e8a63fb843aabc6124dae2a712b474669763bd234bbfa729761847f04",
+      "5a13026e8a63fb843aabc6124dae2a712b474669763bd234bbfa729761847f04",
+      "5a13026e8a63fb843aabc6124dae2a712b474669763bd234bbfa729761847f04"
+    ],
+    "repeatable": true,
+    "stats": {
+      "fields_total": 50,
+      "fields_extracted": 50,
+      "fields_conflict": 0,
+      "fields_missing": 0,
+      "fields_approved": 0,
+      "fields_edited": 0,
+      "open_items": 0,
+      "bom_lines": 20,
+      "bom_parts": 34,
+      "pins": 16,
+      "interfaces": 5,
+      "files_parsed": 8,
+      "files_pending_ai": 1,
+      "files_ai_read": 0,
+      "fields_ai_suggested": 0,
+      "image_mismatches": 0,
+      "warnings": 0
+    },
+    "sources": null,
+    "warnings": [],
+    "fields": 50,
+    "pins": 16,
+    "bom": 20,
+    "interfaces": 5
+  },
+  "rs485-gateway": {
+    "durations_seconds": [
+      0.564,
+      0.534,
+      0.595
+    ],
+    "normalized_hashes": [
+      "516bb0e356a66db09fc76e325ff5558d3de29237894e3348d1b38798ef2b4d76",
+      "516bb0e356a66db09fc76e325ff5558d3de29237894e3348d1b38798ef2b4d76",
+      "516bb0e356a66db09fc76e325ff5558d3de29237894e3348d1b38798ef2b4d76"
+    ],
+    "repeatable": true,
+    "stats": {
+      "fields_total": 39,
+      "fields_extracted": 38,
+      "fields_conflict": 1,
+      "fields_missing": 0,
+      "fields_approved": 0,
+      "fields_edited": 0,
+      "open_items": 1,
+      "bom_lines": 13,
+      "bom_parts": 21,
+      "pins": 11,
+      "interfaces": 4,
+      "files_parsed": 8,
+      "files_pending_ai": 1,
+      "files_ai_read": 0,
+      "fields_ai_suggested": 0,
+      "image_mismatches": 0,
+      "warnings": 3
+    },
+    "sources": null,
+    "warnings": [
+      {
+        "code": "engineering_check",
+        "message": "Power does not add up: input current 160 mA at 24 V is 3.84 W, but power consumption is 2 W max. One of them is wrong, or the current is a peak / inrush value: say which before publishing both.",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "power.consumption",
+          "power.input_current"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "5416521f55c4"
+      },
+      {
+        "code": "engineering_check",
+        "message": "Input TVS D1 (SMBJ36A) has a stand-off of 36 V, the same as the rated maximum input of 36 V: no margin for supply tolerance. Check whether the maximum input should be derated or the TVS raised, and what surge level the input really survives.",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "power.input_voltage"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "cf59e1f41203"
+      },
+      {
+        "code": "engineering_check",
+        "message": "The files claim an isolation rating (max 2.5 kV, IGW-485C_Datasheet.pdf) and isolated signals (J2.GND_ISO), but the BOM has no isolator, isolated transceiver or isolated DC-DC converter. Confirm the board is really isolated before publishing an isolation rating.",
+        "file_name": null,
+        "locator": null,
+        "fields": [
+          "protection.isolation"
+        ],
+        "resolution": null,
+        "resolved_by": null,
+        "id": "df5bb1cff0af"
+      }
+    ],
+    "fields": 39,
+    "pins": 11,
+    "bom": 13,
+    "interfaces": 4,
+    "evaluation": {
+      "fields": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 26,
+        "predicted": 26,
+        "gold": 26
+      },
+      "numeric_fidelity": 1.0,
+      "numeric": {
+        "correct": 16,
+        "total": 16
+      },
+      "status_detection": {
+        "correct": 1,
+        "total": 1
+      },
+      "pins": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 11,
+        "predicted": 11,
+        "gold": 11
+      },
+      "bom": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 13,
+        "predicted": 13,
+        "gold": 13
+      },
+      "dnp": {
+        "correct": true,
+        "expected": [
+          "R7"
+        ],
+        "got": [
+          "R7"
+        ]
+      },
+      "interfaces": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 4,
+        "predicted": 4,
+        "gold": 4
+      },
+      "errors": []
+    }
+  }
+}

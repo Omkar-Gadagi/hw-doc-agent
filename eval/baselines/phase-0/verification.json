@@ -1,0 +1,14 @@
+{
+  "phase": 0,
+  "status": "complete",
+  "tests": {"passed": 247, "failed": 0, "skipped": 0, "errors": 0, "seconds": 64.84, "junit": "test-results.xml"},
+  "database": "hwdoc_phase0_20261219_02",
+  "first_attempt_database": "hwdoc_phase0_20261219_01",
+  "first_attempt": "Sandboxed run interrupted after connection stall, no test result",
+  "migrations": "passed through existing test fixture and model metadata comparison",
+  "original_fingerprint_changes": 0,
+  "databases_retained": true,
+  "application_code_modified": false,
+  "live_models_evaluated": false,
+  "phase_1_started": false
+}

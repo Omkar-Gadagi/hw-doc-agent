@@ -1,0 +1,11 @@
+{
+  "dataset_id": "env-sensor-hub-correct",
+  "product_family": "environmental_sensor",
+  "product_group": "env-sensor-hub",
+  "difficulty": "L2",
+  "source_directory": "../../../samples/env-sensor-hub-correct",
+  "golden": null,
+  "annotation_status": "pending_review",
+  "dataset_version": "1.0",
+  "split": "development"
+}

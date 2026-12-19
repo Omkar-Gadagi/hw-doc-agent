@@ -1,0 +1,11 @@
+{
+  "dataset_id": "company-style-bmu",
+  "product_family": "battery_management",
+  "product_group": "company-style-bmu",
+  "difficulty": "L4",
+  "source_directory": "../../../samples/company-style-bmu",
+  "golden": null,
+  "annotation_status": "pending_review",
+  "dataset_version": "1.0",
+  "split": "development"
+}

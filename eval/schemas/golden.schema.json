@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Golden reference (legacy compatible)",
+  "type": "object",
+  "required": ["fields"],
+  "properties": {
+    "fields": {"type": "object", "additionalProperties": {
+      "type": "object",
+      "properties": {
+        "value": {"type": "object"},
+        "status": {"type": "string"},
+        "criticality": {"type": "string"},
+        "expected_sources": {"type": "array", "items": {"type": "object"}}
+      }
+    }}
+  }
+}

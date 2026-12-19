@@ -1,0 +1,1642 @@
+{
+  "schema_version": "1.3",
+  "generated_at": "2026-12-19T14:04:36.505209Z",
+  "fields": {
+    "compliance.certifications": {
+      "key": "compliance.certifications",
+      "label": "Certifications",
+      "category": "compliance",
+      "value": "IEC 61010-1, EN 55032 Class A, RoHS",
+      "display": "IEC 61010-1, EN 55032 Class A, RoHS",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "IEC 61010-1, EN 55032 Class A, RoHS",
+          "display": "IEC 61010-1, EN 55032 Class A, RoHS",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=15",
+            "raw_text": "Applicable Standards: IEC 61010-1, EN 55032 Class A, RoHS",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.humidity": {
+      "key": "environmental.humidity",
+      "label": "Humidity",
+      "category": "environmental",
+      "value": {
+        "min": 10.0,
+        "typ": null,
+        "max": 90.0,
+        "unit": "%RH"
+      },
+      "display": "10 \u2013 90 %RH",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": 10.0,
+            "typ": null,
+            "max": 90.0,
+            "unit": "%RH"
+          },
+          "display": "10 \u2013 90 %RH",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=4",
+            "raw_text": "Relative Humidity (non-condensing) | 10 | 90 | % RH",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "non-condensing"
+        }
+      ],
+      "note": null,
+      "conditions": "non-condensing"
+    },
+    "environmental.ip_rating": {
+      "key": "environmental.ip_rating",
+      "label": "Ingress protection",
+      "category": "environmental",
+      "value": "IP20",
+      "display": "IP20",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "IP20",
+          "display": "IP20",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=13",
+            "raw_text": "Degree of Protection: IP20",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.operating_temperature": {
+      "key": "environmental.operating_temperature",
+      "label": "Operating temperature",
+      "category": "environmental",
+      "value": {
+        "min": -30.0,
+        "typ": null,
+        "max": 70.0,
+        "unit": "degC"
+      },
+      "display": "-30 \u2013 70\u00b0C",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": {
+            "min": -30.0,
+            "typ": null,
+            "max": 70.0,
+            "unit": "degC"
+          },
+          "display": "-30 \u2013 70\u00b0C",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=2",
+            "raw_text": "Working Temperature | -30 | +70 | \u02daC",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "environmental.storage_temperature": {
+      "key": "environmental.storage_temperature",
+      "label": "Storage temperature",
+      "category": "environmental",
+      "value": {
+        "min": -40.0,
+        "typ": null,
+        "max": 85.0,
+        "unit": "degC"
+      },
+      "display": "-40 \u2013 85\u00b0C",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": -40.0,
+            "typ": null,
+            "max": 85.0,
+            "unit": "degC"
+          },
+          "display": "-40 \u2013 85\u00b0C",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=3",
+            "raw_text": "Storage Temperature | -40 | +85 | \u02daC",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "firmware.setting.can_baudrate": {
+      "key": "firmware.setting.can_baudrate",
+      "label": "CAN Baudrate",
+      "category": "setting",
+      "value": {
+        "min": null,
+        "typ": 500000.0,
+        "max": null,
+        "unit": "bps"
+      },
+      "display": "500 kbps",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 500000.0,
+            "max": null,
+            "unit": "bps"
+          },
+          "display": "500 kbps",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=2",
+            "raw_text": "P01 | CAN Baudrate | 500 | 125 / 250 / 500 | kbps",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "125 / 250 / 500 kbps"
+        }
+      ],
+      "note": null,
+      "conditions": "125 / 250 / 500 kbps"
+    },
+    "firmware.setting.cell_over_voltage_limit": {
+      "key": "firmware.setting.cell_over_voltage_limit",
+      "label": "Cell over-voltage limit",
+      "category": "setting",
+      "value": {
+        "min": null,
+        "typ": 3.65,
+        "max": null,
+        "unit": "V"
+      },
+      "display": "3.65 V",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 3.65,
+            "max": null,
+            "unit": "V"
+          },
+          "display": "3.65 V",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=3",
+            "raw_text": "P02 | Cell over-voltage limit | 3.65 | 3.00 - 4.30 | V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "3.00 - 4.30 V"
+        }
+      ],
+      "note": null,
+      "conditions": "3.00 - 4.30 V"
+    },
+    "firmware.setting.cell_under_voltage_limit": {
+      "key": "firmware.setting.cell_under_voltage_limit",
+      "label": "Cell under-voltage limit",
+      "category": "setting",
+      "value": {
+        "min": null,
+        "typ": 2.8,
+        "max": null,
+        "unit": "V"
+      },
+      "display": "2.8 V",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 2.8,
+            "max": null,
+            "unit": "V"
+          },
+          "display": "2.8 V",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=4",
+            "raw_text": "P03 | Cell under-voltage limit | 2.80 | 2.00 - 3.50 | V",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "2.00 - 3.50 V"
+        }
+      ],
+      "note": null,
+      "conditions": "2.00 - 3.50 V"
+    },
+    "firmware.setting.over_temperature_limit": {
+      "key": "firmware.setting.over_temperature_limit",
+      "label": "Over-temperature limit",
+      "category": "setting",
+      "value": {
+        "min": null,
+        "typ": 60.0,
+        "max": null,
+        "unit": "degC"
+      },
+      "display": "60\u00b0C",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 60.0,
+            "max": null,
+            "unit": "degC"
+          },
+          "display": "60\u00b0C",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=5",
+            "raw_text": "P04 | Over-temperature limit | 60 | 40 - 80 | \u00b0C",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "40 - 80 \u00b0C"
+        }
+      ],
+      "note": null,
+      "conditions": "40 - 80 \u00b0C"
+    },
+    "firmware.version": {
+      "key": "firmware.version",
+      "label": "Firmware version",
+      "category": "firmware",
+      "value": "3.4.0",
+      "display": "3.4.0",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "3.4.0",
+          "display": "3.4.0",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=3;row=1",
+            "raw_text": "Firmware Version | 3.4.0",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "interface.can.bitrate": {
+      "key": "interface.can.bitrate",
+      "label": "CAN bitrate",
+      "category": "interface",
+      "value": {
+        "min": null,
+        "typ": 500000.0,
+        "max": null,
+        "unit": "bps"
+      },
+      "display": "500 kbps",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 500000.0,
+            "max": null,
+            "unit": "bps"
+          },
+          "display": "500 kbps",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=5;row=2",
+            "raw_text": "P01 | CAN Baudrate | 500 | 125 / 250 / 500 | kbps",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "range 125 / 250 / 500 kbps"
+        }
+      ],
+      "note": null,
+      "conditions": "range 125 / 250 / 500 kbps"
+    },
+    "mechanical.dimensions": {
+      "key": "mechanical.dimensions",
+      "label": "Dimensions",
+      "category": "mechanical",
+      "value": "145 \u00d7 90 \u00d7 40 mm",
+      "display": "145 \u00d7 90 \u00d7 40 mm",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "145 \u00d7 90 \u00d7 40 mm",
+          "display": "145 \u00d7 90 \u00d7 40 mm",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=11",
+            "raw_text": "Overall Dimensions: 145 mm (L) x 90 mm (W) x 40 mm (H)",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "mechanical.mounting": {
+      "key": "mechanical.mounting",
+      "label": "Mounting",
+      "category": "mechanical",
+      "value": "DIN rail, 35 mm",
+      "display": "DIN rail, 35 mm",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "DIN rail, 35 mm",
+          "display": "DIN rail, 35 mm",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=14",
+            "raw_text": "Mounting Arrangement: DIN rail, 35 mm",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "mechanical.weight": {
+      "key": "mechanical.weight",
+      "label": "Weight",
+      "category": "mechanical",
+      "value": {
+        "min": null,
+        "typ": 350.0,
+        "max": null,
+        "unit": "g"
+      },
+      "display": "350 g",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 350.0,
+            "max": null,
+            "unit": "g"
+          },
+          "display": "350 g",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=12",
+            "raw_text": "Net Weight: approx. 350 gms",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "pcb.layers": {
+      "key": "pcb.layers",
+      "label": "PCB copper layers",
+      "category": "mechanical",
+      "value": {
+        "min": null,
+        "typ": 4.0,
+        "max": null,
+        "unit": "layers"
+      },
+      "display": "4 layers",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 4.0,
+            "max": null,
+            "unit": "layers"
+          },
+          "display": "4 layers",
+          "source": {
+            "file_id": "6a1daf89-d483-5e5f-8955-2ad0dcf0abf8",
+            "file_name": "BMU200_Gerber_RevB2.zip",
+            "file_kind": "gerber",
+            "locator": "copper files",
+            "raw_text": "BMU200-B_Cu.gbl, BMU200-F_Cu.gtl, BMU200-In1_Cu.g2, BMU200-In2_Cu.g3",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "pcb.size": {
+      "key": "pcb.size",
+      "label": "PCB size",
+      "category": "mechanical",
+      "value": "140 \u00d7 85 mm",
+      "display": "140 \u00d7 85 mm",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "140 \u00d7 85 mm",
+          "display": "140 \u00d7 85 mm",
+          "source": {
+            "file_id": "6a1daf89-d483-5e5f-8955-2ad0dcf0abf8",
+            "file_name": "BMU200_Gerber_RevB2.zip",
+            "file_kind": "gerber",
+            "locator": "file=BMU200-Edge_Cuts.gm1",
+            "raw_text": "board outline in BMU200-Edge_Cuts.gm1",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "power.consumption": {
+      "key": "power.consumption",
+      "label": "Power consumption",
+      "category": "power",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 25.0,
+        "unit": "W"
+      },
+      "display": "max 25 W",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 25.0,
+            "unit": "W"
+          },
+          "display": "max 25 W",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=5",
+            "raw_text": "3 | Power Consumption | \u2264 25 W",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "power.input_current": {
+      "key": "power.input_current",
+      "label": "Input current",
+      "category": "power",
+      "value": {
+        "min": null,
+        "typ": null,
+        "max": 1.2,
+        "unit": "A"
+      },
+      "display": "max 1.2 A",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": null,
+            "max": 1.2,
+            "unit": "A"
+          },
+          "display": "max 1.2 A",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=4",
+            "raw_text": "2 | Current Consumption | Max. 1,200 mA | With all relays ON",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "With all relays ON"
+        }
+      ],
+      "note": null,
+      "conditions": "With all relays ON"
+    },
+    "power.input_voltage": {
+      "key": "power.input_voltage",
+      "label": "Input voltage",
+      "category": "power",
+      "value": {
+        "min": 18.0,
+        "typ": 48.0,
+        "max": 60.0,
+        "unit": "V"
+      },
+      "display": "18 \u2013 60 (typ 48) V",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": {
+            "min": 18.0,
+            "typ": 48.0,
+            "max": 60.0,
+            "unit": "V"
+          },
+          "display": "18 \u2013 60 (typ 48) V",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=3",
+            "raw_text": "1 | Supply Voltage | 18 V to 60 V DC (nominal 48 V) | From battery bank",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "From battery bank"
+        },
+        {
+          "value": {
+            "min": 18.0,
+            "typ": null,
+            "max": 60.0,
+            "unit": "V"
+          },
+          "display": "18 \u2013 60 V",
+          "source": {
+            "file_id": "6fe16c11-2bc7-50b8-98ab-39c8e2eb72b9",
+            "file_name": "Functional_Requirements_BMU.pdf",
+            "file_kind": "existing_doc",
+            "locator": "page=1",
+            "raw_text": "3.3 The unit shall accept a supply voltage of 18 V to 60 V DC.",
+            "method": "sentence",
+            "confidence": 0.6
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": "From battery bank"
+    },
+    "processor.mcu": {
+      "key": "processor.mcu",
+      "label": "Processor / MCU",
+      "category": "processor",
+      "value": "NXP S32K144, Cortex-M4F",
+      "display": "NXP S32K144, Cortex-M4F",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "NXP S32K144, Cortex-M4F",
+          "display": "NXP S32K144, Cortex-M4F",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=3;row=2",
+            "raw_text": "Controller | NXP S32K144, Cortex-M4F",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.model": {
+      "key": "product.model",
+      "label": "Model / part number",
+      "category": "product",
+      "value": "BMU-200",
+      "display": "BMU-200",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "BMU-200",
+          "display": "BMU-200",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=3;row=2",
+            "raw_text": "Model No. | BMU-200",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.name": {
+      "key": "product.name",
+      "label": "Product name",
+      "category": "product",
+      "value": "Battery Monitoring Unit",
+      "display": "Battery Monitoring Unit",
+      "status": "extracted",
+      "required": true,
+      "observations": [
+        {
+          "value": "Battery Monitoring Unit",
+          "display": "Battery Monitoring Unit",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=3;row=1",
+            "raw_text": "Product Title | Battery Monitoring Unit",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "product.revision": {
+      "key": "product.revision",
+      "label": "Hardware revision",
+      "category": "product",
+      "value": "B2",
+      "display": "B2",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "B2",
+          "display": "B2",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=3;row=3",
+            "raw_text": "Hardware Version | B2",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "protection.esd": {
+      "key": "protection.esd",
+      "label": "ESD protection",
+      "category": "protection",
+      "value": "\u00b18 kV contact, \u00b115 kV air",
+      "display": "\u00b18 kV contact, \u00b115 kV air",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "\u00b18 kV contact, \u00b115 kV air",
+          "display": "\u00b18 kV contact, \u00b115 kV air",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=7",
+            "raw_text": "5 | ESD Immunity | \u00b18 kV contact, \u00b115 kV air | As per IEC 61000-4-2",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "As per IEC 61000-4-2"
+        }
+      ],
+      "note": null,
+      "conditions": "As per IEC 61000-4-2"
+    },
+    "protection.isolation": {
+      "key": "protection.isolation",
+      "label": "Isolation voltage",
+      "category": "protection",
+      "value": {
+        "min": null,
+        "typ": 1500.0,
+        "max": null,
+        "unit": "V"
+      },
+      "display": "1.5 kV",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 1500.0,
+            "max": null,
+            "unit": "V"
+          },
+          "display": "1.5 kV",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=6",
+            "raw_text": "4 | Dielectric Strength | 1.5 kVrms for 1 minute | Between CAN and supply",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "RMS, for 1 minute; Between CAN and supply"
+        }
+      ],
+      "note": null,
+      "conditions": "RMS, for 1 minute; Between CAN and supply"
+    },
+    "spec.accuracy_of_cell_voltage_measurement": {
+      "key": "spec.accuracy_of_cell_voltage_measurement",
+      "label": "Accuracy of cell voltage measurement",
+      "category": "other",
+      "value": {
+        "min": -5.0,
+        "typ": null,
+        "max": 5.0,
+        "unit": "mV"
+      },
+      "display": "\u00b15 mV",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": -5.0,
+            "typ": null,
+            "max": 5.0,
+            "unit": "mV"
+          },
+          "display": "\u00b15 mV",
+          "source": {
+            "file_id": "6fe16c11-2bc7-50b8-98ab-39c8e2eb72b9",
+            "file_name": "Functional_Requirements_BMU.pdf",
+            "file_kind": "existing_doc",
+            "locator": "page=1;line=13",
+            "raw_text": "Accuracy of cell voltage measurement: +/-5 mV",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.alm_led_red": {
+      "key": "spec.alm_led_red",
+      "label": "ALM LED (red)",
+      "category": "other",
+      "value": "ON: Cell voltage or temperature out of limits",
+      "display": "ON: Cell voltage or temperature out of limits",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "ON: Cell voltage or temperature out of limits",
+          "display": "ON: Cell voltage or temperature out of limits",
+          "source": {
+            "file_id": "089a599b-1933-5b5e-9327-7b86caebcd0b",
+            "file_name": "Product Operation.docx",
+            "file_kind": "existing_doc",
+            "locator": "table=3;row=4",
+            "raw_text": "ALM | Red | ON | Cell voltage or temperature out of limits",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.can_termination": {
+      "key": "spec.can_termination",
+      "label": "CAN termination",
+      "category": "other",
+      "value": "120 ohm, fitted, enabled by jumper JP1",
+      "display": "120 ohm, fitted, enabled by jumper JP1",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "120 ohm, fitted, enabled by jumper JP1",
+          "display": "120 ohm, fitted, enabled by jumper JP1",
+          "source": {
+            "file_id": "6fe16c11-2bc7-50b8-98ab-39c8e2eb72b9",
+            "file_name": "Functional_Requirements_BMU.pdf",
+            "file_kind": "existing_doc",
+            "locator": "page=1;line=15",
+            "raw_text": "CAN termination: 120 ohm, fitted, enabled by jumper JP1",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.cell_voltage_inputs": {
+      "key": "spec.cell_voltage_inputs",
+      "label": "Cell voltage inputs",
+      "category": "other",
+      "value": "16 channels, 0 to 5 V",
+      "display": "16 channels, 0 to 5 V",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "16 channels, 0 to 5 V",
+          "display": "16 channels, 0 to 5 V",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=9",
+            "raw_text": "6 | Cell voltage inputs | 16 channels, 0 to 5 V | Differential",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "Differential"
+        }
+      ],
+      "note": null,
+      "conditions": "Differential"
+    },
+    "spec.node_address": {
+      "key": "spec.node_address",
+      "label": "Node address",
+      "category": "other",
+      "value": {
+        "min": null,
+        "typ": 16.0,
+        "max": null,
+        "unit": null
+      },
+      "display": "16",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": {
+            "min": null,
+            "typ": 16.0,
+            "max": null,
+            "unit": null
+          },
+          "display": "16",
+          "source": {
+            "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+            "file_name": "Firmware Requirement Spec BMU200.docx",
+            "file_kind": "spec_sheet",
+            "locator": "text;line=8",
+            "raw_text": "Node address: 16",
+            "method": "text_pattern",
+            "confidence": 0.8
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.pwr_led_green": {
+      "key": "spec.pwr_led_green",
+      "label": "PWR LED (green)",
+      "category": "other",
+      "value": "ON: Supply present",
+      "display": "ON: Supply present",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "ON: Supply present",
+          "display": "ON: Supply present",
+          "source": {
+            "file_id": "089a599b-1933-5b5e-9327-7b86caebcd0b",
+            "file_name": "Product Operation.docx",
+            "file_kind": "existing_doc",
+            "locator": "table=3;row=2",
+            "raw_text": "PWR | Green | ON | Supply present",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.relay_contact_rating": {
+      "key": "spec.relay_contact_rating",
+      "label": "Relay contact rating",
+      "category": "other",
+      "value": "5 A continuous, 10 A peak at 30 V DC",
+      "display": "5 A continuous, 10 A peak at 30 V DC",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "5 A continuous, 10 A peak at 30 V DC",
+          "display": "5 A continuous, 10 A peak at 30 V DC",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=11",
+            "raw_text": "8 | Relay contact rating | 5 A continuous, 10 A peak at 30 V DC | 2 nos.",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "2 nos."
+        }
+      ],
+      "note": null,
+      "conditions": "2 nos."
+    },
+    "spec.run_led_green": {
+      "key": "spec.run_led_green",
+      "label": "RUN LED (green)",
+      "category": "other",
+      "value": "Blinking at 1 Hz: Normal operation",
+      "display": "Blinking at 1 Hz: Normal operation",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "Blinking at 1 Hz: Normal operation",
+          "display": "Blinking at 1 Hz: Normal operation",
+          "source": {
+            "file_id": "089a599b-1933-5b5e-9327-7b86caebcd0b",
+            "file_name": "Product Operation.docx",
+            "file_kind": "existing_doc",
+            "locator": "table=3;row=3",
+            "raw_text": "RUN | Green | Blinking at 1 Hz | Normal operation",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    },
+    "spec.supply_voltage_for_sensors": {
+      "key": "spec.supply_voltage_for_sensors",
+      "label": "Supply voltage for sensors",
+      "category": "other",
+      "value": "5 V \u00b1 5 %, 100 mA max",
+      "display": "5 V \u00b1 5 %, 100 mA max",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "5 V \u00b1 5 %, 100 mA max",
+          "display": "5 V \u00b1 5 %, 100 mA max",
+          "source": {
+            "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+            "file_name": "HRS_BMU200_Rev1.3.docx",
+            "file_kind": "spec_sheet",
+            "locator": "table=4;row=10",
+            "raw_text": "7 | Supply voltage for sensors | 5 V \u00b1 5 %, 100 mA max | On J3",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": "On J3"
+        }
+      ],
+      "note": null,
+      "conditions": "On J3"
+    },
+    "spec.sw1_button": {
+      "key": "spec.sw1_button",
+      "label": "SW1 button",
+      "category": "other",
+      "value": "Press for 5 seconds: Clears a latched alarm",
+      "display": "Press for 5 seconds: Clears a latched alarm",
+      "status": "extracted",
+      "required": false,
+      "observations": [
+        {
+          "value": "Press for 5 seconds: Clears a latched alarm",
+          "display": "Press for 5 seconds: Clears a latched alarm",
+          "source": {
+            "file_id": "089a599b-1933-5b5e-9327-7b86caebcd0b",
+            "file_name": "Product Operation.docx",
+            "file_kind": "existing_doc",
+            "locator": "table=4;row=2",
+            "raw_text": "SW1 | Press for 5 seconds | Clears a latched alarm",
+            "method": "deterministic",
+            "confidence": 1.0
+          },
+          "conditions": null
+        }
+      ],
+      "note": null,
+      "conditions": null
+    }
+  },
+  "bom": [
+    {
+      "refs": [
+        "U1"
+      ],
+      "quantity": 1,
+      "value": null,
+      "mpn": "FS32K144HAT0MLHT",
+      "manufacturer": "NXP",
+      "footprint": "LQFP-64",
+      "description": "MCU Cortex-M4F 80 MHz",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=5",
+        "raw_text": "1 | MCU Cortex-M4F 80 MHz | NXP | FS32K144HAT0MLHT | U1 | 1 | LQFP-64",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U2"
+      ],
+      "quantity": 1,
+      "value": null,
+      "mpn": "ISO1042DWR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "SOIC-16",
+      "description": "Isolated CAN transceiver",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=6",
+        "raw_text": "2 | Isolated CAN transceiver | Texas Instruments | ISO1042DWR | U2 | 1 | SOIC-16",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "U3"
+      ],
+      "quantity": 1,
+      "value": null,
+      "mpn": "LM5164DDAR",
+      "manufacturer": "Texas Instruments",
+      "footprint": "HSOIC-8",
+      "description": "Buck regulator 65 V input",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=7",
+        "raw_text": "3 | Buck regulator 65 V input | Texas Instruments | LM5164DDAR | U3 | 1 | HSOIC-8",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "R20"
+      ],
+      "quantity": 1,
+      "value": null,
+      "mpn": "RC1206FR-07120RL",
+      "manufacturer": "Yageo",
+      "footprint": "1206",
+      "description": "Resistor 120R 1% CAN termination",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=8",
+        "raw_text": "4 | Resistor 120R 1% CAN termination | Yageo | RC1206FR-07120RL | R20 | 1 | 1206",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C7"
+      ],
+      "quantity": 5,
+      "value": null,
+      "mpn": "GRM188R72A104KA35D",
+      "manufacturer": "Murata",
+      "footprint": "0603",
+      "description": "Capacitor 100nF 100V",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=9",
+        "raw_text": "5 | Capacitor 100nF 100V | Murata | GRM188R72A104KA35D | C1 to C4, C7 | 5 | 0603",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "refs": [
+        "K1",
+        "K2"
+      ],
+      "quantity": 2,
+      "value": null,
+      "mpn": "G5Q-1A-DC5",
+      "manufacturer": "Omron",
+      "footprint": "THT",
+      "description": "Relay 5 A, 5 V coil",
+      "dnp": false,
+      "source": {
+        "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+        "file_name": "BMU200_Bill of Material.xlsx",
+        "file_kind": "bom",
+        "locator": "sheet=BMU-200 B2;row=10",
+        "raw_text": "6 | Relay 5 A, 5 V coil | Omron | G5Q-1A-DC5 | K1 & K2 | 2 | THT",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "pins": [
+    {
+      "connector": "J1",
+      "pin": "1",
+      "signal": "VBAT+",
+      "direction": "power",
+      "voltage": null,
+      "function": null,
+      "notes": "Battery positive",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=6;row=2",
+        "raw_text": "1 | VBAT+ | Battery positive",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J1",
+      "pin": "2",
+      "signal": "VBAT-",
+      "direction": "power",
+      "voltage": null,
+      "function": null,
+      "notes": "Battery negative",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=6;row=3",
+        "raw_text": "2 | VBAT- | Battery negative",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "1",
+      "signal": "CAN_H",
+      "direction": "unknown",
+      "voltage": null,
+      "function": null,
+      "notes": "CAN high",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=7;row=2",
+        "raw_text": "1 | CAN_H | CAN high",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "2",
+      "signal": "CAN_L",
+      "direction": "unknown",
+      "voltage": null,
+      "function": null,
+      "notes": "CAN low",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=7;row=3",
+        "raw_text": "2 | CAN_L | CAN low",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J2",
+      "pin": "3",
+      "signal": "CAN_GND",
+      "direction": "ground",
+      "voltage": null,
+      "function": null,
+      "notes": "Isolated CAN ground",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=7;row=4",
+        "raw_text": "3 | CAN_GND | Isolated CAN ground",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "1",
+      "signal": "5V_SENS",
+      "direction": "power",
+      "voltage": null,
+      "function": null,
+      "notes": "Sensor supply",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=8;row=2",
+        "raw_text": "1 | 5V_SENS | Sensor supply",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "2",
+      "signal": "NTC1",
+      "direction": "unknown",
+      "voltage": null,
+      "function": null,
+      "notes": "Temperature sensor 1",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=8;row=3",
+        "raw_text": "2 | NTC1 | Temperature sensor 1",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "3",
+      "signal": "NTC2",
+      "direction": "unknown",
+      "voltage": null,
+      "function": null,
+      "notes": "Temperature sensor 2",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=8;row=4",
+        "raw_text": "3 | NTC2 | Temperature sensor 2",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "connector": "J3",
+      "pin": "4",
+      "signal": "GND",
+      "direction": "ground",
+      "voltage": null,
+      "function": null,
+      "notes": "Sensor return",
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=8;row=5",
+        "raw_text": "4 | GND | Sensor return",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "interfaces": [
+    {
+      "type": "Power",
+      "connector": "J1",
+      "signals": [
+        "VBAT+",
+        "VBAT-"
+      ],
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=6;row=2",
+        "raw_text": "1 | VBAT+ | Battery positive",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "type": "CAN",
+      "connector": "J2",
+      "signals": [
+        "CAN_H",
+        "CAN_L"
+      ],
+      "source": {
+        "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+        "file_name": "HRS_BMU200_Rev1.3.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=7;row=2",
+        "raw_text": "1 | CAN_H | CAN high",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "tables": [
+    {
+      "kind": "wiring",
+      "title": "BMU-200 INTERCONNECTION / WIRING DETAILS",
+      "columns": [
+        "Wire No.",
+        "From",
+        "To",
+        "Wire Colour",
+        "Wire Size (sq.mm)",
+        "Remarks"
+      ],
+      "rows": [
+        [
+          "W1",
+          "Battery +",
+          "J1-1 (VBAT+)",
+          "Red",
+          "1.5",
+          "Through 2 A fuse"
+        ],
+        [
+          "W2",
+          "Battery -",
+          "J1-2 (VBAT-)",
+          "Black",
+          "1.5",
+          ""
+        ],
+        [
+          "W3",
+          "CAN_H of controller",
+          "J2-1 (CAN_H)",
+          "Yellow",
+          "0.5",
+          "Twisted with W4"
+        ],
+        [
+          "W4",
+          "CAN_L of controller",
+          "J2-2 (CAN_L)",
+          "Green",
+          "0.5",
+          "Twisted with W3"
+        ]
+      ],
+      "source": {
+        "file_id": "e36d667b-2bdd-57a1-8f60-82b6df4c3b2d",
+        "file_name": "Wiring Diagram Details.xlsx",
+        "file_kind": "spec_sheet",
+        "locator": "sheet=Interconnection;row=3",
+        "raw_text": "Wire No. | From | To | Wire Colour | Wire Size (sq.mm) | Remarks",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    },
+    {
+      "kind": "requirements",
+      "title": "2 Functional Requirements",
+      "columns": [
+        "Req. ID",
+        "Requirement",
+        "Priority"
+      ],
+      "rows": [
+        [
+          "FW-001",
+          "The firmware shall sample all 16 cell voltages every 100 ms.",
+          "High"
+        ],
+        [
+          "FW-002",
+          "The firmware shall open relay K1 when any cell exceeds 3.65 V.",
+          "High"
+        ],
+        [
+          "FW-003",
+          "The firmware shall send the pack status on CAN ID 0x180.",
+          "High"
+        ]
+      ],
+      "source": {
+        "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+        "file_name": "Firmware Requirement Spec BMU200.docx",
+        "file_kind": "spec_sheet",
+        "locator": "table=4;row=1",
+        "raw_text": "Req. ID | Requirement | Priority",
+        "method": "deterministic",
+        "confidence": 1.0
+      }
+    }
+  ],
+  "files": [
+    {
+      "file_id": "3457c642-ca6d-5f26-b487-128e66f54a48",
+      "name": "BMU200_Bill of Material.xlsx",
+      "kind": "bom",
+      "sha256": "ea1873b9b56b5eba91d6e9635ad37c9b59b2713a018c38d203f60dfce26d10d8",
+      "status": "parsed",
+      "role": "product",
+      "message": "6 item(s) read"
+    },
+    {
+      "file_id": "e36d667b-2bdd-57a1-8f60-82b6df4c3b2d",
+      "name": "Wiring Diagram Details.xlsx",
+      "kind": "spec_sheet",
+      "sha256": "998a34301d22a14f4fab4fde6d1d625805ab06bb769a76f9bfbb6e4254863e92",
+      "status": "parsed",
+      "role": "product",
+      "message": "1 item(s) read"
+    },
+    {
+      "file_id": "6a1daf89-d483-5e5f-8955-2ad0dcf0abf8",
+      "name": "BMU200_Gerber_RevB2.zip",
+      "kind": "gerber",
+      "sha256": "225d047c9969358e2a0b1ca1084e6921c29629685203eb9ab3af4b22e4332bff",
+      "status": "parsed",
+      "role": "product",
+      "message": "Gerber set: 8 file(s), 4 copper, 1 drill"
+    },
+    {
+      "file_id": "21b5326e-e3c5-5250-885a-0109935d0430",
+      "name": "Firmware Requirement Spec BMU200.docx",
+      "kind": "spec_sheet",
+      "sha256": "07235e9789dd6f6e892d189c5c89f839e4ba79d91639ab9000322f38cb87c11d",
+      "status": "parsed",
+      "role": "product",
+      "message": "9 item(s) read"
+    },
+    {
+      "file_id": "6dc594d5-656f-5575-a148-817a59af5279",
+      "name": "HRS_BMU200_Rev1.3.docx",
+      "kind": "spec_sheet",
+      "sha256": "972314863578c52f6a5da92dc64f483a9d9dabe9a1b9f75150d1574aad54894a",
+      "status": "parsed",
+      "role": "product",
+      "message": "28 item(s) read"
+    },
+    {
+      "file_id": "089a599b-1933-5b5e-9327-7b86caebcd0b",
+      "name": "Product Operation.docx",
+      "kind": "existing_doc",
+      "sha256": "50c74be91ef38e67e3735b580e5ca1f35408f7f0bca434c7810b5e78cef69e09",
+      "status": "parsed",
+      "role": "product",
+      "message": "4 item(s) read"
+    },
+    {
+      "file_id": "6fe16c11-2bc7-50b8-98ab-39c8e2eb72b9",
+      "name": "Functional_Requirements_BMU.pdf",
+      "kind": "existing_doc",
+      "sha256": "032c8571bda1c3a4878836a5ce7754508109a6ab44ac5f1979cf534bbe80e6d8",
+      "status": "parsed",
+      "role": "product",
+      "message": "3 item(s) read"
+    }
+  ],
+  "images": [],
+  "warnings": [],
+  "left_out": [],
+  "stats": {
+    "fields_total": 35,
+    "fields_extracted": 35,
+    "fields_conflict": 0,
+    "fields_missing": 0,
+    "fields_approved": 0,
+    "fields_edited": 0,
+    "open_items": 0,
+    "bom_lines": 6,
+    "bom_parts": 11,
+    "pins": 9,
+    "interfaces": 2,
+    "files_parsed": 7,
+    "files_pending_ai": 0,
+    "files_ai_read": 0,
+    "fields_ai_suggested": 0,
+    "image_mismatches": 0,
+    "warnings": 0
+  }
+}
