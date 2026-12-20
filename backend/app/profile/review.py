@@ -28,9 +28,10 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.extractors.fields import value_from_text
+from app.extractors.fields import value_and_note, value_from_text
 from app.profile.catalog import BY_KEY, FieldDef
 from app.profile.checks import refresh as refresh_checks
+from app.profile.conditions import parse_conditions
 from app.profile.reading import mentions
 from app.profile.schema import (
     AI_METHODS,
@@ -167,11 +168,14 @@ def _apply_one(f: ProfileField, d: Decision) -> ProfileField:
         f.observations = [chosen] + [o for o in f.observations if o is not chosen]
         f.value, f.display = chosen.value, chosen.display
         f.conditions = chosen.conditions
+        f.measurement_condition = chosen.measurement_condition
         f.status = FieldStatus.APPROVED
         f.note = f"{who} chose {chosen.source.file_name}"
     elif d.action == "edit":
         value, display = parse_manual(f.key, f, d.input or "")
         manual = Observation(
+            measurement_condition=parse_conditions(d.input or ""),
+            conditions=value_and_note(field_def(f.key), d.input or "", None)[2],
             value=value,
             display=display,
             source=Provenance(
@@ -185,6 +189,8 @@ def _apply_one(f: ProfileField, d: Decision) -> ProfileField:
         )
         f.observations = [manual, *f.observations]
         f.value, f.display = value, display
+        f.conditions = manual.conditions
+        f.measurement_condition = manual.measurement_condition
         f.status = FieldStatus.EDITED
         f.note = f"Edited by {who}"
     elif d.action == "not_applicable":

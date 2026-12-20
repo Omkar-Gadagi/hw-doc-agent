@@ -40,6 +40,9 @@ class ProjectFile(UUIDPkMixin, Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     kind: Mapped[FileKind] = mapped_column(StrEnumType(FileKind))
+    classification_origin: Mapped[str] = mapped_column(
+        String(16), default="filename", server_default="legacy"
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     project: Mapped["Project"] = relationship(back_populates="files")

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_JWT_SECRET = "dev-secret-change-me"
@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     vlm_max_tokens: int = 1500
     vlm_max_side: int = 1280  # px of the whole-board image sent to the vision model
     vlm_zoom: bool = True  # re-read every part from a full-resolution close-up
+    vlm_max_pages: int = Field(6, ge=1, le=200)
+    pdf_min_text_chars: int = Field(40, ge=0)
+    pdf_max_pages: int = Field(200, ge=1)
     llm_timeout_seconds: float = 180.0
     llm_max_tokens: int = 1200
     llm_temperature: float = 0.3

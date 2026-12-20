@@ -437,11 +437,14 @@ def _read_csv(path: Path, delimiter: str | None) -> Table:
 def _read_xlsx(path: Path) -> list[Table]:
     from openpyxl import load_workbook
 
-    wb = load_workbook(path, read_only=True, data_only=True)
+    wb = load_workbook(path, read_only=False, data_only=True)
     tables = []
     try:
         for ws in wb.worksheets:
             rows = [[cell(c) for c in r] for r in ws.iter_rows(values_only=True)]
+            from app.extractors.table_layout import resolve_merged_headers
+
+            rows = resolve_merged_headers(ws, rows)
             while rows and not any(rows[-1]):
                 rows.pop()
             if rows:

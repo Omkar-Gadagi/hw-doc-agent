@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.extractors.base import ExtractionResult, InputFile
+from app.extractors.requirements import (
+    INACTIVE_SECTION,
+    extract_document_revision,
+    extract_requirement_id,
+)
 from app.extractors.sentences import extract_sentences
 from app.extractors.table_parsers import parse_tables
 from app.extractors.tabular import Table
@@ -203,17 +208,45 @@ def extract_document(file: InputFile) -> ExtractionResult:
         )
         return res
     title, n_table = "", 0
-    lines: list[str] = []
-    for b in blocks:
+    revision = extract_document_revision("\n".join(b.text for b in blocks[:15]))
+    section: list[tuple[int, str]] = []
+    inactive_level: int | None = None
+    for index, b in enumerate(blocks, start=1):
+        if b.kind == "heading":
+            if inactive_level is not None and b.level <= inactive_level:
+                inactive_level = None
+            if INACTIVE_SECTION.search(b.text):
+                inactive_level = b.level or 1
+            section = [(level, text) for level, text in section if level < b.level]
+            section.append((b.level, b.text))
+        if inactive_level is not None:
+            continue
+        start = len(res.fields)
+        prior_pins, prior_bom, prior_tables = len(res.pins), len(res.bom), len(res.tables)
         if b.kind != "table":
             title = b.text
-            lines += b.text.splitlines() if b.kind == "para" else [""]
-            continue
-        n_table += 1
-        if is_document_control(b.rows):
-            continue
-        t = Table(f"table {n_table}", b.rows, f"table={n_table}", title=title[:160])
-        parse_tables(file, t, res, kv_catalog_only=False)
-    extract_kv_lines(file, lines, res, locator_prefix="text;", keep_unknown=True)
-    extract_sentences(file, "\n".join(lines), res, "text")
+            if b.kind == "para":
+                locator = f"block={index};paragraph={index}"
+                extract_kv_lines(
+                    file, b.text.splitlines(), res, locator_prefix=locator + ";", keep_unknown=True
+                )
+                extract_sentences(file, b.text, res, locator)
+        else:
+            n_table += 1
+            if is_document_control(b.rows):
+                continue
+            t = Table(
+                f"table {n_table}", b.rows, f"block={index};table={n_table}", title=title[:160]
+            )
+            parse_tables(file, t, res, kv_catalog_only=False)
+        for extracted in res.fields[start:]:
+            extracted.source.section = " / ".join(text for _, text in section) or None
+            extracted.source.requirement_id = extract_requirement_id(
+                extracted.source.raw_text or b.text
+            )
+            extracted.source.source_revision = revision
+        for item in [*res.pins[prior_pins:], *res.bom[prior_bom:], *res.tables[prior_tables:]]:
+            item.source.section = " / ".join(text for _, text in section) or None
+            item.source.requirement_id = extract_requirement_id(item.source.raw_text)
+            item.source.source_revision = revision
     return res

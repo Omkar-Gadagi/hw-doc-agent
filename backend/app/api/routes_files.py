@@ -13,7 +13,9 @@ from app.api.deps import (
     get_project_or_404,
 )
 from app.core.storage import FileTooLargeError
+from app.extractors.classification import classify_content
 from app.models import ProjectFile
+from app.models.file import FileKind
 from app.schemas.api import (
     DuplicateFile,
     FileOut,
@@ -81,6 +83,7 @@ def upload_files(
             result.duplicates.append(DuplicateFile(filename=name, existing_file_id=existing))
             continue
 
+        classification = classify_content(storage.path(key), detect_kind(name).value, "filename")
         row = ProjectFile(
             id=file_id,
             project_id=project.id,
@@ -89,7 +92,8 @@ def upload_files(
             content_type=upload.content_type,
             size_bytes=size,
             sha256=sha,
-            kind=detect_kind(name),
+            kind=FileKind(classification.kind),
+            classification_origin=classification.origin,
         )
         db.add(row)
         db.commit()
@@ -113,6 +117,7 @@ def _get_file_or_404(db: DbSession, file_id: uuid.UUID) -> ProjectFile:
 def update_file(file_id: uuid.UUID, body: FileUpdate, db: DbSession, _: CurrentUser) -> ProjectFile:
     row = _get_file_or_404(db, file_id)
     row.kind = body.kind
+    row.classification_origin = "manual"
     db.commit()
     db.refresh(row)
     return row

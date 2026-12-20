@@ -202,6 +202,23 @@ def read_value(
     if text is None or not str(text).strip():
         return Reading(None)
     s = normalize(str(text), dimension)
+    tolerance = re.fullmatch(
+        r"\s*([-+]?\d+(?:\.\d+)?)\s*([A-Za-z°µΩ]+)\s*±\s*(\d+(?:\.\d+)?)\s*%\s*", s
+    )
+    if tolerance:
+        nominal, raw_unit, percent = tolerance.groups()
+        base, kind = plain_unit(raw_unit)
+        if dimension is not None:
+            from app.profile.units import in_dimension
+
+            if not in_dimension(base, dimension):
+                return Reading(None)
+        n, unit = to_canonical(float(nominal), base, dimension)
+        spread = abs(n) * float(percent) / 100
+        return Reading(
+            Measure(min=n - spread, typ=n, max=n + spread, unit=unit),
+            ", ".join(x for x in (kind, f"±{percent}%") if x),
+        )
     masked = _STANDARD.sub(lambda m: " " * len(m.group(0)), s)
     kinds: list[str] = []
     qs = _quantities(masked, dimension, kinds)

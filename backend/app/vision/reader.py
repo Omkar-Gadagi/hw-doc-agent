@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pymupdf
 
+from app.extractors.pdf_layout import classify_pdf_pages
 from app.vision import prompts
 from app.vision.schema import PageText, VisionReading
 
@@ -39,11 +40,15 @@ def image_png(path: Path, max_side: int = MAX_SIDE) -> tuple[bytes, int, int]:
     return pix.tobytes("png"), pix.width, pix.height
 
 
-def pdf_pages_png(path: Path, max_pages: int = MAX_PAGES) -> list[tuple[int, bytes]]:
+def pdf_pages_png(
+    path: Path, max_pages: int = MAX_PAGES, page_numbers: set[int] | None = None
+) -> list[tuple[int, bytes]]:
     out = []
     with pymupdf.open(path) as doc:
         for i, page in enumerate(doc):
-            if i >= max_pages:
+            if page_numbers is not None and i + 1 not in page_numbers:
+                continue
+            if len(out) >= max_pages:
                 break
             zoom = min(2.0, MAX_SIDE / max(page.rect.width, page.rect.height))
             pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
@@ -150,9 +155,20 @@ def zoom_in(path: Path, reading: VisionReading, w: int, h: int, call: VisionCall
     return n
 
 
-def read_pages(path: Path, call: VisionCall, max_pages: int = MAX_PAGES) -> list[PageText]:
+def read_pages(
+    path: Path,
+    call: VisionCall,
+    max_pages: int = MAX_PAGES,
+    min_text_chars: int = 40,
+    pdf_max_pages: int = 200,
+) -> list[PageText]:
     pages = []
-    for n, png in pdf_pages_png(path, max_pages):
+    candidates = {
+        p["page"]
+        for p in classify_pdf_pages(path, min_text_chars, pdf_max_pages)
+        if p["status"] == "pending_ai"
+    }
+    for n, png in pdf_pages_png(path, max_pages, candidates):
         text = _FENCE.sub("", call(prompts.PAGE.format(page=n), png).strip()).strip()
         pages.append(PageText(page=n, text=text))
     return pages

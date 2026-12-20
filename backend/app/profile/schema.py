@@ -12,7 +12,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 
-SCHEMA_VERSION = "1.3"  # 1.1: images; 1.2: check resolutions, left_out; 1.3: kept tables
+from app.profile.conditions import MeasurementCondition
+
+SCHEMA_VERSION = "1.4"  # Optional structured provenance and source/page accounting.
 
 
 class Method(StrEnum):
@@ -32,6 +34,10 @@ AI_METHODS = frozenset({Method.OCR, Method.LLM, Method.VISION, Method.SENTENCE})
 
 
 class Provenance(BaseModel):
+    coordinates: dict = Field(default_factory=dict)
+    section: str | None = None
+    requirement_id: str | None = None
+    source_revision: str | None = None
     file_id: uuid.UUID | None = None  # None for manual edits made at Gate 1
     file_name: str
     file_kind: str
@@ -57,6 +63,7 @@ Value = Measure | bool | int | float | str
 
 
 class Observation(BaseModel):
+    measurement_condition: MeasurementCondition | None = None
     """One reading of a field from one place in one file."""
 
     value: Value
@@ -75,6 +82,7 @@ class FieldStatus(StrEnum):
 
 
 class ProfileField(BaseModel):
+    measurement_condition: MeasurementCondition | None = None
     key: str  # "power.input_voltage", "component.MAX3485.power.input_voltage"
     label: str
     category: str
@@ -139,6 +147,9 @@ class SourceFileStatus(StrEnum):
 
 
 class SourceFile(BaseModel):
+    classification_origin: str = "legacy"
+    classification_reason: str | None = None
+    pages: list[dict] = Field(default_factory=list)
     file_id: uuid.UUID
     name: str
     kind: str

@@ -23,4 +23,9 @@ def extract_spreadsheet(file: InputFile) -> ExtractionResult:
             # Spec sheets: any row "label | value" is useful; elsewhere only known fields.
             kv_catalog_only=file.kind != "spec_sheet",
         )
+    if file.path.suffix.lower() in {".xlsx", ".xlsm"}:
+        from app.extractors.table_layout import inspect_workbook
+
+        for code, message, locator in inspect_workbook(file.path):
+            res.warn(code, message, file, locator)
     return res

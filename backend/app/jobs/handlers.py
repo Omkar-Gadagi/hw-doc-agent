@@ -11,6 +11,7 @@ from app.docs import review as doc_review
 from app.docs.generator import Figure, Snippet, generate, write_section
 from app.docs.templates import TEMPLATES
 from app.extractors.base import InputFile
+from app.extractors.pdf_layout import classify_pdf_pages
 from app.jobs import queue
 from app.jobs.context import JobContext
 from app.jobs.registry import register
@@ -24,20 +25,39 @@ from app.retrieval.store import IndexedFile, index_project, search
 from app.services import documents as docsvc
 from app.services.profiles import decisions_of, extracted_profile, save_decisions
 from app.vision import prompts as vision_prompts
-from app.vision.reader import VisionParseError, has_text_layer, read_image, read_pages
+from app.vision.reader import VisionParseError, read_image, read_pages
 from app.vision.schema import VisionAnalysis
 
 IMAGE_KINDS = {"product_image", "pcb_image"}
 
 
-def _vision_by_file(s, project_id) -> dict[str, VisionAnalysis]:
+def _vision_by_file(s, project_id, settings=None) -> dict[str, VisionAnalysis]:
     """Stored vision readings that are still current, by file id."""
     rows = s.scalars(
         select(ImageAnalysis).where(
             ImageAnalysis.project_id == project_id, ImageAnalysis.status == "ok"
         )
     ).all()
-    return {str(r.file_id): VisionAnalysis.model_validate(r.result) for r in rows if r.result}
+    return {
+        str(r.file_id): VisionAnalysis.model_validate(r.result)
+        for r in rows
+        if r.result
+        and (
+            settings is None
+            or (
+                r.model == settings.vlm_model
+                and r.prompt_version == vision_prompts.PROMPT_VERSION
+                and r.result.get("processing_config")
+                == {
+                    "vlm_max_pages": settings.vlm_max_pages,
+                    "pdf_min_text_chars": settings.pdf_min_text_chars,
+                    "pdf_max_pages": settings.pdf_max_pages,
+                    "vlm_max_side": settings.vlm_max_side,
+                    "vlm_zoom": settings.vlm_zoom,
+                }
+            )
+        )
+    }
 
 
 @register("extract_profile", description="Extract a HardwareProfile from the project's files")
@@ -48,28 +68,35 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
         rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
         project = s.get(Project, ctx.project_id)
         precedence = (project.settings or {}).get("precedence") if project else None
-        vision = _vision_by_file(s, ctx.project_id)
+        vision = _vision_by_file(s, ctx.project_id, ctx.settings)
     if not rows:
         raise ValueError("Upload files before extracting a profile")
 
     inputs = []
     for f in rows:
         path = ctx.storage.path(f.storage_key)
-        if path.is_file():
-            inputs.append(
-                InputFile(
-                    file_id=f.id,
-                    name=f.original_name,
-                    kind=f.kind.value,
-                    sha256=f.sha256,
-                    path=path,
-                )
+        inputs.append(
+            InputFile(
+                file_id=f.id,
+                name=f.original_name,
+                kind=f.kind.value,
+                sha256=f.sha256,
+                path=path,
+                classification_origin=f.classification_origin,
             )
+        )
 
     def on_file(i: int, total: int, name: str) -> None:
         ctx.progress(5 + int(85 * i / max(total, 1)), f"Reading {name}")
 
-    profile = build_profile(inputs, on_file=on_file, precedence=precedence, vision=vision)
+    profile = build_profile(
+        inputs,
+        on_file=on_file,
+        precedence=precedence,
+        vision=vision,
+        pdf_max_pages=ctx.settings.pdf_max_pages,
+        pdf_min_text_chars=ctx.settings.pdf_min_text_chars,
+    )
     ctx.progress(95, "Saving profile version")
 
     with ctx.session() as s:
@@ -111,14 +138,21 @@ def extract_profile(ctx: JobContext) -> dict[str, Any]:
     }
 
 
-def _needs_vision(f: ProjectFile, path) -> str | None:
+def _needs_vision(f: ProjectFile, path, min_text_chars=40, max_pages=200) -> str | None:
     """'image' or 'pages' if the vision model should read this file, else None."""
     if f.kind.value in IMAGE_KINDS:
         return "image"
     name = f.original_name.lower()
     if name.endswith(".pdf") and f.kind.value != "schematic":
         try:
-            return None if has_text_layer(path) else "pages"
+            return (
+                "pages"
+                if any(
+                    p["status"] == "pending_ai"
+                    for p in classify_pdf_pages(path, min_text_chars, max_pages)
+                )
+                else None
+            )
         except Exception:
             return None
     return None
@@ -138,6 +172,13 @@ def analyze_images(ctx: JobContext) -> dict[str, Any]:
         raise ValueError("analyze_images needs a project")
     force = bool(ctx.payload.get("force"))
     model = ctx.settings.vlm_model
+    processing_config = {
+        "vlm_max_pages": ctx.settings.vlm_max_pages,
+        "pdf_min_text_chars": ctx.settings.pdf_min_text_chars,
+        "pdf_max_pages": ctx.settings.pdf_max_pages,
+        "vlm_max_side": ctx.settings.vlm_max_side,
+        "vlm_zoom": ctx.settings.vlm_zoom,
+    }
     with ctx.session() as s:
         rows = s.scalars(select(ProjectFile).where(ProjectFile.project_id == ctx.project_id)).all()
         done = {
@@ -149,7 +190,11 @@ def analyze_images(ctx: JobContext) -> dict[str, Any]:
     todo = []
     for f in rows:
         path = ctx.storage.path(f.storage_key)
-        kind = _needs_vision(f, path) if path.is_file() else None
+        kind = (
+            _needs_vision(f, path, ctx.settings.pdf_min_text_chars, ctx.settings.pdf_max_pages)
+            if path.is_file()
+            else None
+        )
         if kind is None:
             continue
         prev = done.get(f.id)
@@ -159,6 +204,7 @@ def analyze_images(ctx: JobContext) -> dict[str, Any]:
             and prev.sha256 == f.sha256
             and prev.model == model
             and prev.prompt_version == vision_prompts.PROMPT_VERSION
+            and (prev.result or {}).get("processing_config") == processing_config
         )
         if force or not current:
             todo.append((f, path, kind))
@@ -198,8 +244,15 @@ def analyze_images(ctx: JobContext) -> dict[str, Any]:
                     model=model,
                     prompt_version=vision_prompts.PROMPT_VERSION,
                     type="pages",
-                    pages=read_pages(path, call),
+                    pages=read_pages(
+                        path,
+                        call,
+                        ctx.settings.vlm_max_pages,
+                        ctx.settings.pdf_min_text_chars,
+                        ctx.settings.pdf_max_pages,
+                    ),
                 )
+            analysis.processing_config = processing_config
             result = analysis.model_dump(mode="json")
             analyzed += 1
         except VisionParseError as exc:  # the model answered, but not usable: keep going

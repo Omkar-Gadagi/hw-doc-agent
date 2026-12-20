@@ -72,6 +72,7 @@ class PageText(BaseModel):
 
 
 class VisionAnalysis(BaseModel):
+    processing_config: dict = Field(default_factory=dict)
     """One file read by the vision model. Stored in image_analyses.result."""
 
     file_id: uuid.UUID

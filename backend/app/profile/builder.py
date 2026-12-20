@@ -4,20 +4,25 @@ so it runs the same in the worker, in tests and in the evaluation harness."""
 import re
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from app.extractors.base import ExtractionResult, InputFile, RawField
+from app.extractors.classification import classify_content
 from app.extractors.firmware import extract_firmware
 from app.extractors.gerber import FAB_EXT, extract_gerber, is_gerber_zip
 from app.extractors.markdown import extract_markdown
 from app.extractors.pdf import extract_pdf, first_page_text
+from app.extractors.pdf_layout import classify_pdf_pages
 from app.extractors.pictures import count_pictures
 from app.extractors.spreadsheet import extract_spreadsheet
 from app.extractors.wordhtml import HTML_EXT, WORD_EXT, extract_document
 from app.profile.catalog import CATALOG, match_label
 from app.profile.checks import refresh as refresh_checks
+from app.profile.conditions import parse_conditions
 from app.profile.interfaces import derive_interfaces
 from app.profile.precedence import Overrides, rank
+from app.profile.provenance import normalize_locator
 from app.profile.schema import (
     AI_METHODS,
     BomLine,
@@ -136,10 +141,14 @@ def _from_transcript(file: InputFile, analysis: VisionAnalysis) -> ExtractionRes
 
 
 def _extract(
-    file: InputFile, role: str, analysis: VisionAnalysis | None = None
+    file: InputFile, role: str, analysis: VisionAnalysis | None = None, pdf_max_pages: int = 200
 ) -> tuple[ExtractionResult, SourceFileStatus, str | None]:
     ext = file.path.suffix.lower()
     is_component = role.startswith("component:")
+    if not file.path.is_file():
+        result = ExtractionResult()
+        result.warn("unreadable_file", "Source file is missing from storage", file)
+        return result, SourceFileStatus.FAILED, "Source file is missing from storage"
 
     if file.kind in IMAGE_KINDS:
         if analysis is not None and analysis.type == "image":
@@ -177,7 +186,11 @@ def _extract(
                 "Schematic PDFs are not read yet",
             )
         # A component's pinout / ordering table is not the product's pin map or BOM.
-        res, has_text = extract_pdf(file, allow_pins=not is_component, allow_bom=not is_component)
+        res, has_text = extract_pdf(
+            file, allow_pins=not is_component, allow_bom=not is_component, max_pages=pdf_max_pages
+        )
+        if has_text and analysis is not None and analysis.type == "pages":
+            res.extend(_from_transcript(file, analysis))
         if not has_text:
             if analysis is not None and analysis.type == "pages":
                 n = len(analysis.pages)
@@ -232,7 +245,13 @@ def _merge_fields(
         observations = sorted(
             (
                 Observation(
-                    value=f.value, display=f.display, source=f.source, conditions=f.conditions
+                    value=f.value,
+                    display=f.display,
+                    source=f.source,
+                    conditions=f.conditions,
+                    measurement_condition=parse_conditions(
+                        f.source.raw_text + " " + (f.conditions or "")
+                    ),
                 )
                 for f in items
             ),
@@ -281,6 +300,7 @@ def _merge_fields(
                 ),
                 None,
             ),
+            measurement_condition=winner.measurement_condition,
         )
     return fields
 
@@ -335,6 +355,8 @@ def build_profile(
     on_file: Callable[[int, int, str], None] | None = None,
     precedence: Overrides | None = None,
     vision: dict[str, VisionAnalysis] | None = None,
+    pdf_max_pages: int = 200,
+    pdf_min_text_chars: int = 40,
 ) -> HardwareProfile:
     """on_file(index, total, name) is called before each file (progress reporting).
     precedence: per-project overrides of the source order, {category: [file kinds]}.
@@ -358,6 +380,8 @@ def build_profile(
     tables: list[KeptTable] = []
     mpns: list[str] = []
     for i, file in enumerate(ordered):
+        classification = classify_content(file.path, file.kind, file.classification_origin)
+        file = replace(file, kind=classification.kind)
         if on_file:
             on_file(i, len(ordered), file.name)
         role = "product"
@@ -376,7 +400,9 @@ def build_profile(
         if analysis is not None and analysis.type == "image" and file.kind in IMAGE_KINDS:
             analyzed.append((file, analysis))
         try:
-            res, status, message = _extract(file, role, analysis)
+            res, status, message = _extract(file, role, analysis, pdf_max_pages)
+            if any(w.code == "unreadable_file" for w in res.warnings):
+                status = SourceFileStatus.FAILED
         except Exception as exc:  # one bad file must not sink the whole profile
             res, status, message = ExtractionResult(), SourceFileStatus.FAILED, str(exc)[:300]
             warnings.append(
@@ -437,6 +463,8 @@ def build_profile(
         mpns += [b.mpn for b in res.bom if b.mpn]
         sources.append(
             SourceFile(
+                classification_origin=classification.origin,
+                classification_reason=classification.reason,
                 file_id=file.file_id,
                 name=file.name,
                 kind=file.kind,
@@ -478,6 +506,39 @@ def build_profile(
         images=images,
         warnings=warnings,
     )
+    for source in profile.files:
+        original = next(f for f in files if f.file_id == source.file_id)
+        if original.path.suffix.lower() == ".pdf" and source.status not in {
+            SourceFileStatus.FAILED,
+            SourceFileStatus.SKIPPED,
+        }:
+            try:
+                source.pages = classify_pdf_pages(original.path, pdf_min_text_chars, pdf_max_pages)
+                analysis = vision.get(str(source.file_id))
+                completed = (
+                    {p.page for p in analysis.pages}
+                    if (analysis and analysis.sha256 == source.sha256)
+                    else set()
+                )
+                for page in source.pages:
+                    if page["page"] in completed and page["status"] == "pending_ai":
+                        page["status"] = "ai_read"
+                if any(p["status"] == "pending_ai" for p in source.pages):
+                    source.status = SourceFileStatus.PENDING_AI
+                    profile.warnings.append(
+                        ExtractionWarning(
+                            code="pages_pending_ai",
+                            file_name=source.name,
+                            message="PDF pages need vision analysis; inspect page coverage",
+                        )
+                    )
+            except Exception as exc:
+                source.message = f"PDF page accounting failed: {type(exc).__name__}"
+    for field in profile.fields.values():
+        for observation in field.observations:
+            observation.source.coordinates.update(normalize_locator(observation.source.locator))
+    for item in [*profile.pins, *profile.bom, *profile.tables, *profile.interfaces]:
+        item.source.coordinates.update(normalize_locator(item.source.locator))
     refresh_checks(profile)
     profile.stats = count_stats(profile)
     return profile

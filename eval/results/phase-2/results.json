@@ -1,0 +1,1234 @@
+{
+  "schema_version": "1.0",
+  "python": "3.12.16",
+  "implementation_hashes": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "compare.py": "fa1dfcb7bb693b402a30c3e1c8dcae8ab9e9b1a55f90fb482db89195da1c487a",
+    "datasets.py": "6f99039d2f08077807e2bb8f6cb268bd0abbeadb194b258f02e90f5c5783209a",
+    "fingerprint.py": "b1dc8cad95f200821dd389e37d099aedd27f8aaf5c50c299e937e39a09f96688",
+    "metrics.py": "7507c8951d4cf5e83783bbf145afe7069ea1ce7b38dee8cdb0776a5820cc5a34",
+    "report.py": "244e406ed44437c0c5098a5c7c816932f3ce8de0d954af52b74692f6fd035e58",
+    "run.py": "c41f0dd715881a52ce1b4951a6261ff6bd88f5da9af9a6f63229db01c9e77854",
+    "schema.py": "2e81fc01e667f6e1bd55df66738715948366689c3006baad2607f45a139ff327",
+    "score.py": "d55e7560071f6fa2ceb328066cbf47d81876508a5ff55df65ca8f02f4e9f7d57"
+  },
+  "datasets": [
+    {
+      "dataset_id": "company-style-bmu",
+      "annotation_status": "pending_review",
+      "independent_accuracy_verified": false,
+      "manifest": {
+        "dataset_id": "company-style-bmu",
+        "product_family": "battery_management",
+        "product_group": "company-style-bmu",
+        "difficulty": "L4",
+        "source_directory": "../../../samples/company-style-bmu",
+        "golden": null,
+        "annotation_status": "pending_review",
+        "dataset_version": "1.0",
+        "split": "development",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "input_hashes": {
+        "BMU200_Bill of Material.xlsx": "ea1873b9b56b5eba91d6e9635ad37c9b59b2713a018c38d203f60dfce26d10d8",
+        "BMU200_Gerber_RevB2.zip": "225d047c9969358e2a0b1ca1084e6921c29629685203eb9ab3af4b22e4332bff",
+        "Firmware Requirement Spec BMU200.docx": "07235e9789dd6f6e892d189c5c89f839e4ba79d91639ab9000322f38cb87c11d",
+        "Functional_Requirements_BMU.pdf": "032c8571bda1c3a4878836a5ce7754508109a6ab44ac5f1979cf534bbe80e6d8",
+        "HRS_BMU200_Rev1.3.docx": "972314863578c52f6a5da92dc64f483a9d9dabe9a1b9f75150d1574aad54894a",
+        "Product Operation.docx": "50c74be91ef38e67e3735b580e5ca1f35408f7f0bca434c7810b5e78cef69e09",
+        "Wiring Diagram Details.xlsx": "998a34301d22a14f4fab4fde6d1d625805ab06bb769a76f9bfbb6e4254863e92"
+      },
+      "profile_hashes": [
+        "4e0b7a5312aea42ab00056322cdcf0d6a8efafcb5495effec656c5644dc3be7d",
+        "4e0b7a5312aea42ab00056322cdcf0d6a8efafcb5495effec656c5644dc3be7d",
+        "4e0b7a5312aea42ab00056322cdcf0d6a8efafcb5495effec656c5644dc3be7d"
+      ],
+      "repeatable": true,
+      "durations_seconds": [
+        1.8672370000276715,
+        0.39355069992598146,
+        0.42685010004788637
+      ],
+      "stats": {
+        "fields_total": 35,
+        "fields_extracted": 35,
+        "fields_conflict": 0,
+        "fields_missing": 0,
+        "fields_approved": 0,
+        "fields_edited": 0,
+        "open_items": 0,
+        "bom_lines": 6,
+        "bom_parts": 11,
+        "pins": 9,
+        "interfaces": 2,
+        "files_parsed": 7,
+        "files_pending_ai": 0,
+        "files_ai_read": 0,
+        "fields_ai_suggested": 0,
+        "image_mismatches": 0,
+        "warnings": 0
+      },
+      "source_coverage": [
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "c3efe95c-4869-5d30-8ebc-2f352a552fe7",
+          "name": "BMU200_Bill of Material.xlsx",
+          "kind": "bom",
+          "sha256": "ea1873b9b56b5eba91d6e9635ad37c9b59b2713a018c38d203f60dfce26d10d8",
+          "status": "parsed",
+          "role": "product",
+          "message": "6 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "0e2dc8b1-d5ac-534b-a046-1298ae8e7df7",
+          "name": "Wiring Diagram Details.xlsx",
+          "kind": "spec_sheet",
+          "sha256": "998a34301d22a14f4fab4fde6d1d625805ab06bb769a76f9bfbb6e4254863e92",
+          "status": "parsed",
+          "role": "product",
+          "message": "1 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "2269b760-2bdc-57c0-b230-ace9b28c2988",
+          "name": "BMU200_Gerber_RevB2.zip",
+          "kind": "gerber",
+          "sha256": "225d047c9969358e2a0b1ca1084e6921c29629685203eb9ab3af4b22e4332bff",
+          "status": "parsed",
+          "role": "product",
+          "message": "Gerber set: 8 file(s), 4 copper, 1 drill"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "eb25aa3a-7b04-5dae-a6f5-c1590ce6703f",
+          "name": "Firmware Requirement Spec BMU200.docx",
+          "kind": "spec_sheet",
+          "sha256": "07235e9789dd6f6e892d189c5c89f839e4ba79d91639ab9000322f38cb87c11d",
+          "status": "parsed",
+          "role": "product",
+          "message": "9 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "6273e135-8320-526c-9745-1f86e8e3d8f6",
+          "name": "HRS_BMU200_Rev1.3.docx",
+          "kind": "spec_sheet",
+          "sha256": "972314863578c52f6a5da92dc64f483a9d9dabe9a1b9f75150d1574aad54894a",
+          "status": "parsed",
+          "role": "product",
+          "message": "28 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "eaef2383-57c7-5e9c-a8b1-cfaeb99c30ff",
+          "name": "Product Operation.docx",
+          "kind": "existing_doc",
+          "sha256": "50c74be91ef38e67e3735b580e5ca1f35408f7f0bca434c7810b5e78cef69e09",
+          "status": "parsed",
+          "role": "product",
+          "message": "4 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "bd8a030e-58ed-5cba-bb41-6b5726b2ec10",
+          "name": "Functional_Requirements_BMU.pdf",
+          "kind": "existing_doc",
+          "sha256": "032c8571bda1c3a4878836a5ce7754508109a6ab44ac5f1979cf534bbe80e6d8",
+          "status": "parsed",
+          "role": "product",
+          "message": "3 item(s) read"
+        }
+      ],
+      "warnings": [],
+      "metrics": null
+    },
+    {
+      "dataset_id": "env-sensor-hub",
+      "annotation_status": "pending_review",
+      "independent_accuracy_verified": false,
+      "manifest": {
+        "dataset_id": "env-sensor-hub",
+        "product_family": "environmental_sensor",
+        "product_group": "env-sensor-hub",
+        "difficulty": "L2",
+        "source_directory": "../../../samples/env-sensor-hub",
+        "golden": null,
+        "annotation_status": "pending_review",
+        "dataset_version": "1.0",
+        "split": "development",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "input_hashes": {
+        "device_settings.ini": "3b98443502454dcef2eac1ebc0610ed9085f1c587d7e1339fa1ab7541d6c66a1",
+        "ESH-410_BOM_revA.csv": "25d3c851739c2317541db642f511c4bd4166b420096e2b0772d7d3238d5004ed",
+        "ESH-410_Datasheet_prelim.pdf": "8f7e137a4976057ee4c15ff78d99d7cdb970fcd1af9fa69f889ef9e91a108077",
+        "ESH-410_pinout.xlsx": "20b2e77511d6096041cbeb878f96304f1dc8c8f6bf0624cffdbbf282ea39e0c2",
+        "ESH-410_specifications.xlsx": "730771f61a68fbc0d87a1d83dede94559549a21a1ca841b2ead6a3dbb77f8a94",
+        "firmware_config.json": "64a61ad67e8e4f855518cd61609850e38f446b5076d6bb1e19223a7e29cffbe1",
+        "KSZ8081RNA.pdf": "168ee1fc19dccce43ce24ffdbd12c98a81dd90fc9f25f20d6f431eeb7f45b53a",
+        "PCB_top_revA.png": "8e3eaa1a8a265ea78fd2c33b7cca3dfa7cfdec4df3115560d2c67602612600b9",
+        "README.md": "723f66bb170d9f1cb9aed41b7d40cc1531f516b29384ab944e85a650280c1cc6"
+      },
+      "profile_hashes": [
+        "99f54c38096949daa71c00ceb67f445e923d6b82960cae017cba3abce34348b4",
+        "99f54c38096949daa71c00ceb67f445e923d6b82960cae017cba3abce34348b4",
+        "99f54c38096949daa71c00ceb67f445e923d6b82960cae017cba3abce34348b4"
+      ],
+      "repeatable": true,
+      "durations_seconds": [
+        0.995945900096558,
+        0.7958377000177279,
+        0.9072585999965668
+      ],
+      "stats": {
+        "fields_total": 39,
+        "fields_extracted": 36,
+        "fields_conflict": 3,
+        "fields_missing": 0,
+        "fields_approved": 0,
+        "fields_edited": 0,
+        "open_items": 3,
+        "bom_lines": 19,
+        "bom_parts": 32,
+        "pins": 16,
+        "interfaces": 5,
+        "files_parsed": 8,
+        "files_pending_ai": 1,
+        "files_ai_read": 0,
+        "fields_ai_suggested": 0,
+        "image_mismatches": 0,
+        "warnings": 3
+      },
+      "source_coverage": [
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "0f893cf6-261d-5ed1-9e48-97c90fa93b3a",
+          "name": "ESH-410_BOM_revA.csv",
+          "kind": "bom",
+          "sha256": "25d3c851739c2317541db642f511c4bd4166b420096e2b0772d7d3238d5004ed",
+          "status": "parsed",
+          "role": "product",
+          "message": "19 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "5518ecbb-bc23-5f30-b246-bdfc63dd2ec9",
+          "name": "ESH-410_pinout.xlsx",
+          "kind": "pin_mapping",
+          "sha256": "20b2e77511d6096041cbeb878f96304f1dc8c8f6bf0624cffdbbf282ea39e0c2",
+          "status": "parsed",
+          "role": "product",
+          "message": "16 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "d939a833-e24f-536b-b0a8-e0f38e990644",
+          "name": "ESH-410_specifications.xlsx",
+          "kind": "spec_sheet",
+          "sha256": "730771f61a68fbc0d87a1d83dede94559549a21a1ca841b2ead6a3dbb77f8a94",
+          "status": "parsed",
+          "role": "product",
+          "message": "20 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "668aa88b-68f6-5a0d-b9b3-d5912fa2cc1a",
+          "name": "PCB_top_revA.png",
+          "kind": "pcb_image",
+          "sha256": "8e3eaa1a8a265ea78fd2c33b7cca3dfa7cfdec4df3115560d2c67602612600b9",
+          "status": "pending_ai",
+          "role": "product",
+          "message": "Not read yet: run Analyze images"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "5159af05-67fa-581a-9f2a-d52eef243872",
+          "name": "README.md",
+          "kind": "readme",
+          "sha256": "723f66bb170d9f1cb9aed41b7d40cc1531f516b29384ab944e85a650280c1cc6",
+          "status": "parsed",
+          "role": "product",
+          "message": "6 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "f4211232-6e53-557c-a7e4-d215f172392b",
+          "name": "device_settings.ini",
+          "kind": "firmware_config",
+          "sha256": "3b98443502454dcef2eac1ebc0610ed9085f1c587d7e1339fa1ab7541d6c66a1",
+          "status": "parsed",
+          "role": "product",
+          "message": "3 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "c0d55a8c-6f2e-5abe-a611-af1bb6f254ac",
+          "name": "firmware_config.json",
+          "kind": "firmware_config",
+          "sha256": "64a61ad67e8e4f855518cd61609850e38f446b5076d6bb1e19223a7e29cffbe1",
+          "status": "parsed",
+          "role": "product",
+          "message": "11 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "f4b41ff3-90f0-51f6-bbcb-d3c311e9cc73",
+          "name": "ESH-410_Datasheet_prelim.pdf",
+          "kind": "datasheet",
+          "sha256": "8f7e137a4976057ee4c15ff78d99d7cdb970fcd1af9fa69f889ef9e91a108077",
+          "status": "parsed",
+          "role": "product",
+          "message": "7 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "b1a33a1c-e0e4-5182-b576-b9092f8766f0",
+          "name": "KSZ8081RNA.pdf",
+          "kind": "datasheet",
+          "sha256": "168ee1fc19dccce43ce24ffdbd12c98a81dd90fc9f25f20d6f431eeb7f45b53a",
+          "status": "parsed",
+          "role": "component:KSZ8081RNACA",
+          "message": "4 item(s) read"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "engineering_check",
+          "message": "Power does not add up: input current 400 mA at 12 V is 4.8 W, but power consumption is 3.5 W max. One of them is wrong, or the current is a peak / inrush value: say which before publishing both.",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "power.consumption",
+            "power.input_current"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "7643ef11d1cf"
+        },
+        {
+          "code": "engineering_check",
+          "message": "Input range 10 V to 30 V is outside the input range of U4 (TPS54202DDCR, 4.5-28 V per the BOM).",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "power.input_voltage"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "64ba63a0b4f3"
+        },
+        {
+          "code": "engineering_check",
+          "message": "KSZ8081RNACA is rated 0 °C to 70 °C (KSZ8081RNA.pdf), narrower than the product's operating range of -40 °C to 85 °C.",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "environmental.operating_temperature",
+            "component.KSZ8081RNACA.environmental.operating_temperature"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "8214cd4d919f"
+        }
+      ],
+      "metrics": null
+    },
+    {
+      "dataset_id": "env-sensor-hub-correct",
+      "annotation_status": "pending_review",
+      "independent_accuracy_verified": false,
+      "manifest": {
+        "dataset_id": "env-sensor-hub-correct",
+        "product_family": "environmental_sensor",
+        "product_group": "env-sensor-hub",
+        "difficulty": "L2",
+        "source_directory": "../../../samples/env-sensor-hub-correct",
+        "golden": null,
+        "annotation_status": "pending_review",
+        "dataset_version": "1.0",
+        "split": "development",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "input_hashes": {
+        "device_settings.ini": "3b98443502454dcef2eac1ebc0610ed9085f1c587d7e1339fa1ab7541d6c66a1",
+        "ESH-410_BOM_revA.csv": "136d7f9fe5b056be5b5dc001640a82cbf0c900a8d30186455cd1d62a6dfec71f",
+        "ESH-410_Datasheet_prelim.pdf": "893e682ea40264608928c04ec3533f6dd99b4b6e7229b615401ae8804ea823b1",
+        "ESH-410_pinout.xlsx": "07cab692ece97ea68637d38716b1c330cc426394bd2d057241016e5c0b8fddae",
+        "ESH-410_specifications.xlsx": "0693ab0db2746cd6d456db4cac4b2ae12b6993f00bdb26dfd94105c9acf7f5c7",
+        "firmware_config.json": "b80e082ec2bdc1b24e350861ebd7e78a2204586d8b5e2c29535f97a90af2a956",
+        "KSZ8081RNA.pdf": "e026b72215d32e3599977f4e1de0b2cfc5eb751b9a529b0c986cae00cc1824df",
+        "PCB_top_revA.png": "f7f34395b057ff08ea778a21487d551694b13c80d8f2ca42741cb7ccdb194ecd",
+        "README.md": "3467b3f731896a7e901afd1f6bf10ce6542539f9b9da5fbe1931a8d78b35ae31"
+      },
+      "profile_hashes": [
+        "474a518de7cc3e9b7ea81884630f4fa1a4550aa3999f1076e5895030c1fd62eb",
+        "474a518de7cc3e9b7ea81884630f4fa1a4550aa3999f1076e5895030c1fd62eb",
+        "474a518de7cc3e9b7ea81884630f4fa1a4550aa3999f1076e5895030c1fd62eb"
+      ],
+      "repeatable": true,
+      "durations_seconds": [
+        0.6802467999514192,
+        0.749336100067012,
+        1.0559679999714717
+      ],
+      "stats": {
+        "fields_total": 50,
+        "fields_extracted": 50,
+        "fields_conflict": 0,
+        "fields_missing": 0,
+        "fields_approved": 0,
+        "fields_edited": 0,
+        "open_items": 0,
+        "bom_lines": 20,
+        "bom_parts": 34,
+        "pins": 16,
+        "interfaces": 5,
+        "files_parsed": 8,
+        "files_pending_ai": 1,
+        "files_ai_read": 0,
+        "fields_ai_suggested": 0,
+        "image_mismatches": 0,
+        "warnings": 0
+      },
+      "source_coverage": [
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "60565077-e170-55c8-89d8-b8705fcdede3",
+          "name": "ESH-410_BOM_revA.csv",
+          "kind": "bom",
+          "sha256": "136d7f9fe5b056be5b5dc001640a82cbf0c900a8d30186455cd1d62a6dfec71f",
+          "status": "parsed",
+          "role": "product",
+          "message": "20 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "0a0f7337-741c-581f-b1b6-723afdf340b4",
+          "name": "ESH-410_pinout.xlsx",
+          "kind": "pin_mapping",
+          "sha256": "07cab692ece97ea68637d38716b1c330cc426394bd2d057241016e5c0b8fddae",
+          "status": "parsed",
+          "role": "product",
+          "message": "16 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "3c7342bf-1a8f-57bb-a4b0-51e091af59f1",
+          "name": "ESH-410_specifications.xlsx",
+          "kind": "spec_sheet",
+          "sha256": "0693ab0db2746cd6d456db4cac4b2ae12b6993f00bdb26dfd94105c9acf7f5c7",
+          "status": "parsed",
+          "role": "product",
+          "message": "30 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "c27593de-11fd-522a-a35b-b168351345a9",
+          "name": "PCB_top_revA.png",
+          "kind": "pcb_image",
+          "sha256": "f7f34395b057ff08ea778a21487d551694b13c80d8f2ca42741cb7ccdb194ecd",
+          "status": "pending_ai",
+          "role": "product",
+          "message": "Not read yet: run Analyze images"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "fc0eb000-03db-57ea-9c62-aa624b34e41c",
+          "name": "README.md",
+          "kind": "readme",
+          "sha256": "3467b3f731896a7e901afd1f6bf10ce6542539f9b9da5fbe1931a8d78b35ae31",
+          "status": "parsed",
+          "role": "product",
+          "message": "6 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "01bc9bc7-b441-569e-a5fd-b1ef2c41413d",
+          "name": "device_settings.ini",
+          "kind": "firmware_config",
+          "sha256": "3b98443502454dcef2eac1ebc0610ed9085f1c587d7e1339fa1ab7541d6c66a1",
+          "status": "parsed",
+          "role": "product",
+          "message": "3 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "3b35d926-7855-52da-aa10-d66bb7f94a85",
+          "name": "firmware_config.json",
+          "kind": "firmware_config",
+          "sha256": "b80e082ec2bdc1b24e350861ebd7e78a2204586d8b5e2c29535f97a90af2a956",
+          "status": "parsed",
+          "role": "product",
+          "message": "12 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "a60a42be-aa38-51cf-afc0-d451ec0eefef",
+          "name": "ESH-410_Datasheet_prelim.pdf",
+          "kind": "datasheet",
+          "sha256": "893e682ea40264608928c04ec3533f6dd99b4b6e7229b615401ae8804ea823b1",
+          "status": "parsed",
+          "role": "product",
+          "message": "7 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "e7114fef-653b-5fd6-ae37-40416b148efb",
+          "name": "KSZ8081RNA.pdf",
+          "kind": "datasheet",
+          "sha256": "e026b72215d32e3599977f4e1de0b2cfc5eb751b9a529b0c986cae00cc1824df",
+          "status": "parsed",
+          "role": "component:KSZ8081RNAIA-TR",
+          "message": "4 item(s) read"
+        }
+      ],
+      "warnings": [],
+      "metrics": null
+    },
+    {
+      "dataset_id": "rs485-gateway",
+      "annotation_status": "legacy_reference",
+      "independent_accuracy_verified": false,
+      "manifest": {
+        "dataset_id": "rs485-gateway",
+        "product_family": "industrial_gateway",
+        "product_group": "rs485-gateway",
+        "difficulty": "L2",
+        "source_directory": "../../../samples/rs485-gateway",
+        "golden": "../../golden/rs485-gateway.json",
+        "annotation_status": "legacy_reference",
+        "dataset_version": "1.0",
+        "split": "development",
+        "reviewer": null,
+        "reviewed_at": null
+      },
+      "input_hashes": {
+        "board_config.h": "3cf40db4381df268ecfd5b15f5bcfb9b28faf67a08ec5b267aabba9b66b34750",
+        "config.yaml": "0deab34084e52e7f8c1bc1218667e01cdb888064c4aa96ca3f5b1036666abeb6",
+        "connector_pinout.xlsx": "a11b049d48a281d5003fe5952d5999fbb6440e1ead8f714b16c039c9223dc4d4",
+        "electrical_specs.xlsx": "3f1d879cad255c7772efd8e72662cd482cdd9803349ee76d25201525007efb91",
+        "Gateway_BOM_revB.csv": "bc625fc643b003b93391546bec83baac7bad7b3951217289680957cfea2c7003",
+        "IGW-485C_Datasheet.pdf": "4893d0d042ce949b45d16fe597d1540c7aa3193c6a710e6799dd4960e512303b",
+        "MAX3485.pdf": "a7eedfeeb1e2bed6845eb7b7b8360eb7ed71774cb88ae292d622731bad6787c2",
+        "PCB_top.png": "9109e0445039200f5d7e7748e1360354d6f1c50b62eeb1f4d63c46b059f4e883",
+        "README.md": "7ff633ba0f67f8b868f570711278e0db1d9da4a0a14c25bee2f51996760f66cc"
+      },
+      "profile_hashes": [
+        "598b72ee78578abaeed66f8e33bee990d66824f2b23db1b2a5a43d34309618a6",
+        "598b72ee78578abaeed66f8e33bee990d66824f2b23db1b2a5a43d34309618a6",
+        "598b72ee78578abaeed66f8e33bee990d66824f2b23db1b2a5a43d34309618a6"
+      ],
+      "repeatable": true,
+      "durations_seconds": [
+        0.7006252999417484,
+        0.6588282999582589,
+        0.6725273999618366
+      ],
+      "stats": {
+        "fields_total": 39,
+        "fields_extracted": 38,
+        "fields_conflict": 1,
+        "fields_missing": 0,
+        "fields_approved": 0,
+        "fields_edited": 0,
+        "open_items": 1,
+        "bom_lines": 13,
+        "bom_parts": 21,
+        "pins": 11,
+        "interfaces": 4,
+        "files_parsed": 8,
+        "files_pending_ai": 1,
+        "files_ai_read": 0,
+        "fields_ai_suggested": 0,
+        "image_mismatches": 0,
+        "warnings": 3
+      },
+      "source_coverage": [
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "166d5de9-dadf-5a65-b227-22861798ec12",
+          "name": "Gateway_BOM_revB.csv",
+          "kind": "bom",
+          "sha256": "bc625fc643b003b93391546bec83baac7bad7b3951217289680957cfea2c7003",
+          "status": "parsed",
+          "role": "product",
+          "message": "13 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "0cb13ec3-a2d8-516f-9b4d-936a755e343f",
+          "name": "connector_pinout.xlsx",
+          "kind": "pin_mapping",
+          "sha256": "a11b049d48a281d5003fe5952d5999fbb6440e1ead8f714b16c039c9223dc4d4",
+          "status": "parsed",
+          "role": "product",
+          "message": "11 item(s) read"
+        },
+        {
+          "classification_origin": "content",
+          "classification_reason": "Recognized table headers",
+          "pages": [],
+          "file_id": "b6fb3c73-4261-5f01-92b2-9149a6645371",
+          "name": "electrical_specs.xlsx",
+          "kind": "spec_sheet",
+          "sha256": "3f1d879cad255c7772efd8e72662cd482cdd9803349ee76d25201525007efb91",
+          "status": "parsed",
+          "role": "product",
+          "message": "18 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "e872c5a8-f876-5f97-b2cb-3a7dacd1c287",
+          "name": "PCB_top.png",
+          "kind": "pcb_image",
+          "sha256": "9109e0445039200f5d7e7748e1360354d6f1c50b62eeb1f4d63c46b059f4e883",
+          "status": "pending_ai",
+          "role": "product",
+          "message": "Not read yet: run Analyze images"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "06882860-2fa5-5f5b-9d72-82f25375446b",
+          "name": "README.md",
+          "kind": "readme",
+          "sha256": "7ff633ba0f67f8b868f570711278e0db1d9da4a0a14c25bee2f51996760f66cc",
+          "status": "parsed",
+          "role": "product",
+          "message": "5 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "e2ab08ce-e3fb-5159-9f4c-476fe238b897",
+          "name": "board_config.h",
+          "kind": "firmware_config",
+          "sha256": "3cf40db4381df268ecfd5b15f5bcfb9b28faf67a08ec5b267aabba9b66b34750",
+          "status": "parsed",
+          "role": "product",
+          "message": "9 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [],
+          "file_id": "22e49276-42c2-57ba-9240-c487e00a287f",
+          "name": "config.yaml",
+          "kind": "firmware_config",
+          "sha256": "0deab34084e52e7f8c1bc1218667e01cdb888064c4aa96ca3f5b1036666abeb6",
+          "status": "parsed",
+          "role": "product",
+          "message": "12 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "14603d6b-580b-5c3c-be0d-7de122a71a35",
+          "name": "IGW-485C_Datasheet.pdf",
+          "kind": "datasheet",
+          "sha256": "4893d0d042ce949b45d16fe597d1540c7aa3193c6a710e6799dd4960e512303b",
+          "status": "parsed",
+          "role": "product",
+          "message": "7 item(s) read"
+        },
+        {
+          "classification_origin": "filename",
+          "classification_reason": "No unambiguous content signature",
+          "pages": [
+            {
+              "page": 1,
+              "kind": "native",
+              "status": "parsed",
+              "reason": null
+            }
+          ],
+          "file_id": "366a72dc-21c0-54bc-bf04-0293b37ba5b2",
+          "name": "MAX3485.pdf",
+          "kind": "datasheet",
+          "sha256": "a7eedfeeb1e2bed6845eb7b7b8360eb7ed71774cb88ae292d622731bad6787c2",
+          "status": "parsed",
+          "role": "component:MAX3485ESA+",
+          "message": "4 item(s) read"
+        }
+      ],
+      "warnings": [
+        {
+          "code": "engineering_check",
+          "message": "Power does not add up: input current 160 mA at 24 V is 3.84 W, but power consumption is 2 W max. One of them is wrong, or the current is a peak / inrush value: say which before publishing both.",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "power.consumption",
+            "power.input_current"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "5416521f55c4"
+        },
+        {
+          "code": "engineering_check",
+          "message": "Input TVS D1 (SMBJ36A) has a stand-off of 36 V, the same as the rated maximum input of 36 V: no margin for supply tolerance. Check whether the maximum input should be derated or the TVS raised, and what surge level the input really survives.",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "power.input_voltage"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "cf59e1f41203"
+        },
+        {
+          "code": "engineering_check",
+          "message": "The files claim an isolation rating (max 2.5 kV, IGW-485C_Datasheet.pdf) and isolated signals (J2.GND_ISO), but the BOM has no isolator, isolated transceiver or isolated DC-DC converter. Confirm the board is really isolated before publishing an isolation rating.",
+          "file_name": null,
+          "locator": null,
+          "fields": [
+            "protection.isolation"
+          ],
+          "resolution": null,
+          "resolved_by": null,
+          "id": "df5bb1cff0af"
+        }
+      ],
+      "metrics": {
+        "fields": {
+          "tp": 26,
+          "predicted": 26,
+          "gold": 26,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "numeric_fidelity": 1.0,
+        "numeric": {
+          "correct": 16,
+          "total": 16
+        },
+        "status_detection": {
+          "correct": 1,
+          "total": 1
+        },
+        "pins": {
+          "tp": 11,
+          "predicted": 11,
+          "gold": 11,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "bom": {
+          "tp": 13,
+          "predicted": 13,
+          "gold": 13,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "dnp": {
+          "correct": true,
+          "expected": [
+            "R7"
+          ],
+          "got": [
+            "R7"
+          ]
+        },
+        "interfaces": {
+          "tp": 4,
+          "predicted": 4,
+          "gold": 4,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "errors": [],
+        "field_details": [
+          {
+            "key": "product.name",
+            "correct": true,
+            "missing": false,
+            "category": "product",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "product.model",
+            "correct": true,
+            "missing": false,
+            "category": "product",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "product.revision",
+            "correct": true,
+            "missing": false,
+            "category": "product",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "processor.mcu",
+            "correct": true,
+            "missing": false,
+            "category": "processor",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "power.input_voltage",
+            "correct": true,
+            "missing": false,
+            "category": "power",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "power.input_current",
+            "correct": true,
+            "missing": false,
+            "category": "power",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "power.consumption",
+            "correct": true,
+            "missing": false,
+            "category": "power",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "interface.rs485.baud_rate",
+            "correct": true,
+            "missing": false,
+            "category": "interface",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "interface.can.bitrate",
+            "correct": true,
+            "missing": false,
+            "category": "interface",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "interface.uart.baud_rate",
+            "correct": true,
+            "missing": false,
+            "category": "interface",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "interface.usb",
+            "correct": true,
+            "missing": false,
+            "category": "interface",
+            "criticality": "unspecified",
+            "methods": [
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "protection.esd",
+            "correct": true,
+            "missing": false,
+            "category": "protection",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "protection.isolation",
+            "correct": true,
+            "missing": false,
+            "category": "protection",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "environmental.operating_temperature",
+            "correct": true,
+            "missing": false,
+            "category": "environmental",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "environmental.storage_temperature",
+            "correct": true,
+            "missing": false,
+            "category": "environmental",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "environmental.humidity",
+            "correct": true,
+            "missing": false,
+            "category": "environmental",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "environmental.ip_rating",
+            "correct": true,
+            "missing": false,
+            "category": "environmental",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "mechanical.dimensions",
+            "correct": true,
+            "missing": false,
+            "category": "mechanical",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "mechanical.weight",
+            "correct": true,
+            "missing": false,
+            "category": "mechanical",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "mechanical.mounting",
+            "correct": true,
+            "missing": false,
+            "category": "mechanical",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "firmware.version",
+            "correct": true,
+            "missing": false,
+            "category": "firmware",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic",
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "compliance.certifications",
+            "correct": true,
+            "missing": false,
+            "category": "compliance",
+            "criticality": "unspecified",
+            "methods": [
+              "text_pattern"
+            ]
+          },
+          {
+            "key": "component.MAX3485ESA.power.input_voltage",
+            "correct": true,
+            "missing": false,
+            "category": "component",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "component.MAX3485ESA.power.input_current",
+            "correct": true,
+            "missing": false,
+            "category": "component",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "component.MAX3485ESA.interface.data_rate",
+            "correct": true,
+            "missing": false,
+            "category": "component",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          },
+          {
+            "key": "component.MAX3485ESA.environmental.operating_temperature",
+            "correct": true,
+            "missing": false,
+            "category": "component",
+            "criticality": "unspecified",
+            "methods": [
+              "deterministic"
+            ]
+          }
+        ],
+        "provenance": {
+          "correct": 0,
+          "total": 0,
+          "accuracy": null
+        },
+        "conflicts": {
+          "tp": 1,
+          "predicted": 1,
+          "gold": 1,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "warning_counts": {
+          "engineering_check": 3
+        },
+        "warnings": null,
+        "breakdowns": {
+          "category:product": {
+            "correct": 3,
+            "total": 3
+          },
+          "criticality:unspecified": {
+            "correct": 26,
+            "total": 26
+          },
+          "method:deterministic": {
+            "correct": 24,
+            "total": 24
+          },
+          "method:text_pattern": {
+            "correct": 9,
+            "total": 9
+          },
+          "file_type:.md": {
+            "correct": 5,
+            "total": 5
+          },
+          "file_type:.xlsx": {
+            "correct": 17,
+            "total": 17
+          },
+          "file_type:.pdf": {
+            "correct": 11,
+            "total": 11
+          },
+          "file_type:.h": {
+            "correct": 4,
+            "total": 4
+          },
+          "category:processor": {
+            "correct": 1,
+            "total": 1
+          },
+          "category:power": {
+            "correct": 3,
+            "total": 3
+          },
+          "category:interface": {
+            "correct": 4,
+            "total": 4
+          },
+          "file_type:.yaml": {
+            "correct": 4,
+            "total": 4
+          },
+          "category:protection": {
+            "correct": 2,
+            "total": 2
+          },
+          "category:environmental": {
+            "correct": 4,
+            "total": 4
+          },
+          "category:mechanical": {
+            "correct": 3,
+            "total": 3
+          },
+          "category:firmware": {
+            "correct": 1,
+            "total": 1
+          },
+          "category:compliance": {
+            "correct": 1,
+            "total": 1
+          },
+          "category:component": {
+            "correct": 4,
+            "total": 4
+          }
+        }
+      }
+    }
+  ],
+  "grouped_counts": {
+    "product_family:industrial_gateway": {
+      "products": 1,
+      "tp": 26,
+      "predicted": 26,
+      "gold": 26
+    },
+    "difficulty:L2": {
+      "products": 1,
+      "tp": 26,
+      "predicted": 26,
+      "gold": 26
+    },
+    "annotation_status:legacy_reference": {
+      "products": 1,
+      "tp": 26,
+      "predicted": 26,
+      "gold": 26
+    }
+  },
+  "independent_reviewed_count": 0
+}

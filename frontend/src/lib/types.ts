@@ -104,6 +104,10 @@ export interface LlmStatus {
 // ---- Hardware profile (mirrors backend app/profile/schema.py) ----
 
 export interface Provenance {
+  coordinates?: Record<string, string | number | number[]>;
+  section?: string | null;
+  requirement_id?: string | null;
+  source_revision?: string | null;
   file_id: string;
   file_name: string;
   file_kind: string;
@@ -122,7 +126,17 @@ export interface Measure {
 
 export type FieldValue = Measure | string | number | boolean;
 
+export interface MeasurementCondition {
+  current_type: string | null;
+  operating_mode: string | null;
+  duration: string | null;
+  test_condition: string | null;
+  bound: string | null;
+  raw: string;
+}
+
 export interface Observation {
+  measurement_condition?: MeasurementCondition | null;
   value: FieldValue;
   display: string;
   source: Provenance;
@@ -131,6 +145,7 @@ export interface Observation {
 export type FieldStatus = "extracted" | "conflict" | "missing" | "ai_suggested" | "approved" | "edited";
 
 export interface ProfileField {
+  measurement_condition?: MeasurementCondition | null;
   key: string;
   label: string;
   category: string;
@@ -174,6 +189,9 @@ export interface Interface {
 }
 
 export interface SourceFile {
+  classification_origin?: string;
+  classification_reason?: string | null;
+  pages?: { page: number; kind: string; status: string; reason: string | null }[];
   file_id: string;
   name: string;
   kind: string;

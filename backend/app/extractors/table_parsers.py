@@ -16,7 +16,14 @@ _FALSY_FITTED = {"no", "n", "false", "0", "dnp", "dni", "not fitted"}
 
 
 def _loc(table: Table, row_idx: int) -> str:
-    return f"{table.locator_prefix};row={table.offset + row_idx + 1}"
+    locator = f"{table.locator_prefix};row={table.offset + row_idx + 1}"
+    if table.locator_prefix.startswith("sheet="):
+        from openpyxl.utils import get_column_letter
+
+        row = table.offset + row_idx + 1
+        width = max(len(table.rows[row_idx]), 1)
+        locator += f";cells=A{row}:{get_column_letter(width)}{row}"
+    return locator
 
 
 def _raw(row: list[str]) -> str:

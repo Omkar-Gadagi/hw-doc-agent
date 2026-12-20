@@ -59,6 +59,7 @@ class ProjectSummary(ProjectOut):
 
 
 class FileOut(ORMModel):
+    classification_origin: str = "legacy"
     id: uuid.UUID
     project_id: uuid.UUID
     original_name: str

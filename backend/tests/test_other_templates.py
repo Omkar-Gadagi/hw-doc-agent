@@ -26,7 +26,7 @@ from tests.test_extractors import SAMPLES, make_input
         ("minus 40 to plus 85 deg C", "temperature", (-40, None, 85, "°C")),
         ("(−20…+60) °C", "temperature", (-20, None, 60, "°C")),
         ("18V~60V DC", "voltage", (18, None, 60, "V")),
-        ("24 VDC ±10%", "voltage", (None, 24, None, "V")),
+        ("24 VDC ±10%", "voltage", (21.6, 24, 26.4, "V")),
         ("max. 60 V", "voltage", (None, None, 60, "V")),
     ],
 )

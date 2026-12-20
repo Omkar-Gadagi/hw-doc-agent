@@ -89,7 +89,7 @@ def loose_tables(page: pymupdf.Page, ruled: list[pymupdf.Rect]) -> list[tuple[li
 
 
 def extract_pdf(
-    file: InputFile, *, allow_pins: bool = True, allow_bom: bool = True
+    file: InputFile, *, allow_pins: bool = True, allow_bom: bool = True, max_pages: int = MAX_PAGES
 ) -> tuple[ExtractionResult, bool]:
     """Returns (result, has_text_layer)."""
     res = ExtractionResult()
@@ -108,9 +108,9 @@ def extract_pdf(
     has_text = False
     last_header: list[str] | None = None  # of the table that ended the previous page
     with doc:
-        if doc.page_count > MAX_PAGES:
-            res.warn("pdf_truncated", f"Only the first {MAX_PAGES} pages were read", file)
-        for pno in range(min(doc.page_count, MAX_PAGES)):
+        if doc.page_count > max_pages:
+            res.warn("pdf_truncated", f"Only the first {max_pages} pages were read", file)
+        for pno in range(min(doc.page_count, max_pages)):
             page = doc[pno]
             page_label = f"page={pno + 1}"
             if page.get_text("text").strip():
@@ -190,6 +190,13 @@ def extract_pdf(
             if allow_pins:  # the product's own document, not a chip datasheet
                 prose = re.sub(r"(?<![.:;])\n(?=\S)", " ", "\n".join(lines))
                 extract_sentences(file, prose, res, page_label)
+            for extracted in res.fields:
+                if extracted.source.locator.startswith(page_label + ";") or (
+                    extracted.source.locator == page_label
+                ):
+                    boxes = page.search_for(extracted.source.raw_text)
+                    if len(boxes) == 1:
+                        extracted.source.coordinates["bbox"] = list(boxes[0])
 
         shown = large_pdf_pictures(doc) if has_text and allow_pins else []
     if shown:

@@ -44,6 +44,11 @@ _NAMES = _names()
 _FIRMWARE = re.compile(
     r"\b(?:firmware|fw)\s+(?:version|ver\.?|release)\s*(?:is|:|=)?\s*(v?\d+(?:\.\d+){1,3}\w*)", re.I
 )
+_OPERATING_SUPPLY = re.compile(
+    r"\b(?:unit|device|product|controller)\s+shall\s+operate\s+from\s+"
+    r"(?P<value>[-+\d][^;]{0,90})",
+    re.I,
+)
 
 
 def extract_sentences(file: InputFile, text: str, res: ExtractionResult, locator: str) -> None:
@@ -55,6 +60,24 @@ def extract_sentences(file: InputFile, text: str, res: ExtractionResult, locator
         s = " ".join(s.split())
         if not 15 <= len(s) <= 300 or _NARROWER.search(s):
             continue
+        supply = _OPERATING_SUPPLY.search(s)
+        if supply:
+            r = read_value(supply.group("value").rstrip(" ."), dimension="voltage")
+            if r.measure is not None and r.measure.unit == "V":
+                fd = BY_KEY["power.input_voltage"]
+                res.fields.append(
+                    RawField(
+                        fd.key,
+                        fd.label,
+                        fd.category,
+                        r.measure,
+                        format_measure(r.measure),
+                        file.prov(locator, s, method=Method.SENTENCE, conf=0.6),
+                        fd.required,
+                        r.note,
+                    )
+                )
+                continue
         for pattern, fd in _NAMES:
             m = pattern.search(s)
             if not m:

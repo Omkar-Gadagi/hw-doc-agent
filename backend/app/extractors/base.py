@@ -20,15 +20,19 @@ class InputFile:
     kind: str
     sha256: str
     path: Path
+    classification_origin: str = "filename"
 
     def prov(
         self, locator: str, raw_text: str, method: Method = Method.DETERMINISTIC, conf: float = 1.0
     ) -> Provenance:
+        from app.profile.provenance import normalize_locator
+
         return Provenance(
+            coordinates=normalize_locator(locator),
             file_id=self.file_id,
             file_name=self.name,
             file_kind=self.kind,
-            locator=locator,
+            locator=locator.split(";cells=", 1)[0],
             raw_text=raw_text[:500],
             method=method,
             confidence=conf,
