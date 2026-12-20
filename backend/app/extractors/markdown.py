@@ -3,7 +3,7 @@
 import re
 
 from app.extractors.base import ExtractionResult, InputFile, RawField
-from app.extractors.table_parsers import parse_table
+from app.extractors.table_parsers import parse_tables
 from app.extractors.tabular import Table
 from app.extractors.text_patterns import extract_kv_lines
 from app.profile.catalog import BY_KEY
@@ -63,7 +63,7 @@ def extract_markdown(
             table = Table(
                 name=f"table {t}", rows=rows, locator_prefix=f"table={t};line={start + 1}"
             )
-            parse_table(file, table, res, method=method)
+            parse_tables(file, table, res, method=method)
             continue
         i += 1
 

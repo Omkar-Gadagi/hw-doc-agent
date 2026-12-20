@@ -10,7 +10,8 @@ const ACCEPT = [
   ".png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff",
   ".json,.yaml,.yml,.toml,.ini,.cfg,.conf,.h,.hpp,.dts",
   ".kicad_sch,.kicad_pcb,.net,.sch",
-  ".md,.txt,.docx,.doc,.html,.htm,.rst",
+  ".md,.txt,.docx,.docm,.doc,.html,.htm,.rst",
+  ".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gtp,.gbp,.gko,.gm1,.gml,.pho,.art,.g1,.g2,.g3,.g4,.drl,.xln,.exc,.nc",
 ].join(",");
 
 export default function UploadZone({ projectId }: { projectId: string }) {

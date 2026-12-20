@@ -9,6 +9,7 @@ export type FileKind =
   | "existing_doc"
   | "product_image"
   | "pcb_image"
+  | "gerber"
   | "other";
 
 export const FILE_KIND_LABELS: Record<FileKind, string> = {
@@ -22,6 +23,7 @@ export const FILE_KIND_LABELS: Record<FileKind, string> = {
   existing_doc: "Existing doc",
   product_image: "Product image",
   pcb_image: "PCB image",
+  gerber: "Gerber / drill files",
   other: "Other",
 };
 
@@ -233,6 +235,14 @@ export interface ProfileStats {
   warnings: number;
 }
 
+export interface KeptTable {
+  kind: string;
+  title: string;
+  columns: string[];
+  rows: string[][];
+  source: Provenance;
+}
+
 export interface HardwareProfile {
   schema_version: string;
   generated_at: string;
@@ -242,6 +252,7 @@ export interface HardwareProfile {
   interfaces: Interface[];
   files: SourceFile[];
   images?: ImageFindings[]; // schema 1.1+
+  tables?: KeptTable[]; // schema 1.3+: printed as written (wiring lists)
   warnings: ExtractionWarning[];
   left_out?: LeftOut[]; // schema 1.2+
   stats: ProfileStats;

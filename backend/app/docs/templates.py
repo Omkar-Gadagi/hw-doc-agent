@@ -105,6 +105,7 @@ PIN_WIRING = DocTemplate(
         SectionSpec("connectors", "Connector overview", "table", table="connectors"),
         SectionSpec("board", "Board view", "figure", figure_kinds=("pcb_image",)),
         SectionSpec("pins", "Pin assignments", "table", table="pins_by_connector"),
+        SectionSpec("wires", "Wiring list", "table", table="wiring_list", optional=True),
         SectionSpec(
             "wiring",
             "Wiring instructions",

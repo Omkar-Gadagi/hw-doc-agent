@@ -178,7 +178,7 @@ def test_precedence_api(
     p = client.get(f"/api/projects/{pid}/precedence", headers=auth).json()
     env = next(c for c in p["categories"] if c["category"] == "environmental")
     assert env["order"][0] == "spec_sheet" and not env["customized"]
-    assert len(p["kinds"]) == 11
+    assert len(p["kinds"]) == 12
 
     r = client.put(
         f"/api/projects/{pid}/precedence",

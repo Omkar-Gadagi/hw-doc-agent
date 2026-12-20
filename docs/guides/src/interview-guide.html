@@ -13,7 +13,8 @@
   <p class="sub">An AI-assisted hardware documentation generator. It reads engineering files, builds a verified hardware profile with a source for every value, and (in later phases) has an LLM write the prose while every number comes from the approved profile.</p>
   <div class="meta">
     <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span><span class="badge">Phase 6 ✓</span>
-    <p>Covers the whole planned project, Phases 1 to 6: extraction, Gate 1, generation, vision, Gate 2 review and export.<br>
+    <p>Covers the whole planned project, Phases 1 to 6: extraction, Gate 1, generation, vision, Gate 2 review and export, plus reading files in other companies' templates (Word, HTML, Gerber).<br>
+    Updated 13 December 2026.<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
 </section>
@@ -45,7 +46,7 @@
 </section>
 
 <h2>1. The problem and the pitch</h2>
-<p>Hardware teams keep a product's facts in many places: a BOM spreadsheet, a connector pin-out, a PDF datasheet, a firmware config, a README, and photos of the board. Customer documents (datasheet, wiring guide, quick start, change log) are written by hand from these files. That work is slow, and the documents drift away from the real design: a voltage limit changes in the spec sheet but not in the quick start.</p>
+<p>Hardware teams keep a product's facts in many places: requirement specifications in Word, a BOM spreadsheet, a connector pin-out, a PDF datasheet, a firmware config, a README, and photos of the board. Customer documents (datasheet, wiring guide, quick start, change log) are written by hand from these files. That work is slow, and the documents drift away from the real design: a voltage limit changes in the spec sheet but not in the quick start.</p>
 <p>A plain "ask an LLM to write a datasheet" approach is dangerous here. LLMs make up numbers, mix units, and can't say where a value came from. In hardware docs a wrong voltage or pin number can damage equipment.</p>
 <div class="box">
   <h4>30-second pitch</h4>
@@ -60,7 +61,7 @@
   <tr><td>Database</td><td>Postgres 16 + pgvector, SQLAlchemy 2, Alembic migrations 0001 (core), 0002 (profile versions), 0003 (Gate 1), 0004 (documents, source chunks), 0005 (image analyses, per-backend job gate) and 0006 (Gate 2 review)</td><td class="ok">Done</td></tr>
   <tr><td>Job system</td><td>Postgres queue with <code>FOR UPDATE SKIP LOCKED</code>; worker with retry and backoff, heartbeats, stale-job recovery, cancellation, and LLM-gated jobs that wait while the GPU is offline</td><td class="ok">Done</td></tr>
   <tr><td>LLM client</td><td>OpenAI-compatible client with a cached health check (Kaggle vLLM through a tunnel, or local Ollama), chat completions with "thinking" turned off, and an optional embeddings endpoint</td><td class="ok">Done</td></tr>
-  <tr><td>Extraction</td><td>CSV/TSV/XLSX, PDF text and tables (PyMuPDF), JSON/YAML/TOML/INI/C header configs, Markdown/text, unit normalization, conflict detection, interface derivation</td><td class="ok">Done</td></tr>
+  <tr><td>Extraction</td><td>CSV/TSV/XLSX, Word (.docx) and HTML, PDF text and tables (PyMuPDF), Gerber/drill sets, JSON/YAML/TOML/INI/C header configs, Markdown/text; many column names and layouts; unit normalization, conflict detection, interface derivation; a warning for everything that could not be read</td><td class="ok">Done</td></tr>
   <tr><td>Profile versions</td><td>Immutable JSONB snapshots per project, plus API to list, view and download</td><td class="ok">Done</td></tr>
   <tr><td>Gate 1 review</td><td>Accept, choose a source, edit (unit-checked) or mark not applicable, per field, with an audit trail; approval blocked while items are open; approved versions frozen; decisions carried over to the next extraction</td><td class="ok">Done</td></tr>
   <tr><td>Diff and Change Log</td><td>Unit-aware diff of any two versions (fields, pins, BOM, interfaces); deterministic Change Log from approved versions, as a page and a Markdown download</td><td class="ok">Done</td></tr>
@@ -74,7 +75,7 @@
   <tr><td>Gate 2 review</td><td>Per-section edit (same value check as the model), regenerate one section with a reviewer request, leave out / put back; approval blocked by failed sections or a newer approved profile; frozen approved documents, superseded older ones; audit log; review metrics (edit distance)</td><td class="ok">Done</td></tr>
   <tr><td>Export</td><td>One intermediate block format → Markdown, standalone HTML, PDF (PyMuPDF Story) and Word (python-docx), with product/PCB figures, footer and DRAFT marking</td><td class="ok">Done</td></tr>
 </table>
-<p class="small">Size at the end of Phase 6: about 9000 lines of backend Python, 2500 lines of tests (169 tests), and 3700 lines of TypeScript/React.</p>
+<p class="small">Current size: about 12,500 lines of backend Python, 3,400 lines of tests (247 tests), and 4,300 lines of TypeScript/React.</p>
 
 <h2 class="newpage">3. Architecture</h2>
 <div class="diagram">┌──────────────────────────── Browser (React + TanStack Query) ────────────────────────────┐
@@ -162,7 +163,7 @@
 <h3>5.2 Provenance on every value</h3>
 <p>Each <code>Observation</code> records <code>file_id, file_name, locator</code> (e.g. "sheet Electrical, row 4" or "page 2, table 1"), <code>raw_text</code>, <code>method</code> (table, kv_line, config_key, text_pattern, …) and <code>confidence</code>. A reviewer can click any value and see exactly where it came from.</p>
 <h3>5.3 Per-category source precedence</h3>
-<p>When two files disagree, which one wins? A single global order doesn't work. The spec sheet should win for electrical values, but the firmware config should win for firmware version and baud rate. Default order: manual &gt; spec_sheet &gt; bom &gt; pin_mapping &gt; firmware_config &gt; datasheet &gt; schematic &gt; existing_doc &gt; readme &gt; images, with built-in overrides per category. Each project can change the order per category in the UI (stored in <code>projects.settings</code>); a Gate 1 edit always ranks first.</p>
+<p>When two files disagree, which one wins? A single global order doesn't work. The spec sheet should win for electrical values, but the firmware config should win for firmware version and baud rate. Default order: manual &gt; spec_sheet &gt; bom &gt; pin_mapping &gt; firmware_config &gt; datasheet &gt; schematic &gt; existing_doc &gt; readme &gt; images &gt; gerber, with built-in overrides per category. Each project can change the order per category in the UI (stored in <code>projects.settings</code>); a Gate 1 edit always ranks first.</p>
 <h3>5.4 Conflicts are shown, never hidden</h3>
 <p>The highest-precedence value is used, but if another source disagrees the field is marked <code>conflict</code> and every observation is kept. Missing required fields are added as <code>missing</code>. Gate 1 does not let a profile be approved while any conflict or missing required field is undecided.</p>
 <h3>5.5 Immutable versions</h3>
@@ -172,7 +173,7 @@
 <h3>5.7 Decisions carry over to the next extraction</h3>
 <p>Re-extracting after a small file change shouldn't mean reviewing 40 fields again. A decision is copied to the new version only if that field's readings are identical (same file, same location, same text). Anything that changed must be reviewed again, so nothing slips through.</p>
 <h3>5.8 Component datasheets are namespaced</h3>
-<p>A transceiver datasheet (e.g. MAX3485) has its own supply voltage and pin table. If its values were merged as product values, the product would get the wrong voltage and 8 extra pins. Each datasheet gets a role: if its file name matches a part number in the BOM (MAX3485.pdf ~ MAX3485ESA+), it is a component datasheet. Component values go to <code>component.&lt;MPN&gt;.*</code>, and component pin tables are excluded from the product pin list.</p>
+<p>A transceiver datasheet (e.g. MAX3485) has its own supply voltage and pin table. If its values were merged as product values, the product would get the wrong voltage and 8 extra pins. Each datasheet gets a role: if its file name matches a part number in the BOM (MAX3485.pdf ~ MAX3485ESA+), or a BOM part number is at the top of page 1 and the product's own model is not, it is a component datasheet. Component values go to <code>component.&lt;MPN&gt;.*</code>, and component pin tables are excluded from the product pin list.</p>
 <h3>5.9 Slot-based generation</h3>
 <p>The LLM never types a value. It writes prose with placeholders like <code>{{power.input_voltage}}</code>, chosen from a FACTS list built from the approved profile, and code swaps them for the approved display text. Tables (ratings, pins, ordering, settings) are rendered entirely by code. A validator rejects unknown keys and typed quantities, and a section that still fails after one retry is left out of the document, so an unchecked number never ships.</p>
 <h3>5.10 The vision model suggests, it never decides</h3>
@@ -183,6 +184,11 @@
 <p>The stored Markdown is parsed once into blocks (heading, paragraph, list, table, quote, figure, with bold/italic/code runs), and each exporter is a small renderer over those blocks. HTML and PDF share the same HTML builder; PDF is laid out by PyMuPDF's <code>Story</code> engine, which was already a dependency, instead of a headless browser. So the four formats can't disagree about structure, and there is no Chromium to install.</p>
 <h3>5.13 Waiting for the GPU instead of failing</h3>
 <p>The Kaggle GPU is started by hand and lives about 12 hours. Jobs that need the LLM go to <code>waiting_for_llm</code> while it's unreachable and start automatically when the health check passes, so the user never has to resubmit.</p>
+
+<h3>5.14 Understand a value completely, or keep the words</h3>
+<p>Other companies write the same value in many ways, and a half-understood value is worse than none. So the value reader has one rule: either every part of the text is accounted for, or the original words are kept. "5 A continuous, 10 A peak" stays as text, because picking 5 or 10 would be a guess. What qualifies the value (AC, RMS, "at 24 V", "±10%", "non-condensing") is kept with it as a condition. A value found only in a sentence is a suggestion to confirm, never a fact.</p>
+<h3>5.15 Nothing is lost silently</h3>
+<p>The most dangerous failure is a file that looks accepted but was never read. Every file now reports how many items were read from it. Unreadable files, unknown tables, pictures inside documents and files with no values are listed in a red box at the top of the facts page.</p>
 
 <h2 class="newpage">6. Phase 1 deep dive: skeleton and job queue</h2>
 <h3>Data model</h3>
@@ -195,7 +201,7 @@
   <tr><td>field_decisions</td><td>profile_version_id, field_key (unique per version), action, choice JSONB, input, note, decided_by, decided_at, carried_from</td></tr>
 </table>
 <h3>File kinds</h3>
-<p>Uploads are classified by extension and content into kinds such as bom, pin_mapping, spec_sheet, datasheet, schematic, firmware_config, readme, existing_doc, image, pcb_layout. The user can change the kind in the UI. The kind drives which extractor runs and how much a file's values weigh.</p>
+<p>Uploads are classified by extension and content into kinds such as bom, pin_mapping, spec_sheet, datasheet, schematic, firmware_config, readme, existing_doc, product_image, pcb_image, gerber. Names containing words such as "requirement", "specification" or "HRS" count as spec sheets. The user can change the kind in the UI. The kind drives which extractor runs and how much a file's values weigh.</p>
 <h3>How the queue works</h3>
 <pre><code>SELECT * FROM jobs
  WHERE status = 'queued' AND run_after &lt;= now()
@@ -215,8 +221,10 @@
 
 <h2 class="newpage">7. Phase 2 deep dive: extraction pipeline</h2>
 <div class="diagram">files ──▶ _extract(file) dispatch by kind/extension
-          ├─ csv/tsv/xlsx ─▶ tabular.read_tables ─▶ find_header ─▶ parse_bom | parse_pins | parse_specs | key/values
-          ├─ pdf ─────────▶ pymupdf: find_tables() + text blocks outside tables (no text ⇒ pending_ai)
+          ├─ csv/tsv/xlsx ─▶ tabular: find_header ─▶ bom | pins | specs | wiring | key/values
+          ├─ docx/html ───▶ wordhtml: headings, paragraphs, tables in reading order ─▶ same table parsers
+          ├─ pdf ─────────▶ pymupdf: find_tables() + columns without lines + text (no text ⇒ pending_ai)
+          ├─ gerber / zip ─▶ gerber: outline size, copper layers, drill files (read in memory)
           ├─ json/yaml/toml/ini/.h ─▶ firmware: every key ⇒ firmware.config.&lt;path&gt; + catalog matches
           ├─ md ──────────▶ H1 ⇒ product.name (0.6), pipe tables, "Label: value" lines
           ├─ txt ─────────▶ "Label: value" lines (catalog fields only)
@@ -229,10 +237,21 @@
   derive_interfaces(pins) · dedupe pins · check BOM · required-field check · stats ─▶ HardwareProfile</div>
 
 <h3>Table header recognition</h3>
-<p>Real spreadsheets have title rows, blank rows, and headers in different words ("Ref Des", "Designator", "Reference"). <code>find_header</code> scans the first rows of each sheet and scores each one against <code>HEADER_ALIASES</code> for bom, pins and spec tables. The best row with enough hits becomes the header, and the table type follows from which alias set matched.</p>
+<p>Real spreadsheets have title rows, blank rows, and headers in different words ("Ref Des", "Designator", "Reference"). <code>find_header</code> scans the first rows of each sheet and scores each one against <code>HEADER_ALIASES</code> for bom, pins and spec tables. The best row with enough hits becomes the header, and the table type follows from which alias set matched. The types are bom, pins, spec, requirements, wiring, indicators (LEDs) and controls (buttons).</p>
+<ul>
+  <li>One sheet may hold several tables: it is cut wherever a new header row starts.</li>
+  <li>A heading over two rows ("Specification" above "Min | Typ | Max") is joined into one.</li>
+  <li>Values under columns with no heading are kept together in words, not cut to the first one.</li>
+  <li>A connector named only in the heading above a pin table ("J1 – Power Input Connector") is used for its pins.</li>
+  <li>Wiring and requirement tables are kept exactly as written; the wiring list is printed in the Pin &amp; Wiring Guide.</li>
+</ul>
+<h3>Word and HTML</h3>
+<p>Word files are read from their XML, so tracked insertions, template fields and text boxes are included and tracked deletions are not. Cover-page and revision-history tables are skipped: their "Revision 1.3" is the document's revision, not the board's, and the history mentions old values.</p>
+<h3>Gerber files</h3>
+<p>A Gerber set is fabrication data. Only what a document can use is taken: the bare board's size from the outline layer's coordinates and the number of copper layers. They go to <code>pcb.size</code> and <code>pcb.layers</code>, never to the product's dimensions. If the outline isn't clearly marked, no size is given.</p>
 <h3>BOM parsing</h3>
 <ul>
-  <li>Reference ranges are expanded: <code>R1-R4, C7</code> → R1, R2, R3, R4, C7.</li>
+  <li>Reference ranges are expanded: <code>R1-R4, C7</code> → R1, R2, R3, R4, C7. "C1 to C4" and "K1 &amp; K2" work too, and a TOTAL row is not a part.</li>
   <li>DNP / "do not populate" columns and notes are detected and kept separately (e.g. R7).</li>
   <li>Quantity is checked against the reference count, with a warning if they differ.</li>
   <li>Duplicate reference designators across lines give a <code>bom_duplicate_ref</code> warning.</li>
@@ -244,12 +263,12 @@
   <li>Duplicate (connector, pin) pairs with different signals give a <code>pin_conflict</code> warning.</li>
 </ul>
 <h3>PDF parsing</h3>
-<p>PyMuPDF's <code>page.find_tables()</code> finds ruled tables, which go through the same table parsers as spreadsheets. Text blocks outside table areas are scanned for "Label: value" lines. If a PDF has no text layer (a scan), it is marked <code>pending_ai</code> with a <code>no_text_layer</code> warning instead of being silently skipped.</p>
+<p>PyMuPDF's <code>page.find_tables()</code> finds ruled tables, which go through the same table parsers as spreadsheets. A table that runs over the page keeps its headings, and text set in columns without lines is rebuilt from word positions (if a cell's column is not certain, the value is only a suggestion). Text blocks outside table areas are scanned for "Label: value" lines. If a PDF has no text layer (a scan), it is marked <code>pending_ai</code> with a <code>no_text_layer</code> warning instead of being silently skipped.</p>
 <h3>Interface derivation</h3>
 <p><code>derive_interfaces(pins)</code> groups pins by connector and matches signal names against patterns: RS485 (A/B, D+/D−), CAN (CANH/CANL), USB (D+/D−/VBUS), Ethernet (TX±/RX±), UART (TX/RX), I²C (SDA/SCL), SPI (MOSI/MISO/SCK/CS), GPIO, with power as a fallback. The result is a list like "J2: RS485 (A, B, GND)".</p>
 
 <h2 class="newpage">8. The HardwareProfile schema</h2>
-<pre><code>HardwareProfile (schema_version "1.1")
+<pre><code>HardwareProfile (schema_version "1.3")
 ├─ project_id, generated_at
 ├─ fields: dict[key → ProfileField]
 │    ProfileField: key, label, category, value (str | Measure), status, chosen (Observation),
@@ -265,19 +284,20 @@
 ├─ warnings:   [ExtractionWarning(code, message, file, locator)]   code image_check for vision checks
 ├─ images:     [ImageFindings(file, model, width, height, summary,
 │                 items[ImageItem(kind, label, text, bbox 0-1, check: match|mismatch|only_image|info, note)])]
+├─ tables:     [KeptTable(kind: wiring|requirements, title, columns[], rows[][], source)]
 └─ stats:      fields_total, fields_conflict, fields_missing, pins, bom_parts, interfaces, …</code></pre>
-<p>The statuses <code>ai_suggested</code>, <code>approved</code> and <code>edited</code> were in the schema from Phase 2, so review and vision needed no new statuses. Phase 5 bumped the schema to 1.1: method <code>vision</code>, source status <code>ai_read</code>, the <code>images</code> list and stats <code>files_ai_read</code>, <code>fields_ai_suggested</code>, <code>image_mismatches</code>.</p>
+<p>The statuses <code>ai_suggested</code>, <code>approved</code> and <code>edited</code> were in the schema from Phase 2, so review and vision needed no new statuses. Phase 5 bumped the schema to 1.1: method <code>vision</code>, source status <code>ai_read</code>, the <code>images</code> list and stats <code>files_ai_read</code>, <code>fields_ai_suggested</code>, <code>image_mismatches</code>. Schema 1.2 added answers to engineering checks and the list of left-out values; 1.3 added the tables kept as written.</p>
 
 <h2>9. Units, catalog, precedence, conflicts</h2>
 <h3>Units (pint)</h3>
 <ul>
-  <li><code>parse_measure("9–36 VDC", "voltage")</code> → Measure(min 9, max 36, unit V). Handles ranges, "typ", ±, and "min/typ/max" columns.</li>
-  <li>Canonical units: V, A, W, degC, mm, g, Hz, bps, %. 120 mA is stored as 0.12 A.</li>
+  <li><code>parse_measure("9–36 VDC", "voltage")</code> → Measure(min 9, max 36, unit V). Handles ranges, "typ", ±, and "min/typ/max" columns. <code>profile/reading.py</code> does the reading: look-alike characters (˚C, −, …), "minus 40 to plus 85 deg C", thousands separators, "V~" and "V a.c.", and standard numbers such as IEC 60068-2-1, which are never values.</li>
+  <li>Canonical units: V, A, W, degC, mm, g, Hz, bps, %, %RH. 120 mA is stored as 0.12 A.</li>
   <li><code>format_measure</code> picks a readable SI prefix for display from the smallest non-zero value, so 0.12 A shows as "120 mA" and 1,000,000 bps as "1 Mbps".</li>
   <li>The number regex has a lookbehind <code>(?&lt;![A-Za-z0-9_.])</code> so the 485 in "RS485" is not read as a value.</li>
 </ul>
 <h3>Field catalog</h3>
-<p>The catalog lists every known field: key, label, category, dimension, aliases, config keys, and whether it's required. Required fields: product.name, product.model, power.input_voltage, environmental.operating_temperature, mechanical.dimensions, firmware.version. <code>match_label</code> matches a label against the aliases. Single-word aliases must match the whole label, so "Input" does not match "Input current". Labels that match nothing are kept under <code>spec.&lt;slug&gt;</code>, so no data is lost.</p>
+<p>The catalog lists every known field: key, label, category, dimension, aliases, config keys, and whether it's required. Required fields: product.name, product.model, power.input_voltage, environmental.operating_temperature, mechanical.dimensions, firmware.version. <code>match_label</code> matches a label against the aliases. Single-word aliases must match the whole label, so "Input" does not match "Input current". Words left over must be neutral ("maximum", "range"): "Supply voltage for sensors" is not the product's input voltage and keeps its own name. Labels that match nothing are kept under <code>spec.&lt;slug&gt;</code>, so no data is lost.</p>
 <h3>Agreement rule</h3>
 <p><code>agree(a, b)</code> decides whether two observations are the same fact:</p>
 <ul>
@@ -345,8 +365,8 @@ Approved by admin. Compared with v1.
 <h3>Templates</h3>
 <table>
   <tr><th style="width:20%">Document</th><th>Sections (P = LLM prose, T = table by code)</th></tr>
-  <tr><td>Datasheet</td><td>Overview P · Features P · Electrical characteristics T · Interfaces T · Processing and firmware T · Environmental and mechanical T · Connector pinout T · Typical applications P · Ordering information T</td></tr>
-  <tr><td>Pin &amp; Wiring Guide</td><td>About this guide P · Connector overview T · Pin assignments per connector T · Wiring instructions P · Electrical safety P</td></tr>
+  <tr><td>Datasheet</td><td>Overview P · Features P · Electrical characteristics T · Interfaces T · Processing and firmware T · Environmental and mechanical T · Other specifications T · Connector pinout T · Typical applications P · Ordering information T</td></tr>
+  <tr><td>Pin &amp; Wiring Guide</td><td>About this guide P · Connector overview T · Pin assignments per connector T · Wiring list from the source files T · Wiring instructions P · Electrical safety P</td></tr>
   <tr><td>Quick Start</td><td>Before you start P · Setup steps P · Default settings T · Troubleshooting P</td></tr>
 </table>
 <p>Each prose section has instructions, a length, the fact prefixes it may see, <code>must_mention</code> keys and extra retrieval words. Templates are plain dataclasses, so adding a document type is a code review, not a prompt hunt.</p>
@@ -358,6 +378,10 @@ Approved by admin. Compared with v1.
   <tr><td>typed_value</td><td>error</td><td>A number with a unit (<code>12 V</code>, <code>-40 to 85 °C</code>, <code>500 kbps</code>) written as text</td></tr>
   <tr><td>bare_number</td><td>warning</td><td>Any other standalone number. List numbering, "pin 3", names like RS485 or STM32F407, and inline code are ignored</td></tr>
   <tr><td>not_mentioned</td><td>warning</td><td>A <code>must_mention</code> key is missing</td></tr>
+  <tr><td>left_out_claim</td><td>error</td><td>The text mentions a value that was left out or sent to the hardware team at Gate 1</td></tr>
+  <tr><td>unsupported_practice</td><td>error</td><td>Advice the files don't give: earth or shield rules, wiring the pins of a USB or Ethernet port, LED or button behaviour that isn't described, parts the board doesn't have</td></tr>
+  <tr><td>wrong_connector</td><td>error</td><td>A connector tied to the wrong interface</td></tr>
+  <tr><td>unsupported_claim</td><td>warning</td><td>A claim neither the facts nor the source text support; worth one rewrite</td></tr>
   <tr><td>auto_linked</td><td>warning</td><td>A typed value that exactly equals an approved value was replaced by its placeholder</td></tr>
 </table>
 <p><b>Auto-link.</b> Small models often type a correct value anyway ("up to 1000 kbps"). Before checking, each typed quantity is parsed with the same unit parser as the extractors, using the dimension of each candidate fact, and compared with the approved values and parts. If it matches exactly it becomes the placeholder (<code>{{interface.can.bitrate.max}}</code>, rendered as "1 Mbps") with a warning; if it matches nothing it stays and is an error. A unit typed right after a placeholder (<code>{{interface.can.bitrate}} kbps</code>) is removed, because the display value already carries it.</p>
@@ -366,7 +390,7 @@ Approved by admin. Compared with v1.
 After autolink: … CAN up to {{interface.can.bitrate.max}}.   (warning: auto_linked)
 Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</code></pre>
 <h3>Retrieval (pgvector + full text)</h3>
-<p>Before writing, the job brings <code>source_chunks</code> in line with the project's files: PDF pages, Markdown and text are split into ~900-character chunks with 150 overlap; unchanged files (same SHA-256) are skipped and chunks of deleted files are removed. <code>tsv</code> is a generated <code>to_tsvector('english', text)</code> column with a GIN index. If <code>EMBED_BASE_URL</code> is set, chunks are embedded (OpenAI-compatible <code>/embeddings</code>, e.g. Ollama <code>nomic-embed-text</code>) into an untyped <code>vector</code> column. Search runs an OR full-text query ranked by <code>ts_rank_cd</code> and, if embeddings exist, a cosine-distance query; the two rankings are merged with reciprocal rank fusion (k = 60). The top 3 snippets go into the prompt as CONTEXT "for understanding only": numbers in them are never trusted, since every value must still be a placeholder.</p>
+<p>Before writing, the job brings <code>source_chunks</code> in line with the project's files: PDF pages, Word, HTML, Markdown and text are split into ~900-character chunks with 150 overlap; unchanged files (same SHA-256) are skipped and chunks of deleted files are removed. <code>tsv</code> is a generated <code>to_tsvector('english', text)</code> column with a GIN index. If <code>EMBED_BASE_URL</code> is set, chunks are embedded (OpenAI-compatible <code>/embeddings</code>, e.g. Ollama <code>nomic-embed-text</code>) into an untyped <code>vector</code> column. Search runs an OR full-text query ranked by <code>ts_rank_cd</code> and, if embeddings exist, a cosine-distance query; the two rankings are merged with reciprocal rank fusion (k = 60). The top 3 snippets go into the prompt as CONTEXT "for understanding only": numbers in them are never trusted, since every value must still be a placeholder.</p>
 <h3>Making a local model fast</h3>
 <p>Qwen3 "thinks" before answering by default. With Ollama, each section took 50–100 seconds and ~1,000 hidden tokens, and a whole datasheet about 5 minutes. The <code>/no_think</code> tag and <code>chat_template_kwargs</code> did not turn it off on Ollama's OpenAI endpoint; <code>"reasoning_effort": "none"</code> did. The client sends both (vLLM reads <code>chat_template_kwargs</code>, Ollama reads <code>reasoning_effort</code>) and retries without them if a server rejects them with 400. Result with qwen3:8b on the sample: Datasheet 37 s, Pin &amp; Wiring 72 s, Quick Start 43 s, all <i>ready</i>.</p>
 <h3>Documents table</h3>
@@ -445,15 +469,19 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <h4>How to talk about these numbers honestly</h4>
   The sample files were generated by <code>samples/make_samples.py</code>, and I wrote the parsers against them, so 100% is a <b>regression baseline</b>, not a measure of real-world accuracy. The value is that the test suite fails if any change breaks it. The next step is a second, real-world golden set (public datasheets and BOMs from open-hardware projects), where I expect lower scores and want to track them over time.
 </div>
+<h3>Files in another company's style</h3>
+<p>To see how the tool behaves on templates it wasn't built for, I wrote a set in a typical company style (<code>samples/company-style-bmu</code>, a fictional battery monitoring unit). The first run failed almost completely: all 6 required values missing, 0 pins, 0 BOM lines, and no warning. After the fixes every expected value is right. Two more sets with other wording then found further faults, including a lost minus sign ("-40 to +85" read as 40 to 85), a lost "AC", and a two-row heading that gave "0 °C" as the operating temperature. Each is now a test.</p>
+<p><b>Say it honestly:</b> I wrote these sets too. They show the failure types I know about are covered; they don't give an accuracy figure for real company files.</p>
 
 <h2>15. Testing and CI</h2>
 <ul>
-  <li><b>169 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
+  <li><b>247 pytest tests</b> run against a real Postgres (not SQLite), because the queue relies on <code>SKIP LOCKED</code> and JSONB.</li>
   <li>Gate 1 logic is tested as pure functions (accept, choose, edit with unit checks, not applicable, finalize, carry-forward, precedence overrides, diff, Change Log determinism) and end to end through the API (decide → approve → re-extract → diff → Change Log, frozen versions, approval order).</li>
   <li>Generation is tested without a GPU: facts and parts, every validator rule, auto-linking and dimension checks, deterministic tables, and the generator with a scripted fake writer (retry then success, left-out section, retrieved context in the prompt, pin list for wiring). Retrieval is tested against Postgres (full-text ranking, skip unchanged, re-chunk changed, drop removed, vector path with a stub embedder). The API test runs the whole job with a stubbed LLM: 409 without approval, waiting while the LLM is offline, versioning and download.</li>
   <li>Vision is tested without a model: reply parsing (fences, chatter, bad parts), box conversion for each coordinate style, part matching, board readings to suggestions and checks, revision conflict, missing connector, stale analysis ignored, no electrical values from images, scanned-PDF transcript, image scaling, and the reject flow. The API test runs <code>analyze_images</code> with a monkeypatched VLM call (cache row, queued extraction, skip on rerun, force) and checks that a vision job waits when only the text model is up.</li>
   <li>Gate 2 and export: block parsing (including RS485_A not becoming italics), each exporter checked by reading its output back (PyMuPDF for PDF text and images, python-docx for headings, tables, lists and pictures), HTML escaping, missing images, figure sections, edit rules, omit, metrics; the API test runs the whole review: blocked approval, refused and accepted edits, omit, regenerate with a reviewer request (and waiting for the LLM), the stale-regeneration guard, approval, freezing, superseding, the latest-profile rule and every export format.</li>
   <li>Unit tests: units and catalog (ranges, °F, prefixes, the RS485 case), extractors (each file type, header detection, DNP, J1.3 splitting), builder (precedence, conflicts, component namespacing).</li>
+  <li>Other templates (<code>tests/test_other_templates.py</code>): the same value written many ways, AC never dropped, Word tables with other headings, PDF columns without lines, several tables on one sheet, Gerber sets, and damaged, locked or old-format files that must be reported.</li>
   <li>A golden regression test: the builder test runs the eval and fails below the baseline.</li>
   <li>API tests: auth, upload dedupe, jobs, profile versions and download.</li>
   <li>The queue is tested for claiming, retry/backoff, stale recovery, cancel and the LLM gate.</li>
@@ -490,6 +518,11 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>Stale job messages and missing cancel</td><td>Success and cancel now clear the progress message; the UI got a cancel button for active jobs.</td></tr>
   <tr><td>The same doubtful claim fixed in every document</td><td>An approved isolation rating with no isolator kept coming back at Gate 2. Checks became answerable once at Gate 1 (correct / leave it out / ask the hardware team); left-out values are blocked in prompts and by the checker, and a question sheet goes to engineers who don't use the tool.</td></tr>
   <tr><td>Engineering nonsense in the Quick Start</td><td>The model told users to wire the USB-C port and to "press RESET to apply settings". Added a practical-steps rule to the prompt (plug in, don't wire, RESET only restarts, termination means end of bus, no invented steps).</td></tr>
+  <tr><td>Another company's files gave nothing</td><td>Word files were accepted but skipped without a word, and headings such as "Particulars" or "Make Part No." were unknown. Added a Word/HTML reader, wider heading recognition, and a rule that everything unread is reported.</td></tr>
+  <tr><td>Confidently wrong values</td><td>"1,200 mA" became 1.2 mA and "minus 40 to plus 85" became 40 °C. Replaced the regex reader with one that understands the whole text or keeps it in words.</td></tr>
+  <tr><td>"AC" lost from a mains rating</td><td>"V AC" in a unit column, "V~" and "V a.c." came out as plain volts, which is a safety problem. AC and RMS are now always kept as a condition, with a test for each spelling.</td></tr>
+  <tr><td>The document's revision taken for the board's</td><td>A cover page says "Revision 1.3" while the board is B2. Document-control and revision-history tables are recognized and skipped.</td></tr>
+  <tr><td>Operating temperature "0 °C"</td><td>A heading over two rows hid the Min/Typ/Max columns, so only the first number was used. Split headings are joined, and values under unnamed columns are kept together in words.</td></tr>
   <tr><td>Bigger image, slower GPU</td><td>Raising the board image to 1600 px pushed one reading past the 300 s timeout on a 6 GB laptop GPU. The default stayed at 1280 px for local use; the Kaggle notebook sets 2048 for the 32B model, and small markings are handled by close-up crops instead.</td></tr>
 </table>
 
@@ -568,11 +601,22 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
 <div class="qa"><div class="q">Q36. How do you make the vision model read small chip markings?</div>
 <div class="a">Two ways. A bigger model: the Kaggle notebook serves Qwen2.5-VL-32B (AWQ, split over two T4s) for both text and photos. And close-ups: after the whole-board read, each component box is cropped from the full-resolution file and read again with a short prompt. The image checks then compare the close-up marking with the BOM.</div></div>
 
+<div class="qa"><div class="q">Q37. What happens when a customer uploads files in a template you have never seen?</div>
+<div class="a">Parsing is by meaning, not position: header words are matched against aliases, labels against a catalog, and values are read as a whole. What isn't understood is kept in the original words or reported at the top of the facts page. Then an engineer checks every value at Gate 1 before any document is written. I don't promise 100% on an unseen template. I promise that gaps are made visible, and each new template that fails becomes a test.</div></div>
+<div class="qa"><div class="q">Q38. Why not use the LLM to read unknown tables?</div>
+<div class="a">It would read more, but it can also be wrong in a convincing way, and a wrong limit is worse than a missing one. If I add it, it would work like the vision model: only for fields that are missing, with the exact source sentence quoted and checked against the file, and always as a suggestion to confirm.</div></div>
+<div class="qa"><div class="q">Q39. What do you use from Gerber files?</div>
+<div class="a">Only the bare board's size and the number of copper layers. Gerbers describe how to make the board, not what the product does. The zip is read in memory with limits on file count and size, and nothing is unpacked to disk.</div></div>
+<div class="qa"><div class="q">Q40. Which input files do you need for a product?</div>
+<div class="a">The hardware specification, the BOM and the wiring or pin table matter most. Firmware requirements add versions and defaults, the operation document adds LEDs and buttons, functional requirements add limits, and Gerbers and a board photo are optional. Word, Excel and PDF all work.</div></div>
+
 <h2 class="newpage">18. Limitations and roadmap</h2>
 <h3>Known limitations (honest list)</h3>
 <ul>
-  <li>The golden set is synthetic; real-world accuracy is not measured yet.</li>
-  <li>PDFs: only born-digital PDFs with ruled tables parse well. Scans are transcribed by the VLM but give only suggestions (no pins or BOM); complex born-digital layouts can still lose tables.</li>
+  <li>All sample sets, including the company-style one, are synthetic; real-world accuracy is not measured yet. Every value must be checked at Gate 1.</li>
+  <li>A wiring diagram that is only a picture is not turned into connections. Pictures inside Word, Excel and PDF files are reported, not read; give the connections as a table.</li>
+  <li>Old <code>.doc</code> and <code>.xls</code> files must be saved as <code>.docx</code> and <code>.xlsx</code>; files with a password can't be read.</li>
+  <li>PDFs: born-digital PDFs with ruled tables or simple columns parse well. Scans are transcribed by the VLM but give only suggestions (no pins or BOM); complex born-digital layouts can still lose tables.</li>
   <li>Vision boxes are approximate and a 7B VLM misreads small text; readings are suggestions and checks only. 77 s per image on a 6 GB GPU.</li>
   <li>Image checks cover connectors and chips; LED/button positions are not yet cross-checked with a front-panel drawing.</li>
   <li>No schematic or KiCad netlist parsing yet.</li>
@@ -581,7 +625,7 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <li>Display text for one-sided limits is literal: a model may write "up to max 15 kV". A next step is to show limit parts (<code>.max</code>) in FACTS for limit-type fields.</li>
   <li>Gate 2 edits are plain text with placeholders; there is no rich-text editor or tracked-changes view yet (the review history lists each change).</li>
   <li>PDF layout is simple (single column, no keep-with-next), so a heading can end up at the bottom of a page apart from its figure.</li>
-  <li>Retrieval covers PDF, Markdown and text files; spreadsheets reach the model only through the profile.</li>
+  <li>Retrieval covers PDF, Word, HTML, Markdown and text files; spreadsheets reach the model only through the profile.</li>
   <li>Gate 1 covers fields. Pins and BOM lines can't be edited in the UI yet; fix them in the source file and re-extract.</li>
   <li>An approved version can't be reopened; re-extract to make a new draft.</li>
 </ul>
@@ -594,7 +638,8 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>4 ✓</td><td>Slot-based generation of Datasheet, Pin &amp; Wiring Guide and Quick Start with the Kaggle LLM; numeric validator; pgvector retrieval</td></tr>
   <tr><td>5 ✓</td><td>Images and scanned PDFs: cached VLM readings, ai_suggested fields, connector and BOM checks, Images tab, reject action, per-backend job gate</td></tr>
   <tr><td>6 ✓</td><td>Gate 2 document review: section edit, regenerate and omit, approval and audit trail; Markdown/HTML/PDF/Word export; images in documents; review metrics</td></tr>
-  <tr><td>Next (optional)</td><td>Real-world golden set and an eval table in the README; the Kaggle serving notebook in the repo; a demo video; multi-user auth and object storage for deployment</td></tr>
+  <tr><td>Since Phase 6 ✓</td><td>Engineering checks answered once, question sheet, vision close-ups, 32B Kaggle mode, stricter document checks, Word/HTML/Gerber reading, other companies' templates, warnings for everything unread</td></tr>
+  <tr><td>Next (optional)</td><td>Real company files as a golden set, with an eval table in the README; LLM-assisted suggestions for missing fields; a demo video; multi-user auth and object storage for deployment</td></tr>
 </table>
 
 <h2>19. Resume bullets and talking points</h2>
@@ -602,11 +647,12 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <li>Built an AI hardware-documentation system (FastAPI, Postgres/pgvector, React) that extracts a provenance-tracked hardware profile from BOMs, pin maps, PDFs and firmware configs before any LLM generation.</li>
   <li>Designed a Postgres-backed job queue (<code>SKIP LOCKED</code>) with heartbeats, exponential backoff, stale-job recovery and an LLM-availability gate for an intermittent Kaggle GPU (vLLM behind a tunnel).</li>
   <li>Implemented unit normalization (pint), per-category source precedence and range-aware conflict detection; built a golden-set evaluator (P/R/F1, numeric fidelity) wired into CI as a regression gate.</li>
+  <li>Made extraction work across unfamiliar templates and formats (Word, HTML, Excel, PDF, Gerber) with a "fully understood or kept in words" value reader, and surfaced every unread file, table and picture to the reviewer.</li>
   <li>Built a human-in-the-loop approval gate: per-field decisions with an audit trail on top of immutable extractions, race-safe approval, decision carry-over between versions, and a deterministic, unit-aware Change Log generated from version diffs.</li>
   <li>Built slot-based LLM generation of datasheets, wiring guides and quick starts: the model writes only placeholders for values, a validator with auto-linking and one retry enforces it, tables are rendered by code, and hybrid pgvector + full-text retrieval adds source context; cut local generation time ~8x by disabling hidden reasoning.</li>
   <li>Added a vision step (Qwen2.5-VL) that reads PCB photos and scanned PDFs into cached, provenance-tracked suggestions and cross-checks connector labels and chip markings against the pin map and BOM, catching a planted transceiver mismatch; the VLM is never allowed to set an electrical value.</li>
   <li>Built a Gate 2 document review (section edit and regeneration under the same value contract, row-locked changes with an audit log, edit-distance metrics) and exporters to Markdown, HTML, PDF and Word from one intermediate block format, without a headless browser.</li>
-  <li>Shipped 169 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
+  <li>Shipped 247 tests against real Postgres and GitHub Actions CI for backend and frontend.</li>
 </ul>
 <p><b>Talking point to lead with:</b> "The LLM never decides a number." Then show a conflict row in the UI with its three sources.</p>
 
@@ -615,6 +661,8 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><th style="width:22%">Term</th><th>Meaning</th></tr>
   <tr><td>BOM</td><td>Bill of materials: every part on the board, with reference designators (R1, C3), values and part numbers</td></tr>
   <tr><td>MPN</td><td>Manufacturer part number</td></tr>
+  <tr><td>Gerber</td><td>The files sent to a PCB manufacturer, one per layer, plus drill files</td></tr>
+  <tr><td>HRS</td><td>Hardware requirement specification</td></tr>
   <tr><td>DNP</td><td>Do not populate: a footprint on the PCB that is left empty</td></tr>
   <tr><td>Reference designator</td><td>The label for a part on the board (R7, U2, J1)</td></tr>
   <tr><td>Pin map</td><td>Connector pins with signal names and directions</td></tr>
@@ -631,7 +679,7 @@ Rendered:      It runs from 9 – 36 (typ 24) V and talks CAN up to 1 Mbps.</cod
   <tr><td>vLLM</td><td>A fast LLM inference server with an OpenAI-compatible API</td></tr>
   <tr><td>SKIP LOCKED</td><td>Postgres row-lock option that skips rows another transaction has locked; the basis of the queue</td></tr>
   <tr><td>VLM</td><td>Vision-language model: an LLM that also takes images (here Qwen2.5-VL)</td></tr>
-  <tr><td>ai_suggested</td><td>A field whose only readings come from an AI (vision); it must be accepted, edited or rejected at Gate 1</td></tr>
+  <tr><td>ai_suggested</td><td>A field whose only readings come from the vision model or from a sentence; it must be accepted, edited or rejected at Gate 1</td></tr>
   <tr><td>pint</td><td>Python library for physical units and conversions</td></tr>
 </table>
 

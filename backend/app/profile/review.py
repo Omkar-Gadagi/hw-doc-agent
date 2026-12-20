@@ -31,6 +31,7 @@ from pydantic import BaseModel
 from app.extractors.fields import value_from_text
 from app.profile.catalog import BY_KEY, FieldDef
 from app.profile.checks import refresh as refresh_checks
+from app.profile.reading import mentions
 from app.profile.schema import (
     AI_METHODS,
     OPEN_STATUSES,
@@ -111,18 +112,12 @@ def parse_manual(key: str, field: ProfileField | None, text: str) -> tuple[objec
         fd is None and field is not None and isinstance(field.value, Measure)
     )
     if wants_measure and not isinstance(value, Measure):
-        hint = f" in {CANONICAL[fd.dimension]}" if fd and fd.dimension in CANONICAL else ""
-        raise DecisionError(f"Could not read a number{hint} from '{text}'")
-    if (
-        isinstance(value, Measure)
-        and fd is not None
-        and fd.dimension in CANONICAL
-        and value.unit != CANONICAL[fd.dimension]
-    ):
-        raise DecisionError(
-            f"'{text}' is not a {fd.dimension} (expected a unit convertible to "
-            f"{CANONICAL[fd.dimension]})"
-        )
+        dim = fd.dimension if fd else None
+        # "5 A continuous, 10 A peak": the right kind of value, said in words. Keep them.
+        if dim and mentions(text, dim):
+            return value, display
+        what = f"a {dim} (a number in {CANONICAL[dim]})" if dim in CANONICAL else "a number"
+        raise DecisionError(f"Could not read {what} from '{text}'")
     return value, display
 
 

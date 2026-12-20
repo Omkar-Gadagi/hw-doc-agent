@@ -215,6 +215,9 @@ def settings(profile: HardwareProfile) -> str:
         elif any(o.source.file_kind == "firmware_config" for o in f.observations):
             rows.append([f.label, rng, ""])  # the configured value itself
             used |= {(o.source.file_name, o.source.locator) for o in f.observations}
+    for f in profile.fields.values():  # a spec's own table of configurable parameters
+        if f.category == "setting" and f.value is not None and f.display:
+            rows.append([f.label, f.display, f.conditions or ""])
     shown_rev = "product.revision" in profile.fields
     for f in profile.fields.values():
         if f.category != "firmware_config" or f.value is None or not f.display:
@@ -255,6 +258,7 @@ _SHOWN_ELSEWHERE = {
     "mechanical",
     "reliability",
     "firmware_config",
+    "setting",
     "component",
 }
 
@@ -272,6 +276,12 @@ def other_specs(profile: HardwareProfile) -> str:
     return ratings(profile, cats)
 
 
+def wiring_list(profile: HardwareProfile) -> str:
+    """The files' own wiring table (wire, from, to, colour, size), printed as written."""
+    parts = [md_table(t.columns, t.rows) for t in profile.tables if t.kind == "wiring"]
+    return "\n\n".join(parts) if parts else EMPTY
+
+
 TABLES: dict[str, Callable[[HardwareProfile], str]] = {
     "ratings_electrical": lambda p: ratings(p, ("power", "protection")),
     "ratings_environmental": lambda p: ratings(p, ("environmental", "mechanical", "reliability")),
@@ -283,4 +293,5 @@ TABLES: dict[str, Callable[[HardwareProfile], str]] = {
     "pins_by_connector": pins_by_connector,
     "connectors": connector_summary,
     "settings": settings,
+    "wiring_list": wiring_list,
 }

@@ -12,7 +12,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, computed_field
 
-SCHEMA_VERSION = "1.2"  # 1.1: images (vision findings); 1.2: check resolutions, left_out
+SCHEMA_VERSION = "1.3"  # 1.1: images; 1.2: check resolutions, left_out; 1.3: kept tables
 
 
 class Method(StrEnum):
@@ -21,12 +21,14 @@ class Method(StrEnum):
     OCR = "ocr"
     LLM = "llm"
     VISION = "vision"  # read from an image (or a scanned page) by the vision model
+    SENTENCE = "sentence"  # stated in a sentence ("shall accept a supply voltage of ...")
     MANUAL = "manual"
 
 
-# Readings made by a model. They never win over a parsed value, and a field supported
-# only by them is ai_suggested until an engineer accepts it at Gate 1.
-AI_METHODS = frozenset({Method.OCR, Method.LLM, Method.VISION})
+# Readings that can be misread: made by a model, or taken out of a sentence. They never win
+# over a parsed value, and a field supported only by them is a suggestion until an engineer
+# accepts it at Gate 1.
+AI_METHODS = frozenset({Method.OCR, Method.LLM, Method.VISION, Method.SENTENCE})
 
 
 class Provenance(BaseModel):
@@ -108,6 +110,16 @@ class BomLine(BaseModel):
     footprint: str | None = None
     description: str | None = None
     dnp: bool = False
+    source: Provenance
+
+
+class KeptTable(BaseModel):
+    """A source table kept as written, printed in documents unchanged (a wiring list)."""
+
+    kind: str  # "wiring"
+    title: str
+    columns: list[str]
+    rows: list[list[str]]
     source: Provenance
 
 
@@ -218,6 +230,7 @@ class HardwareProfile(BaseModel):
     bom: list[BomLine] = Field(default_factory=list)
     pins: list[Pin] = Field(default_factory=list)
     interfaces: list[Interface] = Field(default_factory=list)
+    tables: list[KeptTable] = Field(default_factory=list)
     files: list[SourceFile] = Field(default_factory=list)
     images: list[ImageFindings] = Field(default_factory=list)
     warnings: list[ExtractionWarning] = Field(default_factory=list)

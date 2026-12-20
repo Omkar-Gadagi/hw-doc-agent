@@ -8,6 +8,9 @@ the engineer still sees them at Gate 1.
 import re
 from dataclasses import dataclass, field
 
+from app.profile.reading import plain_unit
+from app.profile.units import CANONICAL, in_dimension
+
 
 @dataclass(frozen=True)
 class FieldDef:
@@ -30,7 +33,17 @@ CATALOG: tuple[FieldDef, ...] = (
         "product",
         kind="text",
         required=True,
-        aliases=("product name", "product", "device name", "name"),
+        aliases=(
+            "product title",
+            "name of product",
+            "name of the product",
+            "equipment name",
+            "project name",
+            "product name",
+            "product",
+            "device name",
+            "name",
+        ),
         config_keys=("product_name", "device_name"),
     ),
     FieldDef(
@@ -39,7 +52,22 @@ CATALOG: tuple[FieldDef, ...] = (
         "product",
         kind="text",
         required=True,
-        aliases=("model", "model number", "part number", "product code", "order code", "sku"),
+        aliases=(
+            "model no",
+            "model name",
+            "part no",
+            "part code",
+            "product part number",
+            "product number",
+            "item code",
+            "type designation",
+            "model",
+            "model number",
+            "part number",
+            "product code",
+            "order code",
+            "sku",
+        ),
         config_keys=("model", "product_model", "device_model", "model_name"),
     ),
     FieldDef(
@@ -47,7 +75,19 @@ CATALOG: tuple[FieldDef, ...] = (
         "Hardware revision",
         "product",
         kind="text",
-        aliases=("hardware revision", "hw revision", "board revision", "pcb revision", "revision"),
+        aliases=(
+            "hardware version",
+            "hw version",
+            "hw rev",
+            "board version",
+            "pcb version",
+            "pcb rev",
+            "hardware revision",
+            "hw revision",
+            "board revision",
+            "pcb revision",
+            "revision",
+        ),
         config_keys=("hw_rev", "hw_revision", "hardware_revision", "board_rev", "board_revision"),
     ),
     FieldDef(
@@ -55,7 +95,13 @@ CATALOG: tuple[FieldDef, ...] = (
         "Manufacturer",
         "product",
         kind="text",
-        aliases=("manufacturer", "vendor", "brand"),
+        aliases=(
+            "manufactured by",
+            "make",
+            "manufacturer",
+            "vendor",
+            "brand",
+        ),
     ),
     FieldDef(
         "product.description",
@@ -72,6 +118,19 @@ CATALOG: tuple[FieldDef, ...] = (
         "voltage",
         required=True,
         aliases=(
+            "input supply",
+            "dc input",
+            "supply input",
+            "power input",
+            "supply voltage range",
+            "voltage supply",
+            "nominal voltage",
+            "nominal supply voltage",
+            "rated voltage",
+            "rated input voltage",
+            "mains voltage",
+            "power supply voltage",
+            "working voltage",
             "input voltage",
             "supply voltage",
             "operating voltage",
@@ -79,8 +138,6 @@ CATALOG: tuple[FieldDef, ...] = (
             "vin",
             "input voltage range",
             "supply range",
-            "vcc",
-            "vdd",
         ),
     ),
     FieldDef(
@@ -89,6 +146,9 @@ CATALOG: tuple[FieldDef, ...] = (
         "power",
         "current",
         aliases=(
+            "current draw",
+            "rated input current",
+            "max current consumption",
             "input current",
             "supply current",
             "current consumption",
@@ -102,14 +162,27 @@ CATALOG: tuple[FieldDef, ...] = (
         "Power consumption",
         "power",
         "power",
-        aliases=("power consumption", "power dissipation", "power draw", "power"),
+        aliases=(
+            "power requirement",
+            "max power consumption",
+            "input power",
+            "power consumption",
+            "power dissipation",
+            "power draw",
+            "power",
+        ),
     ),
     FieldDef(
         "power.reverse_polarity",
         "Reverse polarity protection",
         "power",
         kind="text",
-        aliases=("reverse polarity", "reverse polarity protection"),
+        aliases=(
+            "reverse voltage protection",
+            "reverse battery protection",
+            "reverse polarity",
+            "reverse polarity protection",
+        ),
     ),
     # --- interfaces ---
     FieldDef(
@@ -118,6 +191,10 @@ CATALOG: tuple[FieldDef, ...] = (
         "interface",
         "data_rate",
         aliases=(
+            "rs485 baudrate",
+            "modbus baud rate",
+            "modbus baudrate",
+            "modbus rtu baud rate",
             "rs485 baud rate",
             "rs-485 baud rate",
             "rs485 data rate",
@@ -137,7 +214,14 @@ CATALOG: tuple[FieldDef, ...] = (
         "UART baud rate",
         "interface",
         "data_rate",
-        aliases=("uart baud rate", "serial baud rate", "baud rate"),
+        aliases=(
+            "uart baudrate",
+            "baudrate",
+            "serial baudrate",
+            "uart baud rate",
+            "serial baud rate",
+            "baud rate",
+        ),
         config_keys=(
             "baud",
             "baudrate",
@@ -154,7 +238,17 @@ CATALOG: tuple[FieldDef, ...] = (
         "CAN bitrate",
         "interface",
         "data_rate",
-        aliases=("can bitrate", "can bit rate", "can baud rate", "can speed"),
+        aliases=(
+            "can baudrate",
+            "can data rate",
+            "can bus speed",
+            "can bus bitrate",
+            "can bus baud rate",
+            "can bitrate",
+            "can bit rate",
+            "can baud rate",
+            "can speed",
+        ),
         config_keys=("can_bitrate", "can_baud", "can_baudrate", "can_speed"),
     ),
     FieldDef(
@@ -162,18 +256,46 @@ CATALOG: tuple[FieldDef, ...] = (
         "Data rate",
         "interface",
         "data_rate",
-        aliases=("data rate", "max data rate", "signaling rate", "transmission rate"),
+        aliases=(
+            "data rate",
+            "max data rate",
+            "signaling rate",
+            "transmission rate",
+        ),
     ),
     FieldDef(
-        "interface.ethernet", "Ethernet", "interface", kind="text", aliases=("ethernet", "lan")
+        "interface.ethernet",
+        "Ethernet",
+        "interface",
+        kind="text",
+        aliases=("ethernet port", "ethernet interface", "ethernet", "lan"),
     ),
-    FieldDef("interface.usb", "USB", "interface", kind="text", aliases=("usb",)),
+    FieldDef(
+        "interface.usb",
+        "USB",
+        "interface",
+        kind="text",
+        aliases=(
+            "usb port",
+            "usb interface",
+            "usb",
+        ),
+    ),
     FieldDef(
         "interface.wireless",
         "Wireless",
         "interface",
         kind="text",
-        aliases=("wireless", "wifi", "wi-fi", "bluetooth", "cellular", "lte"),
+        aliases=(
+            "wireless interface",
+            "wireless connectivity",
+            "wireless",
+            "wifi",
+            "wi-fi",
+            "bluetooth",
+            "cellular",
+            "lte",
+        ),
     ),
     # --- processing ---
     FieldDef(
@@ -181,7 +303,20 @@ CATALOG: tuple[FieldDef, ...] = (
         "Processor / MCU",
         "processor",
         kind="text",
-        aliases=("processor", "mcu", "microcontroller", "cpu", "soc"),
+        aliases=(
+            "controller",
+            "main controller",
+            "main processor",
+            "host processor",
+            "host controller",
+            "cpu processor",
+            "processor mcu",
+            "processor",
+            "mcu",
+            "microcontroller",
+            "cpu",
+            "soc",
+        ),
     ),
     FieldDef(
         "processor.clock",
@@ -204,14 +339,30 @@ CATALOG: tuple[FieldDef, ...] = (
         "ESD protection",
         "protection",
         "voltage",
-        aliases=("esd", "esd protection", "esd rating"),
+        aliases=(
+            "esd immunity",
+            "esd withstand",
+            "electrostatic discharge",
+            "esd",
+            "esd protection",
+            "esd rating",
+        ),
     ),
     FieldDef(
         "protection.isolation",
         "Isolation voltage",
         "protection",
         "voltage",
-        aliases=("isolation", "isolation voltage", "galvanic isolation"),
+        aliases=(
+            "dielectric strength",
+            "dielectric withstand",
+            "dielectric withstand voltage",
+            "isolation strength",
+            "hipot",
+            "isolation",
+            "isolation voltage",
+            "galvanic isolation",
+        ),
     ),
     # --- reliability ---
     FieldDef(
@@ -219,7 +370,11 @@ CATALOG: tuple[FieldDef, ...] = (
         "MTBF",
         "reliability",
         kind="text",
-        aliases=("mtbf", "mean time between failures", "mean time between failure"),
+        aliases=(
+            "mtbf",
+            "mean time between failures",
+            "mean time between failure",
+        ),
     ),
     # --- environmental ---
     FieldDef(
@@ -229,6 +384,11 @@ CATALOG: tuple[FieldDef, ...] = (
         "temperature",
         required=True,
         aliases=(
+            "working temperature",
+            "working temperature range",
+            "operating ambient temperature",
+            "operational temperature",
+            "temperature operating",
             "operating temperature",
             "operating temp",
             "ambient temperature",
@@ -241,7 +401,12 @@ CATALOG: tuple[FieldDef, ...] = (
         "Storage temperature",
         "environmental",
         "temperature",
-        aliases=("storage temperature", "storage temp"),
+        aliases=(
+            "temperature storage",
+            "non operating temperature",
+            "storage temperature",
+            "storage temp",
+        ),
     ),
     FieldDef(
         "environmental.humidity",
@@ -255,7 +420,19 @@ CATALOG: tuple[FieldDef, ...] = (
         "Ingress protection",
         "environmental",
         kind="text",
-        aliases=("ip rating", "ingress protection", "enclosure rating"),
+        aliases=(
+            "ip class",
+            "ip protection",
+            "protection degree",
+            "degree of protection",
+            "enclosure protection",
+            "ingress protection rating",
+            "ip code",
+            "ip grade",
+            "ip rating",
+            "ingress protection",
+            "enclosure rating",
+        ),
     ),
     # --- mechanical ---
     FieldDef(
@@ -265,15 +442,43 @@ CATALOG: tuple[FieldDef, ...] = (
         "length",
         required=True,
         kind="dimensions",
-        aliases=("dimensions", "size", "board size", "outline", "l x w x h"),
+        aliases=(
+            "overall dimensions",
+            "overall size",
+            "enclosure dimensions",
+            "enclosure size",
+            "product dimensions",
+            "outer dimensions",
+            "mechanical dimensions",
+            "physical dimensions",
+            "dimensions",
+            "size",
+            "board size",
+            "outline",
+            "l x w x h",
+        ),
     ),
-    FieldDef("mechanical.weight", "Weight", "mechanical", "mass", aliases=("weight", "mass")),
+    FieldDef(
+        "mechanical.weight",
+        "Weight",
+        "mechanical",
+        "mass",
+        aliases=("net weight", "weight", "mass"),
+    ),
     FieldDef(
         "mechanical.mounting",
         "Mounting",
         "mechanical",
         kind="text",
-        aliases=("mounting", "mounting type", "installation"),
+        aliases=(
+            "mounting method",
+            "mounting style",
+            "mounting arrangement",
+            "installation method",
+            "mounting",
+            "mounting type",
+            "installation",
+        ),
     ),
     # --- firmware / compliance ---
     FieldDef(
@@ -282,7 +487,19 @@ CATALOG: tuple[FieldDef, ...] = (
         "firmware",
         kind="text",
         required=True,
-        aliases=("firmware version", "fw version", "software version"),
+        aliases=(
+            "firmware ver",
+            "fw ver",
+            "fw rev",
+            "firmware revision",
+            "firmware rev",
+            "firmware release",
+            "sw version",
+            "software ver",
+            "firmware version",
+            "fw version",
+            "software version",
+        ),
         config_keys=("version", "fw_version", "firmware_version", "fw_ver", "app_version"),
     ),
     FieldDef(
@@ -290,7 +507,18 @@ CATALOG: tuple[FieldDef, ...] = (
         "Certifications",
         "compliance",
         kind="text",
-        aliases=("certifications", "certification", "compliance", "approvals"),
+        aliases=(
+            "standards",
+            "applicable standards",
+            "standards compliance",
+            "regulatory compliance",
+            "regulatory approvals",
+            "compliance standards",
+            "certifications",
+            "certification",
+            "compliance",
+            "approvals",
+        ),
     ),
 )
 
@@ -304,22 +532,55 @@ def _words(text: str) -> list[str]:
     return _WORD.findall(t)
 
 
-_UNIT_IN_LABEL = re.compile(r"\(([^)]{1,12})\)|\[([^\]]{1,12})\]")
+_PAREN = re.compile(r"\(([^)]{1,24})\)|\[([^\]]{1,24})\]")
+_AXES = re.compile(r"^[LWHDTlwhdt](?:\s*[x×X*]\s*[LWHDTlwhdt])+$")
+
+
+def words_of(text: str) -> list[str]:
+    return _words(text)
+
+
+def is_known_unit(text: str) -> bool:
+    unit = plain_unit(text)[0]
+    return any(in_dimension(unit, d) for d in CANONICAL if d != "percent") or unit in {
+        "%", "%RH", "Nm", "N·m", "bar", "Pa", "kPa", "dB", "dBm", "s", "ms", "min", "h", "hrs",
+    }  # fmt: skip
 
 
 def split_label_unit(label: str) -> tuple[str, str | None]:
-    """'Input Voltage (VDC)' -> ('Input Voltage', 'VDC')."""
-    m = _UNIT_IN_LABEL.search(label)
-    if not m:
-        return label.strip(), None
-    unit = (m.group(1) or m.group(2)).strip()
-    return (label[: m.start()] + label[m.end() :]).strip(), unit
+    """'Input Voltage (VDC)' -> ('Input Voltage', 'VDC'). Other words in brackets
+    ('Supply voltage (sensor)') are part of the label: they change what it means."""
+    unit = None
+    for m in _PAREN.finditer(label):
+        inner = (m.group(1) or m.group(2)).strip()
+        if _AXES.match(inner):
+            label = label.replace(m.group(0), " ")
+        elif unit is None and is_known_unit(inner):
+            unit = inner
+            label = label.replace(m.group(0), " ")
+    label = re.sub(r"^\s*\d+(?:\.\d+)*[.)]?\s+(?=[A-Za-z])", "", label)  # "3.2 Supply voltage"
+    return re.sub(r"\s+", " ", label).strip(" :-–"), unit
+
+
+# Words that may stand next to a known name without changing what it names. Anything else
+# ("supply voltage FOR SENSORS", "MOTOR supply voltage") makes it a different parameter,
+# which is then kept under its own name instead of overwriting the product's value.
+_NEUTRAL = {
+    "range", "rated", "nominal", "max", "maximum", "min", "minimum", "typ", "typical", "dc",
+    "ac", "operating", "main", "system", "device", "unit", "product", "total", "overall",
+    "the", "of", "value", "values", "rating", "spec", "specification", "requirement",
+    "requirements", "limit", "limits", "v", "w", "a", "c", "ma", "mm", "kg", "g", "vdc", "deg",
+    "type", "level", "ambient", "relative", "allowed", "permissible", "recommended", "and",
+    "supported", "default", "non", "condensing", "noncondensing", "approx",
+    "lxwxh", "l", "h", "d", "x", "input",
+}  # fmt: skip
+# One-word names too general to accept company: "output power", "board name", "backup memory".
+_ALONE = {"power", "memory", "name", "storage", "size", "product", "make", "isolation", "overview"}
 
 
 def match_label(label: str) -> FieldDef | None:
-    """Best catalog field for a human label: the alias with the most words that are all
-    present in the label. Single-word aliases must match the whole label (avoids 'power'
-    matching 'power supply connector')."""
+    """Best catalog field for a human label: the longest known name whose words are all in
+    the label, with nothing left over that would change its meaning."""
     words = _words(split_label_unit(label)[0])
     if not words:
         return None
@@ -327,10 +588,13 @@ def match_label(label: str) -> FieldDef | None:
     best: tuple[int, int, FieldDef] | None = None
     for i, fd in enumerate(CATALOG):
         for alias in fd.aliases:
-            aw = _words(alias)
-            single_word = len(aw) == 1
-            ok = words == aw if single_word else set(aw) <= wset and len(wset) <= len(aw) + 3
-            if ok and (best is None or len(aw) > best[0]):
+            aw = set(_words(alias))
+            if not aw <= wset:
+                continue
+            extra = wset - aw
+            if extra and (not extra <= _NEUTRAL or (len(aw) == 1 and aw <= _ALONE)):
+                continue
+            if best is None or (len(aw), -i) > best[:2]:
                 best = (len(aw), -i, fd)
     return best[2] if best else None
 

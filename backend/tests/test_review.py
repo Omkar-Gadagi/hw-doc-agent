@@ -138,7 +138,7 @@ def test_carry_forward(sample: HardwareProfile) -> None:
 def test_precedence_overrides() -> None:
     assert rank("power", "spec_sheet") < rank("power", "datasheet")
     ov = validate_overrides({"power": ["datasheet"]})
-    assert ov["power"][0] == "datasheet" and len(ov["power"]) == 11  # completed
+    assert ov["power"][0] == "datasheet" and len(ov["power"]) == 12  # completed
     assert rank("power", "datasheet", ov) < rank("power", "spec_sheet", ov)
     assert rank("power", "manual", ov) == -1  # Gate 1 edits always win
     # "default" applies to categories without their own order, not to firmware

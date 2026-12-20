@@ -465,7 +465,7 @@ def test_described_specs_keep_their_words() -> None:
     from pathlib import Path
 
     p = build_profile(load_dir(Path(SAMPLES).parent / "env-sensor-hub-correct"))
-    assert p.fields["spec.stat_led"].display.startswith("Slow blink (1 Hz): normal operation")
+    assert p.fields["spec.stat_led_blue"].display.startswith("Slow blink (1 Hz): normal operation")
     assert "AWG" in p.fields["spec.terminal_wire_size"].display
     assert p.fields["spec.terminal_screw_torque"].display == "0.5 – 0.6 Nm"  # still a measure
     assert not [k for k, f in p.fields.items() if f.status == "conflict"]

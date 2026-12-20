@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import pint
 
+from app.profile.reading import read_value
 from app.profile.schema import Measure
 
 # dimension name -> canonical unit
@@ -84,70 +85,29 @@ def to_canonical(value: float, unit: str | None, dimension: str | None) -> tuple
     return float(q.magnitude), canonical
 
 
-# A number not glued to a preceding letter/digit ("RS485", "MAX3485" are not values).
-_NUM = r"(?<![A-Za-z0-9_.])[-+±]?\s?\d+(?:[.,]\d+)?"
-_UNIT = r"(?:°\s?[CF]|ºC|℃|%\s?RH|%|[a-zA-Zµμ΅Ω/]+(?:\s?(?:DC|AC|dc|ac))?)"
-_SEP = r"(?:to|\.\.\.?|…|-|–|—|~)"
-
-_RANGE_RE = re.compile(
-    rf"(?P<a>{_NUM})\s*(?P<ua>{_UNIT})?\s*{_SEP}\s*(?P<b>{_NUM})\s*(?P<ub>{_UNIT})?", re.UNICODE
-)
-_SINGLE_RE = re.compile(rf"(?P<a>{_NUM})\s*(?P<ua>{_UNIT})?", re.UNICODE)
-_MAX_WORDS = re.compile(r"(?:\bmax(?:imum)?\b|≤|<=|<|\bup to\b|\bupto\b)", re.I)
-_MIN_WORDS = re.compile(r"(?:\bmin(?:imum)?\b|≥|>=|>|\bat least\b)", re.I)
-_TYP_WORDS = re.compile(r"\btyp(?:ical)?\b|\bnom(?:inal)?\b", re.I)
-
-
-def _num(s: str) -> float:
-    return float(s.replace(" ", "").replace(",", ".").replace("+", ""))
-
-
-def _plausible_unit(u: str | None) -> str | None:
-    """Drop 'units' that are really words ('to', 'max', 'and')."""
-    if u is None:
-        return None
-    if u.lower() in {"to", "max", "min", "typ", "and", "or", "x", "at", "per"}:
-        return None
-    return u
+def in_dimension(unit: str, dimension: str) -> bool:
+    """Is this a unit of that kind ("mA" of current)? Words after a number are not."""
+    canonical = CANONICAL.get(dimension)
+    u = clean_unit(unit)
+    if canonical is None or u is None:
+        return False
+    if canonical == "%":
+        return u in {"%", "%RH"}
+    if dimension == "data_rate" and u in {"Hz", "kHz", "MHz"}:
+        return False
+    try:
+        ureg().Quantity(1.0, u).to(canonical)
+    except Exception:  # pint raises many kinds for text that is not a unit
+        return False
+    return True
 
 
 def parse_measure(
     text: str, *, dimension: str | None = None, default_unit: str | None = None
 ) -> Measure | None:
-    """Parse free text into a Measure, or None if no number is present."""
-    if text is None:
-        return None
-    s = str(text).strip()
-    if not s:
-        return None
-    s = s.replace("−", "-")  # unicode minus
-
-    m = _RANGE_RE.search(s)
-    if m:
-        ua = _plausible_unit(m.group("ua"))
-        ub = _plausible_unit(m.group("ub"))
-        unit = ub or ua or default_unit
-        a = _num(m.group("a").replace("±", ""))
-        b = _num(m.group("b").replace("±", ""))
-        a, _ = to_canonical(a, ua or unit, dimension)
-        b, unit_c = to_canonical(b, unit, dimension)
-        lo, hi = (a, b) if a <= b else (b, a)
-        return Measure(min=lo, max=hi, unit=unit_c)
-
-    m = _SINGLE_RE.search(s)
-    if not m:
-        return None
-    raw = m.group("a").replace(" ", "")
-    unit = _plausible_unit(m.group("ua")) or default_unit
-    value, unit_c = to_canonical(_num(raw.replace("±", "")), unit, dimension)
-    if raw.startswith("±"):
-        return Measure(min=-abs(value), max=abs(value), unit=unit_c)
-    before = s[: m.start()]
-    if _MAX_WORDS.search(before):
-        return Measure(max=value, unit=unit_c)
-    if _MIN_WORDS.search(before):
-        return Measure(min=value, unit=unit_c)
-    return Measure(typ=value, unit=unit_c)
+    """Parse free text into a Measure, or None when it holds no value of this kind or is
+    ambiguous (see app.profile.reading)."""
+    return read_value(text, dimension=dimension, default_unit=default_unit).measure
 
 
 def measure_from_columns(
@@ -159,19 +119,28 @@ def measure_from_columns(
 ) -> Measure | None:
     """Spec tables with separate Min / Typ / Max columns."""
 
-    def one(t: str | None) -> float | None:
-        if t is None or not str(t).strip() or str(t).strip() in {"-", "–", "—", "n/a", "N/A"}:
+    blank = {"", "-", "–", "—", "--", "---", "n/a", "na", "nil"}
+    units: list[str | None] = []
+
+    def one(t: str | None, pick: str) -> float | None:
+        if t is None or str(t).strip().lower() in blank:
             return None
         m = parse_measure(str(t), dimension=dimension, default_unit=unit)
-        if m is None:
-            return None
-        return m.typ if m.typ is not None else (m.max if m.max is not None else m.min)
+        found = [] if m is None else [x for x in (m.min, m.typ, m.max) if x is not None]
+        if m is None or (len(found) > 1 and not (m.min == -(m.max or 0.0) and m.typ is None)):
+            raise ValueError(t)  # a cell we don't understand: the caller keeps the words
+        units.append(m.unit)
+        return min(found) if pick == "min" else max(found)
 
-    lo, typ, hi = one(min_text), one(typ_text), one(max_text)
+    try:
+        lo, typ, hi = one(min_text, "min"), one(typ_text, "typ"), one(max_text, "max")
+    except ValueError:
+        return None
     if lo is None and typ is None and hi is None:
         return None
-    _, canonical = to_canonical(0.0, unit, dimension)
-    return Measure(min=lo, typ=typ, max=hi, unit=canonical)
+    if len(set(units)) > 1:
+        return None
+    return Measure(min=lo, typ=typ, max=hi, unit=units[0])
 
 
 def measures_equal(a: Measure, b: Measure, rel_tol: float = 1e-6) -> bool:

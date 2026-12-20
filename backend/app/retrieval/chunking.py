@@ -1,6 +1,6 @@
 """Turn uploaded files into text passages for retrieval.
 
-Only prose-like sources are chunked (PDF text, Markdown, plain text). Spreadsheets and
+Only prose-like sources are chunked (PDF, Word, HTML, Markdown, plain text). Spreadsheets and
 configs are already fully structured in the profile, so they add nothing here.
 """
 
@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 
 import pymupdf
+
+from app.extractors.wordhtml import HTML_EXT, WORD_EXT, blocks_text, read_blocks
 
 TEXT_EXT = {".md", ".txt", ".rst"}
 TARGET = 900  # characters per chunk (a few paragraphs)
@@ -24,6 +26,9 @@ def file_passages(path: Path) -> list[tuple[str, str]]:
                 for i, page in enumerate(doc)
                 if page.get_text("text").strip()
             ]
+    if ext in WORD_EXT | HTML_EXT:
+        text = blocks_text(read_blocks(path))
+        return [("file", text)] if text.strip() else []
     if ext in TEXT_EXT:
         return [("file", path.read_text(encoding="utf-8", errors="replace"))]
     return []

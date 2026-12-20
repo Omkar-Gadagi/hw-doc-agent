@@ -13,7 +13,7 @@
   <p class="sub">Step-by-step commands to set up, run, test and use hw-doc-agent on your own machine, from a fresh clone to an approved Hardware Profile, image checks, reviewed documents exported as PDF or Word, and the Change Log.</p>
   <div class="meta">
     <span class="badge">Phase 1 ✓</span><span class="badge">Phase 2 ✓</span><span class="badge">Phase 3 ✓</span><span class="badge">Phase 4 ✓</span><span class="badge">Phase 5 ✓</span><span class="badge">Phase 6 ✓</span>
-    <p>Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
+    <p>Updated 13 December 2026. Written for Windows 11 with PowerShell. Linux/macOS commands are the same apart from paths.<br>
     Repository: github.com/Omkar-Gadagi/hw-doc-agent</p>
   </div>
 </section>
@@ -126,7 +126,49 @@ curl http://localhost:8000/api/llm/status    # reachable:false is fine without a
   <li><b>Photo:</b> U2 is marked KSZ8081RNB but the BOM lists KSZ8081RNACA; PWR/LINK/STAT LEDs, a BOOT button and the SW1 termination switch exist only on the board. The chip markings are small, so this also tests the close-up pass.</li>
   <li><b>No false alarms:</b> the TVS (SMBJ33A) has margin over 30 V, and the 1500 V isolation is backed by the Ethernet magnetics T1.</li>
 </ul></div>
-<p><b>Same thing from the command line</b> (PowerShell; values come from your <code>.env</code>):</p>
+<div class="box"><h4>Third sample: ESH-410 with the problems fixed</h4><code>samples/env-sensor-hub-correct/</code> is the same product with consistent files and details for LEDs, buttons, switches and wire size. Use it to see what good documents look like.</div>
+<h3>Demo sample: company-style files (BMU-200)</h3>
+<p><code>samples/company-style-bmu/</code> is a fictional battery monitoring unit, written the way a company would write its own files. Use it for a demo.</p>
+<table>
+  <tr><th style="width:38%">File</th><th>Contents</th></tr>
+  <tr><td>HRS_BMU200_Rev1.3.docx</td><td>Hardware requirement and specification: ratings, size, connector pins</td></tr>
+  <tr><td>Firmware Requirement Spec BMU200.docx</td><td>Firmware version, requirements, default settings</td></tr>
+  <tr><td>Product Operation.docx</td><td>Power-up steps, LEDs, button</td></tr>
+  <tr><td>Functional_Requirements_BMU.pdf</td><td>What the product must do</td></tr>
+  <tr><td>Wiring Diagram Details.xlsx</td><td>Wires W1 to W4: from, to, colour, size</td></tr>
+  <tr><td>BMU200_Bill of Material.xlsx</td><td>Parts list</td></tr>
+  <tr><td>BMU200_Gerber_RevB2.zip</td><td>Gerber and drill files</td></tr>
+</table>
+<p><b>Expected:</b> model BMU-200, revision B2, firmware 3.4.0, input 18–60 V (typical 48 V), operating temperature −30 to 70 °C, humidity 10–90 %RH (non-condensing), 145 × 90 × 40 mm, node address 16, 9 pins, 6 BOM lines (11 parts), 2 interfaces, 0 open items, 0 warnings. The Pins tab also shows the wiring list.</p>
+
+<h3>Using your own company's files</h3>
+<table>
+  <tr><th style="width:34%">Give</th><th>What it should contain</th></tr>
+  <tr><td>Hardware requirement &amp; specification</td><td>Model, voltage, current, power, temperature, size, weight, connector pins</td></tr>
+  <tr><td>Firmware requirement &amp; specification</td><td>Firmware version, default and communication settings</td></tr>
+  <tr><td>Product operation</td><td>Power-on steps, meaning of LEDs and buttons</td></tr>
+  <tr><td>Functional requirement</td><td>What the product must do, with limits</td></tr>
+  <tr><td>Wiring / connection details</td><td>A <b>table</b>: wire no., from, to, colour, size</td></tr>
+  <tr><td>Bill of materials</td><td>Part references, part numbers, quantities</td></tr>
+  <tr><td>Gerber zip, board photo (optional)</td><td>Board size and layers; photo checks</td></tr>
+</table>
+<ul>
+  <li>Word (.docx), Excel (.xlsx, .csv), PDF, HTML, Markdown and text files work, in your own template. Save old .doc and .xls files as .docx and .xlsx, and remove passwords.</li>
+  <li>A wiring diagram that is only a picture is not read. Add its connections as a table.</li>
+  <li><b>Check every value at Gate 1.</b> An unseen template can still be misread, and the documents are written from these values.</li>
+  <li>Get permission first: generating documents and reading images sends file content to the model server. With Kaggle, that is outside your company.</li>
+</ul>
+
+<h3>Demo day checklist</h3>
+<ol>
+  <li>Start Kaggle early; the queue and the first start can take a long time.</li>
+  <li>Start Docker Desktop, the database, API, worker and web app (section 3).</li>
+  <li>Upload the demo files beforehand and check the facts page.</li>
+  <li>Generate and export the documents in advance. If Kaggle is offline in the demo, show upload and facts live, then the exported documents.</li>
+</ol>
+
+<h3>The RS485 gateway walkthrough from the command line</h3>
+<p>(PowerShell; values come from your <code>.env</code>):</p>
 <pre><code>$env_ = Get-Content .env | ConvertFrom-StringData
 $tok = (Invoke-RestMethod -Method Post http://localhost:8000/api/auth/login `
         -ContentType application/json `
@@ -144,14 +186,16 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 
 <h2 class="newpage">5. Reading the profile page</h2>
 <ul>
-  <li><b>Stat tiles</b> at the top: fields, open items, approved/edited, pins, BOM parts, interfaces, files waiting for AI (or image checks once images are read), warnings. Above them, the Gate 1 banner (section 6).</li>
+  <li><b>Red box</b> at the top (only when needed): files, tables or pictures that were not fully read. Their values may be missing from the facts, so deal with these first.</li>
+  <li><b>Green line or amber panel</b>: the result of the engineering checks. It also says if no board photo has been compared.</li>
+  <li><b>Stat tiles</b>: fields, open items, approved/edited, pins, BOM parts, interfaces, files waiting for AI (or image checks once images are read), warnings. Above them, the Gate 1 banner (section 6).</li>
   <li><b>Version select</b>: every extraction makes a new version; pick older ones with <code>?v=N</code>. <b>Download JSON</b> saves <code>&lt;name&gt;_Hardware_Profile_vN.json</code>.</li>
-  <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber), ai_suggested (violet; an <i>image</i> chip marks readings from a picture). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
-  <li><b>Pins</b>: connector, pin, signal, direction, description and source.</li>
+  <li><b>Specifications</b>: fields grouped by category. Status chips: extracted, conflict (red), missing (amber), ai_suggested (violet; an <i>image</i> chip marks readings from a picture; values found only in a sentence are suggestions too). Click a row to see every observation: value, file, locator, raw text, method and confidence; the one used is marked. <b>Needs attention</b> filters to conflicts and missing. A toggle shows raw firmware settings (<code>firmware.config.*</code>).</li>
+  <li><b>Pins</b>: connector, pin, signal, direction, description and source. "unknown" means the file gives no direction. Below the pins: the wiring list and requirement tables, as written in your files.</li>
   <li><b>BOM</b>: references, value, MPN, manufacturer, footprint, quantity, with DNP lines marked.</li>
   <li><b>Interfaces</b>: derived from pin names, e.g. "J2 · RS485 (A, B, GND)".</li>
   <li><b>Images</b> (after Read images): each picture with the vision model's boxes, and a list of what it saw with a check: matches profile, mismatch, only on image, seen.</li>
-  <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, ai_read, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, <code>image_check</code>, quantity mismatches.</li>
+  <li><b>Sources &amp; warnings</b>: each file's status (parsed, pending_ai, ai_read, skipped, failed) and role, and warnings such as <code>pin_conflict</code>, <code>bom_duplicate_ref</code>, <code>no_text_layer</code>, <code>file_not_read</code>, <code>nothing_found</code>, <code>unrecognized_table</code>, <code>pictures_not_read</code>, <code>image_check</code>, quantity mismatches.</li>
 </ul>
 <div class="box"><h4>Expected result on the sample</h4>Operating temperature shows <b>conflict</b> with three sources: the spec sheet (−40 to 85 °C, used), the product PDF (agrees), and the README (−20 to 70 °C). MAX3485 values appear under <code>component.MAX3485.*</code>, and its pins are not in the Pins tab.</div>
 
@@ -196,7 +240,7 @@ Invoke-RestMethod "http://localhost:8000/api/projects/$($p.id)/profile" -Headers
 <p>Open <b>Source precedence</b> from the profile page or card. Each category (Default, Product identity, Power, Interfaces, Environmental, Mechanical, Firmware, Component datasheets, Pin assignments) lists file kinds from most to least trusted. Use ↑ / ↓ to reorder; a changed category is marked <i>custom</i> and has a <b>Reset</b> button. A Gate 1 edit always wins. Changes apply from the <b>next extraction</b>, so click <b>Read files again</b> afterwards. (The link is under Developer tools on the project page; most teams never need it.)</p>
 
 <h2 class="newpage">9. Generate documents</h2>
-<p>Needs an approved profile (section 6) and a reachable LLM (section 14). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
+<p>Needs an approved profile (section 6) and a reachable LLM (section 15). On the project page the <b>Documents</b> card lists the Datasheet / Technical Specification, the Pin &amp; Wiring Guide and the Quick Start Guide.</p>
 <ol>
   <li>Click <b>Generate</b> next to a document. The button shows <i>Writing…</i> with the current section, or <i>Waiting for LLM</i> if the model is offline (it starts by itself when it's back).</li>
   <li>When it finishes, the card shows <b>v1 →</b> with a status: <i>ready</i> (with a count of notes) or <i>needs attention</i> (a section was left out).</li>
@@ -220,7 +264,7 @@ GET  /api/documents/{doc_id}                                 → Markdown + sect
 GET  /api/documents/{doc_id}/download                        → .md file</code></pre>
 
 <h2 class="newpage">10. Analyze images and scanned PDFs</h2>
-<p>Needs a vision model (section 14, "Vision model"). Product and PCB photos, and PDFs without a text layer, are read once by the VLM; the readings become suggestions and checks in the next extraction.</p>
+<p>Needs a vision model (section 15, "Vision model"). Product and PCB photos, and PDFs without a text layer, are read once by the VLM; the readings become suggestions and checks in the next extraction.</p>
 <ol>
   <li><b>Read files</b> queues the photos by itself. Otherwise the facts card shows <b>Read images</b> when files are waiting for AI. Click it. It shows <i>Reading… N%</i>, or <i>Waiting for vision model</i> while the VLM is offline (it starts by itself when it's back).</li>
   <li>When it finishes, an extraction runs automatically and a new draft appears. Files already read with the same model and prompt are skipped; <b>Read images again</b> forces a new reading.</li>
@@ -254,12 +298,12 @@ GET  /api/documents/{id}/export?format=pdf|docx|html|md</code></pre>
 <h2 class="newpage">12. Tests, lint and build</h2>
 <p>Postgres must be running (tests use a real database on port 5433).</p>
 <pre><code>cd backend
-uv run pytest                  # or: .\py.ps1 -m pytest      → 192 passed
+uv run pytest                  # or: .\py.ps1 -m pytest      → 247 passed
 uv run ruff check .            # or: .\py.ps1 -m ruff check .
 uv run ruff format --check .   # use "ruff format ." to fix
 cd ..\frontend
 npm run build                  # type check + production build</code></pre>
-<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end). Vision: <code>tests/test_vision.py</code> (no model) and <code>tests/test_vision_api.py</code> (job with a fake VLM). Gate 2 and export: <code>tests/test_gate2.py</code> and <code>tests/test_gate2_api.py</code>.</p>
+<p>Run a single test file or test: <code>uv run pytest tests/test_builder.py -k conflict -q</code>. Gate 1 tests: <code>tests/test_review.py</code> (pure logic) and <code>tests/test_gate1_api.py</code> (end to end). Vision: <code>tests/test_vision.py</code> (no model) and <code>tests/test_vision_api.py</code> (job with a fake VLM). Gate 2 and export: <code>tests/test_gate2.py</code> and <code>tests/test_gate2_api.py</code>. Other companies' templates: <code>tests/test_other_templates.py</code>.</p>
 <p>CI (<code>.github/workflows/ci.yml</code>) runs the same steps on every push to <code>main</code>.</p>
 
 <h2>13. Evaluation harness</h2>
@@ -273,7 +317,7 @@ uv run python -X utf8 -m app.eval.score ../samples/rs485-gateway ../eval/golden/
 <h2>14. Regenerating the samples</h2>
 <pre><code>cd backend
 uv run python ../samples/make_samples.py     # or: .\py.ps1 ../samples/make_samples.py</code></pre>
-<p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). <code>samples/make_sample_sensor_hub.py</code> does the same for <code>samples/env-sensor-hub/</code> (JSON and INI firmware settings instead of YAML and .h). Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
+<p>It rewrites every file in <code>samples/rs485-gateway/</code> (CSV, XLSX, YAML, .h, README, two PDFs, PNG). <code>samples/make_sample_sensor_hub.py</code> does the same for <code>samples/env-sensor-hub/</code> (JSON and INI firmware settings instead of YAML and .h), <code>make_sample_sensor_hub_correct.py</code> for <code>env-sensor-hub-correct/</code>, and <code>make_sample_company_style.py</code> for <code>company-style-bmu/</code>. Re-run the eval afterwards; the golden file must change if you change the samples on purpose.</p>
 
 <h2 class="newpage">15. Connecting the LLM (Kaggle or Ollama)</h2>
 <p>The LLM is used by <code>generate_document</code> and <code>llm_ping</code>. Extraction, Gate 1 and the Change Log work without it.</p>
@@ -415,6 +459,12 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>Jobs stay <i>waiting for LLM</i></td><td>Expected while the LLM is offline. Check <code>/api/llm/status</code>, the tunnel URL in <code>.env</code>, then restart the API and worker.</td></tr>
   <tr><td>Profile page empty after extraction</td><td>Open job Details for the error. Check the files' kinds; a wrongly typed file may be skipped.</td></tr>
   <tr><td>A value is wrong or in the wrong field</td><td>Click the row to see the source and raw text. Fix the alias in <code>app/profile/catalog.py</code>, add a test, re-run the eval.</td></tr>
+  <tr><td>Red box: "was NOT read. Old Word/Excel format"</td><td>Open the file, save it as .docx or .xlsx, upload it and click <b>Read files again</b>.</td></tr>
+  <tr><td>Red box: "damaged, password-protected…" or "has a password"</td><td>Save a copy without the password and upload that.</td></tr>
+  <tr><td>Red box: "picture(s) inside this file were NOT read"</td><td>If it is only a logo or photo, ignore it. If it is a wiring diagram, add the connections as a table.</td></tr>
+  <tr><td>Red box: "table … was not turned into facts"</td><td>Its column names are not known. Rename them (Parameter, Value, Unit…) or add them to <code>HEADER_ALIASES</code> in <code>app/extractors/tabular.py</code>.</td></tr>
+  <tr><td>A required value is missing</td><td>The file doesn't state it under a name the tool knows. Use <b>Edit value</b> at Gate 1, or add it to the source file.</td></tr>
+  <tr><td>Code was updated but the result is the same</td><td>The worker doesn't reload by itself. Restart it, then click <b>Read files again</b>.</td></tr>
   <tr><td>401 in the UI</td><td>The token expired; sign in again.</td></tr>
   <tr><td>Alembic "Can't locate revision"</td><td>The DB is ahead of your code (e.g. after switching branches). Check out the newer code or reset the DB.</td></tr>
   <tr><td>Port 8000 or 5173 in use</td><td><code>Get-NetTCPConnection -LocalPort 8000</code> to find the process; stop it or change the port.</td></tr>
@@ -422,7 +472,7 @@ cd backend; uv run alembic upgrade head</code></pre>
   <tr><td>"Version N is approved; re-extract to start a new draft"</td><td>Approved versions are frozen. Click <b>Read files again</b> on the project page and review the new draft.</td></tr>
   <tr><td>An edit is rejected ("is not a voltage")</td><td>Include a number and a unit of the right kind, e.g. <code>9-36 V</code>, <code>500 mA</code>, <code>-40 to 85 °C</code>.</td></tr>
   <tr><td>A precedence change has no effect</td><td>It applies to the next extraction. Click <b>Read files again</b>.</td></tr>
-  <tr><td>Generation is very slow, hundreds of completion tokens per section</td><td>Thinking is on. Check the curl in section 13; use a recent Ollama or vLLM.</td></tr>
+  <tr><td>Generation is very slow, hundreds of completion tokens per section</td><td>Thinking is on. Check the curl in section 15; use a recent Ollama or vLLM.</td></tr>
   <tr><td>Generate button disabled / "Approve a hardware profile"</td><td>Documents need an approved profile. Finish Gate 1 first.</td></tr>
   <tr><td>A section says "Left out"</td><td>It failed the value check twice. See its issues in Section checks; regenerate, or fix the profile.</td></tr>
   <tr><td>Generation fails with a timeout</td><td>Raise <code>LLM_TIMEOUT_SECONDS</code>, or use a smaller model. The job retries once.</td></tr>
@@ -457,19 +507,21 @@ cd backend; uv run alembic upgrade head</code></pre>
 │  │  │                review (Gate 2)
 │  │  ├─ export/       blocks (intermediate format), render (md, html, pdf, docx)
 │  │  ├─ retrieval/    chunking, store (index + hybrid search)
-│  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, pdf, firmware, markdown, text_patterns
-│  │  ├─ profile/      schema, units, catalog, precedence, interfaces, builder,
+│  │  ├─ extractors/   base, tabular, table_parsers, spreadsheet, wordhtml,
+│  │  │                pdf, gerber, pictures, sentences, firmware, markdown, text_patterns
+│  │  ├─ profile/      schema, units, reading, catalog, checks, precedence, interfaces, builder,
 │  │  │                review (Gate 1), diff, changelog
 │  │  ├─ eval/         score.py (golden-set scorer + CLI)
 │  │  ├─ main.py       FastAPI app      worker.py   worker loop
 │  ├─ alembic/         0001_initial … 0005_image_analyses, 0006_gate2_review
-│  ├─ tests/           169 tests
+│  ├─ tests/           247 tests
 │  ├─ py.ps1           Windows helper (no venv)
 │  └─ pyproject.toml, uv.lock
 ├─ frontend/src/       pages (Login, Projects, Project, Profile, Compare, ChangeLog,
 │                      Precedence, Document), components (DocumentsCard,
 │                      ImageView, Markdown, ...), lib (api, types, format)
-├─ samples/            make_samples.py, rs485-gateway/, make_sample_sensor_hub.py, env-sensor-hub/
+├─ samples/            make_sample*.py, rs485-gateway/, env-sensor-hub/,
+│                      env-sensor-hub-correct/, company-style-bmu/
 ├─ eval/               golden/, results/
 ├─ docs/               ARCHITECTURE.md, guides/ (these PDFs and their HTML sources)
 ├─ docker-compose.yml, .env.example, .github/workflows/ci.yml</code></pre>
@@ -482,7 +534,8 @@ cd backend; uv run alembic upgrade head</code></pre>
 <h2>23. What's next</h2>
 <ul>
   <li>All six planned phases are done.</li>
-  <li>Optional next steps: a real-world golden set (public open-hardware files, real board photos) with an eval table in the README; a demo video; multi-user auth and object storage before any deployment.</li>
+  <li>Next: try real company files, and turn each thing that is misread into a test.</li>
+  <li>Optional: a real-world golden set (public open-hardware files, real board photos) with an eval table in the README; a demo video; multi-user auth and object storage before any deployment.</li>
 </ul>
 
 </body>

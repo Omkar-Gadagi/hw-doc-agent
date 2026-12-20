@@ -5,6 +5,7 @@ from pathlib import Path
 from app.profile.schema import (
     BomLine,
     ExtractionWarning,
+    KeptTable,
     Method,
     Pin,
     Provenance,
@@ -55,12 +56,14 @@ class ExtractionResult:
     bom: list[BomLine] = field(default_factory=list)
     pins: list[Pin] = field(default_factory=list)
     warnings: list[ExtractionWarning] = field(default_factory=list)
+    tables: list[KeptTable] = field(default_factory=list)
 
     def extend(self, other: "ExtractionResult") -> None:
         self.fields += other.fields
         self.bom += other.bom
         self.pins += other.pins
         self.warnings += other.warnings
+        self.tables += other.tables
 
     def warn(
         self, code: str, message: str, file: InputFile | None = None, locator: str | None = None
@@ -78,4 +81,4 @@ def cell(v: object) -> str:
         return ""
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
-    return " ".join(str(v).split())
+    return " ".join(str(v).replace("ﬁ", "fi").replace("ﬂ", "fl").split())

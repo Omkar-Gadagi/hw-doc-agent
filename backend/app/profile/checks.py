@@ -62,8 +62,13 @@ def power_budget(p: HardwareProfile) -> list[ExtractionWarning]:
     if p_max is None or i_max is None or vin is None:
         return []
     cond = p.fields["power.input_current"].conditions or ""
+    supply = f"{p.fields['power.input_voltage'].conditions or ''} {cond}"
+    if re.search(r"\bAC\b|RMS", supply):
+        return []  # volts x amps is not watts on AC (power factor)
     at = _AT_VOLTS.search(cond)
-    volts = float(at.group(1)) if at else (vin.typ if vin.typ is not None else _hi(vin))
+    # With no voltage stated, the highest input current belongs to the lowest input voltage:
+    # only a current that is too high even there is a contradiction.
+    volts = float(at.group(1)) if at else (_lo(vin) or _hi(vin))
     if volts is None:
         return []
     watts = volts * i_max
@@ -283,12 +288,13 @@ def processor_matches_bom(p: HardwareProfile) -> list[ExtractionWarning]:
     ]
     if not mcus:
         return []
-    name = _norm(f.display.split()[0])
-    if any(
-        _norm(b.mpn or b.value or "").startswith(name[:8])
-        or name.startswith(_norm(b.mpn or "")[:8])
-        for b in mcus
-    ):
+    # "NXP S32K144, Cortex-M4F" names the part after the maker, and order codes put letters
+    # before the family name (FS32K144...): compare each part-like word, anywhere in the code.
+    names = [n for w in re.split(r"[\s,;/()]+", f.display) if len(n := _norm(w)) >= 5]
+    names = [n for n in names if re.search(r"\d", n) and not n.startswith("CORTEX")]
+    names = names or [_norm(f.display.split()[0])]
+    codes = [_norm(b.mpn or b.value or "") for b in mcus]
+    if any(n[:8] in c or (len(c) >= 5 and c[:8] in n) for n in names for c in codes):
         return []
     parts = ", ".join(f"{', '.join(b.refs)} {b.mpn or b.value}" for b in mcus)
     return [

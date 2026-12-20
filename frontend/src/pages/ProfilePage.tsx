@@ -215,7 +215,7 @@ function DecisionPanel({ f, review }: { f: ProfileField; review: Review }) {
               variant="danger"
               className="text-xs"
               disabled={busy}
-              title="The vision model got this wrong: leave it out of the profile"
+              title="This reading is wrong: leave it out of the profile"
               onClick={() => run(review.decide(f.key, { action: "reject", note: n }))}
             >
               Reject suggestion
@@ -643,6 +643,30 @@ function CheckCard({
   );
 }
 
+const READ_PROBLEMS = new Set(["file_not_read", "nothing_found", "unreadable_file", "extractor_error", "unrecognized_table", "no_text_layer", "pictures_not_read"]);
+
+/** Files or tables whose values did not reach the facts: shown on top, never only in a tab. */
+function ReadProblems({ profile }: { profile: HardwareProfile }) {
+  const items = profile.warnings.filter((w) => READ_PROBLEMS.has(w.code));
+  if (items.length === 0) return null;
+  return (
+    <div className="rounded-lg bg-red-50 px-4 py-3 ring-1 ring-red-200">
+      <p className="text-sm font-semibold text-red-900">
+        ⚠ {items.length} file{items.length === 1 ? "" : "s"} or table{items.length === 1 ? "" : "s"} not fully read:
+        values in them may be missing from the facts below
+      </p>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-red-900">
+        {items.map((w, i) => (
+          <li key={i}>
+            {w.file_name && !w.message.includes(w.file_name) && <b>{w.file_name}: </b>}
+            {w.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function EngineeringChecks({
   profile,
   review,
@@ -666,8 +690,8 @@ function EngineeringChecks({
   if (checks.length === 0 && leftOut.length === 0) {
     return (
       <p className="rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-900 ring-1 ring-emerald-200">
-        ✓ Engineering checks: power budget, input protection, isolation, temperature ranges, component limits
-        and board photo all agree.
+        ✓ Engineering checks found no contradictions in these values.
+        {!profile.images?.length && " No board photo has been compared."}
       </p>
     );
   }
@@ -952,6 +976,7 @@ export default function ProfilePage() {
             }}
             onShowImages={() => setTab("images")}
           />
+          <ReadProblems profile={p} />
           <EngineeringChecks profile={p} review={review} projectId={projectId} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
             <Stat label="Fields" value={s.fields_total} />
@@ -1005,6 +1030,15 @@ export default function ProfilePage() {
               ])}
             />
           )}
+          {tab === "pins" &&
+            p.tables?.map((t, i) => (
+              <div key={i} className="space-y-1">
+                <p className="text-sm font-medium text-slate-700">
+                  {t.kind === "wiring" ? "Wiring list" : "Requirements"}: {t.title} <SourceRef src={t.source} />
+                </p>
+                <SimpleTable head={t.columns} rows={t.rows} />
+              </div>
+            ))}
           {tab === "bom" && (
             <SimpleTable
               head={["Refs", "Qty", "Value", "MPN", "Manufacturer", "Footprint", ""]}

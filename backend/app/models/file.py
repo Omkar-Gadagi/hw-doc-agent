@@ -23,6 +23,7 @@ class FileKind(StrEnum):
     EXISTING_DOC = "existing_doc"
     PRODUCT_IMAGE = "product_image"
     PCB_IMAGE = "pcb_image"
+    GERBER = "gerber"
     OTHER = "other"
 
 

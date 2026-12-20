@@ -57,7 +57,7 @@ def test_extract_profile_job_creates_versions(
     dl = client.get(f"/api/projects/{pid}/profile/versions/2/download", headers=auth)
     assert dl.status_code == 200
     assert "Hardware_Profile_v2.json" in dl.headers["content-disposition"]
-    assert dl.json()["schema_version"] == "1.2"
+    assert dl.json()["schema_version"] == "1.3"
 
 
 def test_extract_without_files_fails_cleanly(
@@ -72,3 +72,26 @@ def test_extract_without_files_fails_cleanly(
     assert worker.tick()
     j = client.get(f"/api/jobs/{job['id']}", headers=auth).json()
     assert j["status"] == "queued" and "Upload files" in j["error"]  # will retry, then fail
+
+
+def test_word_excel_and_gerber_upload_to_profile(
+    client: TestClient, auth: dict[str, str], project: dict, settings, session_factory
+) -> None:
+    """The same path the web app uses, with files in another company's style."""
+    pid = project["id"]
+    folder = SAMPLES.parent / "company-style-bmu"
+    files = [
+        ("files", (p.name, p.read_bytes(), "application/octet-stream")) for p in folder.iterdir()
+    ]
+    body = client.post(f"/api/projects/{pid}/files", files=files, headers=auth).json()
+    assert len(body["uploaded"]) == 7, body
+    assert "gerber" in {f["kind"] for f in body["uploaded"]}
+    worker = Worker(settings, session_factory)
+    worker.refresh_llm = lambda: None
+    worker.recover = lambda: None
+    client.post(f"/api/projects/{pid}/jobs", json={"type": "extract_profile"}, headers=auth)
+    assert worker.tick()
+    prof = client.get(f"/api/projects/{pid}/profile", headers=auth).json()["profile"]
+    assert prof["fields"]["product.model"]["display"] == "BMU-200"
+    assert prof["tables"][0]["kind"] == "wiring"
+    assert prof["warnings"] == []

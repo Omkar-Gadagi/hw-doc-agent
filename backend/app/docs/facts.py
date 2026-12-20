@@ -129,7 +129,9 @@ def firmware_default(f: ProfileField) -> Measure | None:
     return None
 
 
-_PART_LABEL = re.compile(r"^(?P<name>[A-Z][A-Z0-9-]*)\s+(?:button|switch|key)$", re.I)
+_PART_LABEL = re.compile(
+    r"^(?P<name>[A-Z][A-Z0-9-]*)\s+(?:button|switch|key)\b(?:\s*\(.*\))?$", re.I
+)
 _PRESS = re.compile(r"^((?i:press and hold|hold|press|push))\b(?!\s+(?:the\s+)?[A-Z0-9]{2,}\b)")
 
 

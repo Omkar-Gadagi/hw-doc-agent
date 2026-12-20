@@ -8,10 +8,13 @@ from datetime import UTC, datetime
 
 from app.extractors.base import ExtractionResult, InputFile, RawField
 from app.extractors.firmware import extract_firmware
+from app.extractors.gerber import FAB_EXT, extract_gerber, is_gerber_zip
 from app.extractors.markdown import extract_markdown
-from app.extractors.pdf import extract_pdf
+from app.extractors.pdf import extract_pdf, first_page_text
+from app.extractors.pictures import count_pictures
 from app.extractors.spreadsheet import extract_spreadsheet
-from app.profile.catalog import CATALOG
+from app.extractors.wordhtml import HTML_EXT, WORD_EXT, extract_document
+from app.profile.catalog import CATALOG, match_label
 from app.profile.checks import refresh as refresh_checks
 from app.profile.interfaces import derive_interfaces
 from app.profile.precedence import Overrides, rank
@@ -21,6 +24,7 @@ from app.profile.schema import (
     ExtractionWarning,
     FieldStatus,
     HardwareProfile,
+    KeptTable,
     Measure,
     Method,
     Observation,
@@ -58,6 +62,19 @@ def component_for(file: InputFile, mpns: list[str]) -> str | None:
         for mpn in mpns:
             n = _norm_pn(mpn)
             if len(n) >= 4 and (n.startswith(w) or w.startswith(n)):
+                return mpn
+    return None
+
+
+def component_in_text(text: str, mpns: list[str]) -> str | None:
+    """A chip datasheet saved under its literature number ("slls557g.pdf") still names the
+    part at the top of page 1. Only a part number on the BOM counts."""
+    top = _norm_pn(" ".join(text.split())[:400])
+    for mpn in sorted(mpns, key=len, reverse=True):
+        n = _norm_pn(mpn)
+        # Datasheets name the family, the BOM the full order code: try shorter stems too.
+        for cut in range(len(n), max(6, len(n) - 6) - 1, -1):
+            if len(n[:cut]) >= 6 and n[:cut] in top and re.search(r"\d", n[:cut]):
                 return mpn
     return None
 
@@ -144,6 +161,14 @@ def _extract(
         return extract_firmware(file), SourceFileStatus.PARSED, None
     if ext in TEXT_EXT:
         return extract_markdown(file), SourceFileStatus.PARSED, None
+    if ext in WORD_EXT | HTML_EXT:
+        return extract_document(file), SourceFileStatus.PARSED, None
+    if ext in FAB_EXT or (ext == ".zip" and is_gerber_zip(file.path)):
+        res, summary = extract_gerber(file)
+        return res, SourceFileStatus.PARSED, summary
+    if ext == ".zip":
+        msg = "A zip is only read when it holds Gerber files: unzip it and upload the files"
+        return ExtractionResult(), SourceFileStatus.SKIPPED, msg
     if ext == ".pdf":
         if file.kind == "schematic":
             return (
@@ -161,7 +186,14 @@ def _extract(
             return res, SourceFileStatus.PENDING_AI, "Scanned (no text layer): run Analyze images"
         return res, SourceFileStatus.PARSED, None
     if ext == ".xls":
-        return ExtractionResult(), SourceFileStatus.SKIPPED, "Legacy .xls: re-save as .xlsx"
+        return (
+            ExtractionResult(),
+            SourceFileStatus.SKIPPED,
+            "Old Excel format: open it and save as .xlsx, then upload again",
+        )
+    if ext == ".doc":
+        msg = "Old Word format: open it and save as .docx, then upload again"
+        return ExtractionResult(), SourceFileStatus.SKIPPED, msg
     return (
         ExtractionResult(),
         SourceFileStatus.SKIPPED,
@@ -224,7 +256,10 @@ def _merge_fields(
         elif all(o.source.method in AI_METHODS for o in unique):
             status = FieldStatus.AI_SUGGESTED
             names = sorted({o.source.file_name for o in unique})
-            note = f"Read by the vision model from {', '.join(names)}: confirm at Gate 1"
+            how = "Taken from a sentence or loose text in"
+            if any(o.source.method != Method.SENTENCE for o in unique):
+                how = "Read by the vision model from"
+            note = f"{how} {', '.join(names)}: confirm at Gate 1"
         fields[key] = ProfileField(
             key=key,
             label=first.label,
@@ -239,7 +274,10 @@ def _merge_fields(
                 (
                     o.conditions
                     for o in [winner, *unique]
-                    if o.conditions and agree(winner.value, o.value)
+                    if o.conditions
+                    and agree(winner.value, o.value)
+                    # "24 V ±15%" agrees with "20-28 V", but its ±15% isn't about that range
+                    and ("±" not in o.conditions or o.display == winner.display)
                 ),
                 None,
             ),
@@ -311,7 +349,13 @@ def build_profile(
     pins: list[Pin] = []
 
     # Pass 1: spreadsheets first, so BOM part numbers are known before reading datasheets.
-    ordered = sorted(files, key=lambda f: (f.path.suffix.lower() not in SPREADSHEET_EXT, f.name))
+    # PDFs last: by then the product's own model number is known too.
+    def order(f: InputFile) -> tuple[int, str]:
+        ext = f.path.suffix.lower()
+        return (0 if ext in SPREADSHEET_EXT else 2 if ext == ".pdf" else 1, f.name)
+
+    ordered = sorted(files, key=order)
+    tables: list[KeptTable] = []
     mpns: list[str] = []
     for i, file in enumerate(ordered):
         if on_file:
@@ -319,6 +363,11 @@ def build_profile(
         role = "product"
         if file.path.suffix.lower() == ".pdf" and file.kind in {"datasheet", "existing_doc"}:
             mpn = component_for(file, mpns)
+            if mpn is None:
+                top = first_page_text(file.path)
+                models = [f.display for f in raw_fields if f.key == "product.model"]
+                if not any(_norm_pn(m) in _norm_pn(top) for m in models if len(m) >= 3):
+                    mpn = component_in_text(top, mpns)
             if mpn:
                 role = f"component:{mpn}"
         analysis = vision.get(str(file.file_id))
@@ -337,6 +386,12 @@ def build_profile(
         if role.startswith("component:"):
             prefix = f"component.{_component_key(role.split(':', 1)[1])}."
             for f in res.fields:
+                # "Operating temperature (RNAIA)": in a part's own datasheet the brackets
+                # name the variant, so it is still the part's operating temperature.
+                if f.key.startswith("spec.") and "(" in f.label:
+                    fd = match_label(re.sub(r"\([^)]*\)", " ", f.label))
+                    if fd is not None:
+                        f.key, f.label = fd.key, fd.label
                 f.key = prefix + f.key
                 f.category = "component"
                 f.required = False
@@ -344,7 +399,41 @@ def build_profile(
         raw_fields += res.fields
         bom += res.bom
         pins += res.pins
+        pictures = (
+            count_pictures(file.path)
+            if file.path.suffix.lower() in {".docx", ".docm", ".xlsx", ".xlsm"}
+            else 0
+        )
+        if pictures:
+            res.warn(
+                "pictures_not_read",
+                f"{pictures} picture(s) inside this file were NOT read. If one is a wiring "
+                "diagram, add its connections as a table"
+                " (Wire No., From, To, Colour) in Excel or Word.",
+                file,
+            )
         warnings += res.warnings
+        tables += res.tables
+        read = len(res.fields) + len(res.bom) + len(res.pins) + len(res.tables)
+        if status == SourceFileStatus.SKIPPED:
+            warnings.append(
+                ExtractionWarning(
+                    code="file_not_read",
+                    message=f"{file.name} was NOT read. {message}",
+                    file_name=file.name,
+                )
+            )
+        elif status == SourceFileStatus.PARSED:
+            if read == 0 and not any(w.code == "unreadable_file" for w in res.warnings):
+                warnings.append(
+                    ExtractionWarning(
+                        code="nothing_found",
+                        message=f"No values were found in {file.name}. Its text is still given "
+                        "to the writer, but check it: its values are not in the facts.",
+                        file_name=file.name,
+                    )
+                )
+            message = message or f"{read} item(s) read"
         mpns += [b.mpn for b in res.bom if b.mpn]
         sources.append(
             SourceFile(
@@ -384,6 +473,7 @@ def build_profile(
         bom=bom,
         pins=pins,
         interfaces=interfaces,
+        tables=tables,
         files=sources,
         images=images,
         warnings=warnings,

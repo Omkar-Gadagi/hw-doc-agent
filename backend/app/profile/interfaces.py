@@ -35,6 +35,16 @@ def _classify(signal: str, connector_signals: set[str]) -> str | None:
     return None
 
 
+_BUS = re.compile(r"\b(?:(RS-?\s?485)|(CAN)|(USB)|(Ethernet)|(I2C|I²C)|(SPI)|(UART|RS-?\s?232))\b")
+
+
+def _named_bus(text: str | None) -> str | None:
+    """A pin whose description names exactly one bus: 'A | RS485 A'."""
+    found = {m.lastindex for m in _BUS.finditer(text or "")}
+    names = ("RS485", "CAN", "USB", "Ethernet", "I2C", "SPI", "UART")
+    return names[found.pop() - 1] if len(found) == 1 else None
+
+
 def derive_interfaces(pins: list[Pin]) -> list[Interface]:
     by_conn: dict[str, list[Pin]] = defaultdict(list)
     for p in pins:
@@ -47,11 +57,16 @@ def derive_interfaces(pins: list[Pin]) -> list[Interface]:
         }
         groups: dict[str, list[Pin]] = defaultdict(list)
         for p in conn_pins:
-            kind = _classify(p.signal, all_signals)
+            kind = _classify(p.signal, all_signals) or _named_bus(p.function or p.notes)
+            if p.direction in ("power", "ground") and not _classify(p.signal, all_signals):
+                kind = None  # "GND | RS485 ground" belongs to the bus but isn't its signal
             if kind:
                 groups[kind].append(p)
-        has_power = any(p.direction in ("power", "ground") for p in conn_pins)
-        if has_power and not groups:
+        # A connector that carries nothing but supply: one spare signal ("NTC1") makes it
+        # something else, which is not called a power connector.
+        supply = [p for p in conn_pins if p.direction in ("power", "ground", "nc")]
+        has_power = any(p.direction in ("power", "ground") for p in supply)
+        if has_power and len(supply) == len(conn_pins) and not groups:
             groups["Power"] = [p for p in conn_pins if p.direction in ("power", "ground")]
         for kind, group in groups.items():
             out.append(

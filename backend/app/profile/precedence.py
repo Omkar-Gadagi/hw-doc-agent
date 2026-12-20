@@ -25,6 +25,7 @@ DEFAULT_ORDER: tuple[str, ...] = (
     "readme",
     "product_image",
     "pcb_image",
+    "gerber",
     "other",
 )
 
